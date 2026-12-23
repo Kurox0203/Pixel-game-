@@ -1,8 +1,9 @@
-# Démo — Un coffre voxel : 1, 2 ou 4 teintes par face
+# Démo — Un coffre voxel : 1, 2, 4 ou 16 teintes par face
 
-Cette démo compare quatre façons de colorer **un seul asset simple de BLOCK EXPRESS, le coffre**
+Cette démo compare cinq façons de colorer **un seul asset simple de BLOCK EXPRESS, le coffre**
 (budget : cible 150 triangles, maximum 350 triangles, 2 MeshParts maximum). La géométrie de base est
-identique dans les variantes A, B et C ; seule la couleur change.
+identique dans les variantes A, B, C et E ; seule la couleur change. D est une référence « vrais
+polygones » : des voxels de 2 studs, 8 fois plus nombreux.
 
 ![Comparaison des quatre variantes du coffre voxel](comparaison_coffre.png)
 
@@ -13,6 +14,7 @@ identique dans les variantes A, B et C ; seule la couleur change.
 | **A · 1 couleur par voxel** | Une teinte unie par face (palette « base »). | [coffre_1_couleur.png](coffre_1_couleur.png) |
 | **B · 2 teintes par face** | Moitié haute claire, moitié basse foncée (2 des 4 teintes). | [coffre_2_teintes.png](coffre_2_teintes.png) |
 | **C · 4 teintes par face (2 × 2)** | Quatre quadrants par face : clair (haut-gauche), base (haut-droit), foncé (bas-gauche), très foncé (bas-droit). | [coffre_4_teintes.png](coffre_4_teintes.png) |
+| **E · 16 teintes par face (4 × 4)** | Seize quadrants par face : 16 teintes interpolées entre les 4 teintes du matériau, dégradé clair (haut-gauche) → très foncé (bas-droit). | [coffre_16_teintes.png](coffre_16_teintes.png) |
 | **D · Référence haute densité** | Vrais voxels de 2 studs (grille × 2, soit 8 × plus de voxels), 1 teinte unie par voxel. | [coffre_reference_haute_densite.png](coffre_reference_haute_densite.png) |
 
 ## Modèle et méthode de comptage
@@ -27,6 +29,10 @@ identique dans les variantes A, B et C ; seule la couleur change.
   de 2 studs). La tuile vient d'un atlas (SurfaceAppearance, `ColorMap`, `ResamplerMode = Pixelated`) :
   **0 triangle en plus**. Dans cette démo, les quadrants sont dessinés directement pour montrer le
   rendu attendu (ce n'est pas de la géométrie de jeu).
+- **16 teintes en Roblox (variante E)** : chaque face reçoit une tuile 4 × 4 (16 quadrants de 1 stud
+  perçu ; tuile de 16 × 16 px, 4 × 4 px par case, dans l'atlas commun 128 × 128 px qui contient
+  alors 64 tuiles). Les 16 teintes sont interpolées entre les 4 teintes de la palette du matériau ;
+  **0 triangle en plus**. Variante pour les assets héros vus de près.
 - **Palettes** (clair / base / foncé / très foncé) :
   - Bois : `#C99A63` / `#A97845` / `#83592F` / `#5E3D1F`
   - Métal : `#8D96A3` / `#6A7380` / `#4A525E` / `#2F3540`
@@ -44,10 +50,35 @@ identique dans les variantes A, B et C ; seule la couleur change.
 | A · 1 couleur par voxel (4 studs) | 36 | 72 | **144** | 72 | 2,00 | OK (cible 150) |
 | B · 2 teintes par face (4 studs) | 36 | 72 | **144** | 144 | 1,00 | OK (cible 150) |
 | C · 4 teintes par face (4 studs) | 36 | 72 | **144** | **288** | **0,50** | OK (cible 150) |
+| E · 16 teintes par face (4 studs) | 36 | 72 | **144** | **1 152** | **0,125** | OK (cible 150) |
 | D · Référence 2 studs (1 teinte) | 288 | 288 | **576** | 288 | 2,00 | Hors budget (démonstration) |
 
 Lecture : « zones de couleur perçues » = nombre de zones visibles par face × faces exposées
-(1 par face en A, 2 en B, 4 en C). Pour D, ce sont les faces réelles de 2 studs.
+(1 par face en A, 2 en B, 4 en C, 16 en E). Pour D, ce sont les faces réelles de 2 studs.
+
+## Comparaison 4 teintes / 16 teintes / référence haute densité
+
+![Coffre voxel : 4 teintes par face, 16 teintes par face, référence haute densité](comparaison_coffre_4_16_hp.png)
+
+| Variante | Triangles | Zones par face | Zones perçues | Triangles / zone | Face à la référence D |
+| --- | ---: | ---: | ---: | ---: | --- |
+| C · 4 teintes (2 × 2) | 144 | 4 | 288 | 0,50 | Autant de zones que D, 4 × moins de triangles |
+| E · 16 teintes (4 × 4) | 144 | 16 | **1 152** | **0,125** | 4 × plus de zones et 4 × moins de triangles que D |
+| D · référence 2 studs | 576 | 4 (réelles) | 288 | 2,00 | Référence : 288 vrais voxels de 2 studs |
+
+- **Même coût pour C et E** : même maillage (36 voxels, 72 faces exposées, 144 triangles), seul le
+  nombre de cases de la tuile change (2 × 2 contre 4 × 4). Le surcoût est dans l'atlas : 64 tuiles
+  de 16 × 16 px au lieu de 256 tuiles de 8 × 8 px dans l'atlas commun 128 × 128 px.
+- **E contre D** : E perçoit 4 × plus de zones que D (1 152 contre 288) avec 4 × moins de triangles
+  (144 contre 576), soit 16 × meilleur rapport triangles / zone. Les cases de E font 1 stud perçu,
+  plus fin que les vrais voxels de 2 studs de D.
+- **Ce que E ne fait pas** : E reste une texture sur des faces planes. Il n'ajoute ni relief, ni
+  marche, ni silhouette ; les arêtes du coffre restent celles des voxels de 4 studs. À distance,
+  les 16 cases se lissent en un dégradé.
+- **Usage** : E convient aux assets héros vus de près (coffre, locomotive, Échos épiques et
+  légendaires). 4 teintes (C) reste la règle par défaut, car elle économise l'atlas et suffit pour
+  les props et les Échos communs. 2 teintes (B) pour les petits décors ; 1 couleur (A) en
+  placeholder.
 
 ## Ce que la comparaison montre
 
@@ -65,21 +96,27 @@ Lecture : « zones de couleur perçues » = nombre de zones visibles par face ×
   affiche le même nombre de zones perçues (288) pour **144 triangles**, soit **4 × moins de
   triangles**. Le rendu de D est un peu plus irrégulier (mosaïque), celui de C plus ordonné
   (dégradé haut-gauche → bas-droit) ; les deux se ressemblent à distance de jeu.
+- **E (16 teintes)** : même coût que C et A (144 triangles) mais 1 152 zones perçues, soit 4 × plus
+  que C et que D, et 0,125 triangle par zone. À réserver aux assets héros vus de près : le détail
+  vient uniquement de la texture.
 
-**Conclusion honnête** : 4 teintes par face = meilleure illusion de polygones, recommandée par
-défaut et retenue pour le coffre (144 triangles, sous la cible de 150). 2 teintes = repli acceptable
-pour les petits décors. 1 couleur = uniquement pour les placeholders ou les faces jamais vues de
-près. La référence haute densité (D) prouve le coût évité : 576 triangles au lieu de 144 pour le
-même niveau de détail perçu.
+**Conclusion honnête** : 16 teintes par face (E) = maximum de détail perçu pour 0 triangle en plus
+(1 152 zones perçues, 0,125 triangle par zone), réservé aux assets héros vus de près. 4 teintes par
+face (C) = meilleure illusion de polygones par défaut et retenue pour le coffre (144 triangles,
+sous la cible de 150). 2 teintes = repli acceptable pour les petits décors. 1 couleur = uniquement
+pour les placeholders ou les faces jamais vues de près. La référence haute densité (D) prouve le
+coût évité : 576 triangles pour 288 zones, contre 144 triangles pour 288 zones (C) ou 1 152 zones (E).
 
 ## Fichiers
 
 | Fichier | Rôle | Poids |
 | --- | --- | ---: |
 | `comparaison_coffre.png` | Planche 2 × 2 (A–D) + zoom sur une face de bois | 289 Ko |
+| `comparaison_coffre_4_16_hp.png` | Planche C / E / D + zoom et chiffres (1800 × 1648 px) | 328 Ko |
 | `coffre_1_couleur.png` | Variante A seule (900 × 760 px) | 44 Ko |
 | `coffre_2_teintes.png` | Variante B seule (900 × 760 px) | 66 Ko |
 | `coffre_4_teintes.png` | Variante C seule (900 × 760 px) | 78 Ko |
+| `coffre_16_teintes.png` | Variante E seule (900 × 760 px) | 99 Ko |
 | `coffre_reference_haute_densite.png` | Variante D seule (900 × 760 px) | 73 Ko |
 | `generer_comparaison.py` | Script générateur reproductible (imprime les mesures) | — |
 
@@ -104,6 +141,8 @@ Prérequis :
 - Démo hors moteur Roblox : rendu orthographique simplifié (pas d'éclairage PBR, pas de NormalMap,
   pas de streaming). Les comptes de triangles suivent la règle faces exposées × 2 et n'incluent ni
   LOD ni skinning.
+- La tuile 4 × 4 (16 teintes) n'est pas testée dans le moteur Roblox : la démo dessine les
+  16 quadrants directement.
 - En Roblox, les quadrants d'une face proviennent d'une tuile de texture 2 × 2 fixe (UV de la face) ;
   ici, les quadrants sont alignés à l'écran (haut-gauche clair) pour une lecture identique sur les
   trois orientations visibles.

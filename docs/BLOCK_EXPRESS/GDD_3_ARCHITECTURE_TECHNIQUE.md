@@ -131,14 +131,15 @@ Les budgets sont exprimés en **triangles** (pas en nombre de parties) et détai
 dans l'[annexe budget de polygones](ANNEXE_BUDGET_POLYGONES.md). Règles de comptage : 1 face carrée
 = 2 triangles ; un `Part` cubique = 12 triangles ; un `MeshPart` voxel ne compte que ses faces
 exposées. Chaque asset est détaillé en couleurs par la technique des **4 teintes par voxel**
-(partie 1, § 2.1) : 4 zones colorées par face pour 0 triangle en plus.
+(partie 1, § 2.1) : 4 zones colorées par face pour 0 triangle en plus (variante 16 teintes, tuile
+4 × 4, pour les assets héros vus de près).
 
 | Élément | Cible | Plafond | Remarques |
 | --- | --- | --- | --- |
 | Voxel unité (4 studs) | 12 tris (Part) | 2–10 tris (mesh censuré) | Faces cachées supprimées ; 4 teintes par face |
 | Terrain d'île | 8 000 tris | 12 000 tris | 1–2 MeshParts, 1 atlas biome |
 | Île complète (terrain + props + nœuds + interactifs + coffres + quai) | 25 000 tris | 30 000 tris | 1 île active par serveur |
-| Coffre (exemple de la démo) | 150 tris | 350 tris | 144 tris mesurés en 1, 2 et 4 teintes |
+| Coffre (exemple de la démo) | 150 tris | 350 tris | 144 tris mesurés en 1, 2, 4 et 16 teintes (démo) |
 | Locomotive | 1 800 tris | 2 500 tris | ≤ 6 MeshParts ; modules cosmétiques ≤ 300 tris |
 | Wagon | 1 100 tris | 1 600 tris | ≤ 5 MeshParts |
 | Convoi complet (7 voitures) | 9 500 tris | 12 000 tris | ≤ 30 MeshParts |
@@ -231,7 +232,8 @@ fichiers requis, absence de secrets, garde-fous des workflows).
 
 Chaque modèle est construit en voxels de 4 studs (faces exposées uniquement) et **détaillé en
 couleurs** : 4 teintes par face via une tuile 2 × 2 de l'atlas, ce qui fait percevoir 4 sous-blocs
-de 2 studs par face sans aucun triangle ajouté (partie 1, § 2.1). Les budgets de triangles par
+de 2 studs par face sans aucun triangle ajouté (partie 1, § 2.1) ; les assets héros vus de près
+(coffre, locomotive, Échos épiques et légendaires) peuvent utiliser une tuile 4 × 4 (16 teintes). Les budgets de triangles par
 modèle sont dans l'[annexe](ANNEXE_BUDGET_POLYGONES.md) et rappelés au § 9.6 ; un asset qui dépasse
 son budget est refusé par l'audit.
 

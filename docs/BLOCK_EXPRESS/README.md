@@ -17,7 +17,7 @@ détaillés en couleurs (4 teintes par voxel) tout en restant dans les budgets d
 | [Partie 3 — Architecture technique](GDD_3_ARCHITECTURE_TECHNIQUE.md) | §9 Organisation Studio, serveur/client, remotes, DataStore, sécurité, budgets, streaming, scripts, modèles |
 | [Partie 4 — Interface, phases, publication](GDD_4_UI_PHASES_PUBLICATION.md) | §10 Interface, §11 Plan de développement en 10 phases, §12 Livrables et plan de publication |
 | [Annexe — Budget de polygones](ANNEXE_BUDGET_POLYGONES.md) | Triangles par asset et par scène, technique des 4 teintes par voxel, palettes, atlas, contrôle |
-| [Démo — Coffre voxel 1 / 2 / 4 teintes](demo/README.md) | Comparaison rendue : 1 couleur, 2 teintes, 4 teintes par face, référence haute densité |
+| [Démo — Coffre voxel 1 / 2 / 4 / 16 teintes](demo/README.md) | Comparaison rendue : 1 couleur, 2 teintes, 4 teintes, 16 teintes par face, référence haute densité |
 
 ## Décisions de cadrage (V1)
 
@@ -43,9 +43,10 @@ détaillés en couleurs (4 teintes par voxel) tout en restant dans les budgets d
   7 voitures 9 500 (plafond 12 000) ; Écho 300 à 1 500 selon la rareté ; coffre 150 (plafond 350) ;
   scène d'exploration 55 000 visés, plafond 120 000 sur mobile. Détail complet dans
   [l'annexe](ANNEXE_BUDGET_POLYGONES.md).
-- **Preuve par la démo** : le coffre tient en 144 triangles dans les trois variantes ; avec 4 teintes
-  par face il affiche 288 zones perçues, contre 576 triangles pour la même finesse réelle avec des
-  voxels de 2 studs ([démo](demo/README.md)).
+- **Preuve par la démo** : le coffre tient en 144 triangles dans toutes les variantes ; avec
+  4 teintes par face il affiche 288 zones perçues, avec 16 teintes 1 152 zones perçues (0,125
+  triangle par zone), contre 576 triangles pour la même finesse réelle avec des voxels de 2 studs
+  ([démo](demo/README.md)).
 
 ## Outillage du dépôt
 

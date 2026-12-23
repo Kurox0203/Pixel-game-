@@ -249,7 +249,7 @@ documentation mise à jour, aucun secret, aucune publication automatique.
 | 9 | Stratégie d'optimisation | Partie 3 § 9.6 et 9.7 ; phase 9 ; [annexe](ANNEXE_BUDGET_POLYGONES.md) |
 | 10 | Plan de publication Roblox | § 12.3 |
 | 11 | Annexe budget de polygones | [ANNEXE_BUDGET_POLYGONES.md](ANNEXE_BUDGET_POLYGONES.md) |
-| 12 | Démo comparative 1 / 2 / 4 teintes par face | [demo/README.md](demo/README.md) |
+| 12 | Démo comparative 1 / 2 / 4 / 16 teintes par face | [demo/README.md](demo/README.md) |
 
 ### 12.2 Liste exhaustive des fonctionnalités
 

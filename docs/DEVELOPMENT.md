@@ -244,7 +244,10 @@ s'ajoutent à la section 11.
   = 4 teintes) qui fait lire quatre sous-blocs de 2 studs. Un matériau = 4 teintes (clair, base, foncé,
   très foncé) dans un atlas de 64 × 64 px par biome ou 128 × 128 px commun, `ResamplerMode = Pixelated`,
   UV dans [0, 1], faces cachées supprimées du maillage. 2 teintes sont admises pour les petits décors
-  ≤ 80 triangles ; 1 couleur est un placeholder de développement, à remplacer avant la phase 8.
+  ≤ 80 triangles ; 1 couleur est un placeholder de développement, à remplacer avant la phase 8. Pour
+  un asset héros vu de près (coffre, locomotive, Échos épiques et légendaires), une variante à
+  16 teintes par face (tuile 4 × 4 de 16 × 16 px dans l'atlas commun, 64 tuiles) est possible sur le
+  même maillage, sans triangle en plus.
 - **Budget respecté.** Chaque asset reste sous son plafond de triangles et de MeshParts ; chaque île
   sous 25 000 triangles (cible) / 30 000 (max), un convoi de 7 voitures sous 9 500 / 12 000, un Écho
   sous 1 500, une scène d'exploration sous 55 000 / 120 000 (mobile). Un dépassement se corrige par
