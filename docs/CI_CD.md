@@ -145,12 +145,15 @@ refuse l'absence de confirmation. Aucun workflow `push`/`pull_request`/`schedule
 
 ## 8. Variables et secrets par job
 
-| Workflow / job | Environnement | Variables injectées depuis les secrets |
-| --- | --- | --- |
-| `cloud-tests` | `test` | `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` |
-| `publish-production` / `publish` | `production` | `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` |
+| Workflow / job | Environnement | Variables (IDs) | Secret (clé API) |
+| --- | --- | --- | --- |
+| `cloud-tests` | `test` | `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` | `secrets.ROBLOX_API_KEY` |
+| `publish-production` / `publish` | `production` | `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` | `secrets.ROBLOX_API_KEY` (repli temporaire : `secrets.API_KEYS`) |
 
-Aucun secret au niveau du dépôt. `ROBLOX_API_BASE_URL` n'est jamais défini dans les workflows.
+GitHub résout `vars.*` et `secrets.*` dans l'environnement du job avant le dépôt. Le repli
+`API_KEYS` (secret de dépôt) n'existe que pour la production et doit être supprimé dès que le secret
+`ROBLOX_API_KEY` est créé dans l'environnement `production`. Le workflow de test n'utilise jamais de
+clé de dépôt. `ROBLOX_API_BASE_URL` n'est jamais défini dans les workflows.
 Les entrées utilisateur passent par `env:` (`CONFIRMATION`, `NOTES`, `GH_TOKEN`) et ne sont jamais
 interpolées directement dans un script shell.
 

@@ -100,11 +100,12 @@ garder un dépôt privé sans plan Enterprise, voir le repli en fin de section.
 
 Settings → Environments → **New environment** → nom `test` :
 
-- **Deployment branches** : `main` uniquement (ou « Protected branches »).
-- **Environment secrets** :
-  - `ROBLOX_API_KEY` — clé API dédiée au test (voir § 6) ;
+- **Deployment branches** : `main` uniquement.
+- **Environment variables** (les IDs ne sont pas secrets) :
   - `ROBLOX_UNIVERSE_ID` — Universe ID de l'expérience de test ;
   - `ROBLOX_PLACE_ID` — Place ID du lieu de test.
+- **Environment secrets** :
+  - `ROBLOX_API_KEY` — clé API dédiée au test (voir § 6).
 - Pas d'approbateur requis nécessaire : le workflow `cloud-tests` est déjà manuel et exige la
   confirmation `PUBLISH-TEST`.
 
@@ -115,19 +116,27 @@ Settings → Environments → **New environment** → nom `production` :
 - **Deployment branches** : `main` uniquement.
 - **Required reviewers** : ajoutez votre compte (un seul approbateur suffit ; « Prevent self-review »
   est optionnel et n'a de sens qu'avec plusieurs personnes).
-- **Environment secrets** :
-  - `ROBLOX_API_KEY` — clé API dédiée à la production (voir § 6) ;
+- **Environment variables** (les IDs ne sont pas secrets) :
   - `ROBLOX_UNIVERSE_ID` — Universe ID de l'expérience de production ;
   - `ROBLOX_PLACE_ID` — Place ID du lieu de production.
+- **Environment secrets** :
+  - `ROBLOX_API_KEY` — clé API dédiée à la production (voir § 6).
 
-Ne créez pas ces secrets au niveau du dépôt : ils seraient accessibles à tous les workflows.
+Les workflows lisent `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` et
+`secrets.ROBLOX_API_KEY` : GitHub résout d'abord les valeurs de l'environnement du job.
+En attendant la création du secret d'environnement de production, `publish-production.yml` accepte
+le secret de dépôt `API_KEYS` comme repli temporaire. Le workflow de test n'utilise jamais ce repli.
+Supprimez `API_KEYS` dès que les secrets d'environnement sont en place.
+
+Ne créez pas les clés API au niveau du dépôt : elles seraient accessibles à tous les workflows.
 
 ### Repli dépôt privé (sans approbation par environnement)
 
 Sur un dépôt privé sans environnements, le job qui référence `environment: production` ne
 fonctionne pas. Pour un usage privé :
 
-1. créez les secrets `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` au niveau du dépôt ;
+1. créez les variables de dépôt `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` et le secret de dépôt
+   `ROBLOX_API_KEY` ;
 2. retirez les lignes `environment: test` et `environment: production` des workflows
    `cloud-tests.yml` et `publish-production.yml`.
 

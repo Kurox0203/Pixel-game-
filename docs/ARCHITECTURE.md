@@ -206,11 +206,15 @@ Toutes les actions tierces sont épinglées par SHA de commit. Les workflows ont
 
 ### 4.7 Environnements et secrets
 
-| Environnement GitHub | Secrets | Utilisé par |
-| --- | --- | --- |
-| `test` | `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `cloud-tests.yml` |
-| `production` | `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `publish-production.yml` |
+| Environnement GitHub | Variables (IDs) | Secret (clé API) | Utilisé par |
+| --- | --- | --- | --- |
+| `test` | `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `ROBLOX_API_KEY` | `cloud-tests.yml` |
+| `production` | `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `ROBLOX_API_KEY` | `publish-production.yml` |
 
+- Les IDs (non secrets) sont lus dans `vars.*`, la clé API dans `secrets.ROBLOX_API_KEY` ; GitHub
+  résout d'abord les valeurs de l'environnement du job. `publish-production.yml` accepte aussi le
+  secret de dépôt `API_KEYS` comme repli temporaire (à supprimer après création des secrets
+  d'environnement) ; le workflow de test n'utilise jamais ce repli.
 - Clés API distinctes par environnement, avec le minimum de scopes (voir `docs/SETUP.md`).
 - Clé de production : `universe-places:write` uniquement, limitée au univers de production.
 - `production` doit avoir des approbateurs requis (et une branche de déploiement limitée à `main`).
@@ -241,8 +245,8 @@ disparaît (voir `docs/SETUP.md`).
 
 ### 4.9 Sécurité
 
-- Aucune clé dans le dépôt : uniquement `secrets.*` mappés en variables d'environnement au niveau
-  du job. `verify-project.luau` échoue si un motif de secret connu est trouvé.
+- Aucune clé dans le dépôt : uniquement `secrets.*` et `vars.*` mappés en variables d'environnement
+  au niveau du job. `verify-project.luau` échoue si un motif de secret connu est trouvé.
 - Entrées de workflow passées par `env:` et non par interpolation directe dans `run:`.
 - Confirmation typée et approbation humaine pour la production ; aucune publication sur `push`,
   `pull_request` ou `schedule`.

@@ -62,9 +62,9 @@ jobs:
         run: sha256sum -c SHA256SUMS
       - name: Publish place to Roblox production
         env:
-          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
-          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY || secrets.API_KEYS }}
+          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
           ROBLOX_ENVIRONMENT: production
           CONFIRMATION: ${{ inputs.confirmation }}
         run: |
