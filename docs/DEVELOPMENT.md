@@ -1,0 +1,205 @@
+# Développement
+
+## 1. Structure et mapping Rojo
+
+| Chemin source | Emplacement Roblox | Type |
+| --- | --- | --- |
+| `src/server/init.server.luau` | `ServerScriptService.Server` | Script |
+| `src/server/systems/*.luau` | enfants de `Server` (`Server.systems.<Nom>`) | ModuleScript |
+| `src/server/World/MapBuilder.luau` | `Server.World.MapBuilder` | ModuleScript |
+| `src/client/init.client.luau` | `StarterPlayer.StarterPlayerScripts.Client` | LocalScript |
+| `src/client/**` (à créer) | enfants de `Client` | ModuleScript / LocalScript |
+| `src/shared/init.luau` | `ReplicatedStorage.Shared` | ModuleScript |
+| `src/shared/Core/*` | `ReplicatedStorage.Shared.Core.*` | ModuleScripts |
+| `src/shared/MapGen/init.luau` | `ReplicatedStorage.Shared.MapGen` | ModuleScript |
+| `src/assets/**` | `ReplicatedStorage.Assets` | Modèles, images, sons |
+| `Packages`, `DevPackages`, `ServerPackages` | `ReplicatedStorage` / `ServerScriptService` | Dossiers Wally (optionnels) |
+
+Un dossier contenant `init.luau`, `init.server.luau` ou `init.client.luau` devient l'instance Rojo
+du même nom. `default.project.json` construit le lieu de jeu ; `test.project.json` ajoute
+`ServerStorage.CloudTests` (`tests/cloud`) et `ServerStorage.TestFramework` (`tests/framework`).
+
+Tout nouveau dossier sous `src/` doit être mappé dans les deux projets : `scripts/verify-project.luau`
+échoue sinon.
+
+## 2. Conventions
+
+- Luau strict (`--!strict`, `.luaurc` en `languageMode: strict`) dans `src/`. La CI analyse `src`
+  avec luau-lsp et les types Roblox téléchargés pour la version 1.71.0.
+- `src/shared/Core` et `src/shared/MapGen` sont du **Luau pur** : aucune API Roblox (`Instance`,
+  `game`, `task`, `script`…). C'est ce qui permet de les tester sous Lune.
+- Un module Rojo utilise `script.Parent...` / `ReplicatedStorage.Shared...` pour ses `require`.
+  Un module partagé testé sous Lune ne doit donc pas dépendre d'un autre module via `script` :
+  soit il est autonome (comme `MapGen`), soit il est testé dans le lieu de test.
+- Formatage : StyLua (`tabs`, largeur 120, guillemets doubles). Lint : Selene (`std = "roblox"`).
+- Nommage : dossiers et modules en PascalCase (`Logger.luau`, `MapGen/`), fichiers de configuration
+  et scripts en minuscules.
+- Journalisation via `Logger` (`logger.info("message", { champ = valeur })`). Les méthodes de
+  `Logger` s'appellent avec un point (`logger.info`), pas deux-points.
+- `Signal` et `Lifecycle` s'appellent avec deux-points (`signal:Connect(fn)`, `lifecycle:register(s)`).
+
+## 3. Boucle de développement
+
+```bash
+# après modification
+stylua .                                    # ou stylua --check .
+selene .
+lune run scripts/verify-project.luau
+lune run tests/run-unit.luau
+lune run tests/run-mock.luau                # si scripts/cloud ou scripts/lib changent
+rojo build default.project.json --output build/place.rbxl
+rojo build test.project.json --output build/test-place.rbxl
+```
+
+Branches : `develop` pour l'intégration, `main` pour la version stable, branches de fonctionnalité
+depuis `develop`. Voir `docs/VERSIONING.md`.
+
+## 4. Ajouter un système serveur
+
+1. Copier `templates/system.server.luau` vers `src/server/systems/<Nom>.luau`.
+2. Définir `name` (unique), `init(context)`, `start(context)`, `stop(context)` (tous optionnels sauf
+   `name`).
+3. L'enregistrer dans `src/server/init.server.luau` :
+
+   ```lua
+   local MonSysteme = require(script.systems.MonSysteme)
+   lifecycle:register(MonSysteme)
+   ```
+
+4. Le contexte partagé (`context.logger`, `context.placeId`, plus vos références) est créé dans
+   `init.server.luau`. `Lifecycle` appelle `init` puis `start` dans l'ordre d'enregistrement et
+   `stop` en ordre inverse. Une erreur est préfixée par `System '<nom>' failed during <phase>`.
+   Si un `stop` échoue, les autres systèmes sont quand même arrêtés puis l'erreur agrégée est levée.
+
+Le système d'infrastructure `Diagnostics` sert d'exemple : il journalise `placeId`, `jobId` et
+`studio` au démarrage.
+
+## 5. Client et interfaces
+
+`src/client/init.client.luau` est le point d'entrée client. Pour une interface construite en code :
+
+1. Copier `templates/ui-component.luau` vers `src/client/ui/<Nom>.luau`.
+2. Le composant expose `create(playerGui, props)` et retourne le `ScreenGui` créé ; conservez
+   `Destroy()` comme chemin de nettoyage.
+3. Monter le composant depuis un script client :
+
+   ```lua
+   local Players = game:GetService("Players")
+   local UiComponent = require(script.ui.ExamplePanel)
+   local screen = UiComponent.create(Players.LocalPlayer:WaitForChild("PlayerGui"), { title = "Mon panneau" })
+   -- plus tard : screen:Destroy()
+   ```
+
+Les assets statiques (modèles `.rbxm`, images) vont dans `src/assets/` et sont accessibles via
+`ReplicatedStorage.Assets`. Évitez les gros fichiers binaires dans Git : aucun stockage LFS n'est
+configuré.
+
+## 6. Module partagé et test unitaire
+
+1. Copier `templates/module.luau` vers `src/shared/<Nom>.luau` (Luau pur si possible).
+2. Copier `templates/test-unit.test.luau` vers `tests/unit/<Nom>.test.luau`, adapter le `require`
+   vers `../../src/shared/<Nom>` et les assertions.
+3. `lune run tests/run-unit.luau` découvre automatiquement les fichiers `*.test.luau`.
+
+Pour exposer le module dans `Shared`, ajoutez-le à `src/shared/init.luau` ou requirez-le directement
+(`ReplicatedStorage.Shared.<Nom>`).
+
+## 7. Cartes procédurales
+
+### Données (`src/shared/MapGen`)
+
+`MapGen.generate(config)` est déterministe : même configuration + même graine ⇒ même carte.
+
+| Option | Défaut | Contraintes |
+| --- | --- | --- |
+| `seed` | `1` | nombre fini (entier ou décimal) |
+| `width`, `height` | `48` | entiers ≥ 12 |
+| `maxRooms` | `8` | entier ≥ 1 |
+| `roomAttempts` | `80` | entier ≥ `maxRooms` |
+| `minRoomSize` | `5` | entier ≥ 3, doit tenir dans `width - 2` et `height - 2` |
+| `maxRoomSize` | `9` | entier ≥ `minRoomSize` |
+
+Résultat (`MapData`) :
+
+- `tiles[y + 1][x + 1]` : `MapGen.Tiles.Wall` (0) ou `MapGen.Tiles.Floor` (1), coordonnées 0-based,
+  anneau extérieur toujours mur ;
+- `rooms` : rectangles non chevauchants (au moins une tuile d'écart) avec centre ;
+- `spawns` : centre de la première salle, et centre de la dernière salle s'il y en a plusieurs ;
+- `floorCount` : nombre de tuiles praticables. Les salles sont reliées séquentiellement par des
+  couloirs en L : toutes les tuiles praticables sont accessibles depuis le premier spawn.
+
+Le générateur pseudo-aléatoire interne est un LCG 32 bits (`MapGen.newRandom(seed)` expose aussi
+`nextNumber`, `nextInteger`, `nextBoolean`, `shuffle`). Les tests unitaires figent des valeurs de
+référence (golden) : toute modification de l'algorithme change les cartes existantes. Ne mettez à
+jour ces valeurs que volontairement, et notez l'impact dans le commit.
+
+### CLI
+
+```bash
+lune run scripts/mapgen.luau --seed 42 --width 48 --height 48 --output build/maps/arena.json --ascii
+lune run scripts/mapgen.luau --help
+```
+
+`--ascii` affiche `#` (mur), `.` (sol) et les numéros des spawns. Le JSON produit peut être archivé
+ou réutilisé.
+
+### Construction en jeu (`MapBuilder`)
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local MapGen = require(ReplicatedStorage.Shared.MapGen)
+local MapBuilder = require(script.Parent.World.MapBuilder)
+
+local data = MapGen.generate({ seed = 42, width = 48, height = 48 })
+local model = MapBuilder.build(data, {
+	parent = workspace,
+	origin = Vector3.new(0, 0, 0),
+	tileSize = 8,
+	floorHeight = 1,
+	wallHeight = 8,
+})
+```
+
+`MapBuilder.build` crée un `Model` « GeneratedMap » avec les dossiers `Floor`, `Walls`, `Spawns`
+(Part et SpawnLocation ancrés), les attributs `Seed`, `Width`, `Height`, `FloorCount`, et valide
+les données (dimensions, valeur de tuile inconnue). Il n'est appelé par aucun script de jeu dans
+cette première version : à vous de l'invoquer depuis un système.
+
+## 8. Dépendances (Wally)
+
+- Ajoutez une dépendance dans `wally.toml` (`[dependencies]` ou `[dev-dependencies]`), puis
+  `wally install`. `wally.lock` est versionné ; `Packages/`, `ServerPackages/` et `DevPackages/`
+  sont ignorés par Git et recréés par `wally install` (en CI via `.github/actions/setup`).
+- Les dossiers sont mappés en chemins **optionnels** dans les projets Rojo : l'absence de paquets ne
+  casse pas le build.
+- Selene exclut `Packages/**`, `ServerPackages/**`, `DevPackages/**`.
+- Les liens générés par Wally sont des scripts Roblox (`script.Parent...`) : ils ne se chargent pas
+  tels quels sous Lune. Un module Luau pur à tester sous Lune doit rester sans dépendance Wally, ou
+  être chargé directement depuis `Packages/_Index/...` ; sinon testez-le dans une suite cloud.
+- `rojo sourcemap` est relancé après `wally install` en CI pour que luau-lsp voie les paquets.
+
+## 9. Analyse des erreurs
+
+- **Logs** : `Logger` (niveau minimal, scope enfant, champs sérialisés avec protection des cycles).
+- **Cycle de vie** : `Lifecycle` nomme le système et la phase en échec ; `init.server.luau` journalise
+  l'erreur puis relance pour que le démarrage échoue visiblement.
+- **Open Cloud** : le CLI préfixe chaque erreur par l'action (`Open Cloud publish place failed
+  (HTTP 403): ...`) et tronque le corps à 500 caractères. La clé API n'apparaît jamais.
+- **Luau Execution** : le CLI imprime tous les logs, écrit le rapport, puis échoue avec un message
+  contenant l'état et le code d'erreur (`SCRIPT_ERROR`, `DEADLINE_EXCEEDED`…).
+- **Avant la CI** : `lune run scripts/verify-project.luau` détecte structure incohérente, mapping
+  Rojo manquant, version désynchronisée, secret en dur, garde-fou de workflow affaibli.
+
+Guide des erreurs courantes : `docs/TROUBLESHOOTING.md`.
+
+## 10. Règles pour un agent qui développe dans ce dépôt
+
+1. Lire `docs/ARCHITECTURE.md`, ce guide et `docs/OPEN_CLOUD.md` avant d'intégrer une API.
+2. Ne jamais utiliser une API Roblox non vérifiée dans la documentation officielle ; citer l'URL
+   dans le commit ou la PR.
+3. Garder `src/shared/Core` et `src/shared/MapGen` sans dépendance Roblox.
+4. Ajouter ou adapter les tests unitaires pour toute logique pure ; ajouter une suite cloud pour
+   tout code qui touche `Instance`, `Vector3`, `CFrame`, les services ou `game`.
+5. Exécuter les vérifications (section 3) et ne jamais annoncer un test réussi sans l'avoir lancé.
+6. Aucun secret dans le code, les logs, les tests ou la documentation.
+7. Ne pas ajouter de publication automatique ; la production reste un acte manuel approuvé.

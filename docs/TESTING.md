@@ -1,0 +1,206 @@
+# Tests et vérifications
+
+## 1. Vue d'ensemble
+
+| Type | Commande / workflow | Runtime | Ce qui est vérifié | Connexion Roblox réelle |
+| --- | --- | --- | --- | --- |
+| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
+| Mock de bout en bout | `lune run tests/run-mock.luau` | Lune + serveur HTTP local | CLI complet contre un faux Open Cloud (requêtes, polling, logs, rapports, codes de sortie) | Non |
+| Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
+| Qualité | `stylua --check .`, `selene .`, `luau-lsp analyze` | binaires Rokit | Format, lint, types stricts + types Roblox | Non |
+| Build | `rojo build ...` (CI) | Rojo | Compilation des lieux `.rbxl` | Non |
+| Intégration cloud | workflow `Cloud tests (Luau Execution)` | Roblox (Luau Execution dans le lieu de test) | DataModel réel du lieu construit : modules, `MapBuilder`, `Instance`, `CFrame`, `SpawnLocation` | **Oui** (secrets requis) |
+
+Aucun test ne remplace une validation sur un vrai lieu Roblox en jeu (joueurs, réseau, réplication
+client-serveur). Cette première version ne contient pas de gameplay à valider en jeu.
+
+## 2. Tests unitaires (Lune)
+
+Fichiers : `tests/unit/*.test.luau`. Le runner `tests/run-unit.luau` découvre, trie et exécute tous
+les fichiers, affiche PASS/FAIL et quitte avec le code 1 si un test échoue. Il doit être lancé
+depuis la racine du dépôt.
+
+Un fichier de test retourne une fonction qui reçoit un objet `t` :
+
+```lua
+local ExampleModule = require("../../src/shared/ExampleModule")
+
+return function(t)
+	t:test("nom du test", function()
+		t:equal(actual, expected)
+		t:deepEqual({ 1, 2 }, { 1, 2 })
+		t:isTrue(condition)
+		local message = t:throws(function()
+			ExampleModule.clamp(5, 10, 1)
+		end, "minimum must be <= maximum") -- motif Lua optionnel
+	end)
+end
+```
+
+Assertions disponibles (`tests/framework/Test.luau`) : `test`, `equal`, `notEqual`, `isTrue`,
+`isFalse`, `isNil`, `deepEqual` (compare récursivement tables et clés, avec détection de cycles),
+`throws` (retourne le message d'erreur). Un échec capture la trace (`debug.traceback`).
+
+Couverture actuelle (61 tests au 23/12/2026) :
+
+- `Logger.test` : filtrage par niveau, scopes enfants, format déterministe, cycles.
+- `Signal.test` : ordre, `Disconnect`, `Once`, déconnexion pendant `Fire`, `DisconnectAll`.
+- `Lifecycle.test` : ordre init/start/stop, validation, ordre des phases, erreurs préfixées,
+  agrégation des erreurs de `stop`.
+- `MapGen.test` : séquences golden du RNG, déterminisme + empreinte golden de carte, bornes,
+  salles non chevauchantes, connectivité (parcours en profondeur), spawns, erreurs de configuration.
+- `OpenCloud.test` : URLs, méthodes, en-têtes, corps JSON, types de contenu, `updateMask`, parsing
+  de `versionNumber`, limites de taille, pagination des logs, polling, timeout, erreurs HTTP sans
+  fuite de clé, validation des chemins.
+- `Manifest.test` : manifeste JSON, format `sha256sum -c`, SHA-256 connu, écriture de fichiers.
+- `Cli.test` : aide, erreurs d'environnement, confirmations `PUBLISH-TEST`/`PUBLISH-PRODUCTION`,
+  refus de `run-tests` hors `test`, `configure`, `create-experience`, avertissements `inspect`.
+
+Ajouter un test : copier `templates/test-unit.test.luau` vers `tests/unit/<Nom>.test.luau` et adapter
+le `require`. Pour tester du code qui appelle le réseau, injecter un transport factice comme dans
+`OpenCloud.test.luau` ; pour tester le CLI, appeler `Cli.run(args, env, { stdout = ..., stderr = ...,
+transport = ..., sleep = ... })`.
+
+## 3. Tests mock du CLI (faux Open Cloud local)
+
+`tests/run-mock.luau` démarre un serveur HTTP local (`net.serve` sur `127.0.0.1:38412`, arrêté en fin
+de test) qui imite les endpoints documentés utilisés par le CLI. `Cli.run` est appelé avec
+`ROBLOX_API_BASE_URL=http://127.0.0.1:38412` et exécute le vrai transport HTTP. Aucune requête ne
+sort de la machine.
+
+Vérifié (9 tests) :
+
+- `inspect` (privé silencieux, public → avertissement) ;
+- `configure` (deux `PATCH`, `updateMask` et corps JSON) ;
+- `publish --mode saved` (octets bruts, `versionType=Saved`, en-têtes) ;
+- `publish --mode published` sans confirmation (refus, aucune requête) ;
+- mauvaise clé API (HTTP 401 clair, clé absente du message) ;
+- `run-tests` heureux : publication du lieu de test, création de tâche (`timeout`, script), 2
+  sondages, 2 pages de logs, rapport JSON + logs disque ;
+- `run-tests` avec tests en échec : code de sortie 1, logs et rapport conservés ;
+- `run-tests` en environnement `production` : refus avant toute requête.
+
+Limite : ce test valide **notre** compréhension des formats documentés, pas le comportement réel de
+Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le détecteront.
+
+## 4. Vérification du projet
+
+`scripts/verify-project.luau` (122 contrôles) échoue si :
+
+- un fichier requis manque (`rokit.toml`, workflows, projets Rojo, points d'entrée…) ;
+- `VERSION` n'est pas au format `x.y.z` ou diverge de `wally.toml` ;
+- un `$path` obligatoire d'un projet Rojo n'existe pas, un dossier de `src/` n'est pas mappé, ou
+  `test.project.json` n'inclut pas tous les chemins du projet de jeu ;
+- un secret connu est détecté (cookie de session Roblox, jetons GitHub, clé AWS, bloc de clé privée,
+  valeur `x-api-key` en dur), ou un fichier `.env*` existe ;
+- une action tierce d'un workflow n'est pas épinglée par SHA de 40 caractères, ou
+  `pull_request_target` est utilisé ;
+- un garde-fou de workflow est affaibli : déclencheur non manuel sur `publish-production.yml`,
+  absence d'`environment: production`, de `PUBLISH-PRODUCTION`, de `PUBLISH-TEST`, de `--draft`,
+  d'appel CI préalable, de vérification `sha256sum`, ou appel du CLI Open Cloud depuis `backup.yml`
+  ou `prepare-release.yml`.
+
+Le fichier lui-même est exclu de l'analyse de secrets (il contient les motifs de détection).
+
+## 5. Tests cloud via Luau Execution
+
+### Fonctionnement
+
+1. `cloud-tests.yml` (manuel, environnement GitHub `test`, confirmation `PUBLISH-TEST`) appelle la CI
+   puis télécharge l'artefact `build`.
+2. Le CLI publie `test-place.rbxl` sur le **lieu de test** (`versionType=Published`) et récupère le
+   numéro de version.
+3. Le CLI crée une tâche Luau Execution sur cette version avec ce script :
+
+   ```lua
+   local ServerStorage = game:GetService("ServerStorage")
+   local tests = ServerStorage:WaitForChild("CloudTests")
+   local run = require(tests:WaitForChild("Run"))
+   return run()
+   ```
+
+4. `ServerStorage.CloudTests.Run` exécute chaque ModuleScript de `CloudTests.suites`, imprime
+   PASS/FAIL, et retourne un résumé JSON :
+
+   ```json
+   {
+     "total": 5,
+     "passed": 5,
+     "failed": 0,
+     "suites": [
+       { "suite": "MapBuilder", "passed": 2, "failed": 0 },
+       { "suite": "Smoke", "passed": 3, "failed": 0 }
+     ]
+   }
+   ```
+
+5. Le CLI sonde la tâche jusqu'à un état terminal, récupère toutes les pages de logs, les imprime et
+   les archive :
+   - `cloud-tests.log` : métadonnées + logs de la tâche ;
+   - `cloud-test-report.json` : environnement, IDs, version du lieu, `taskPath`, `state`, `error`,
+     `summary`, `logs`, date de génération.
+
+6. Le job téléverse `build/reports` en artefact `cloud-test-report` avec `if: always()`.
+7. Code de sortie : 0 seulement si `state == "COMPLETE"`, résumé présent et `failed == 0`.
+
+### Suites fournies
+
+- `tests/cloud/suites/Smoke.luau` : chargement de `ReplicatedStorage.Shared`, exécution de `Logger`,
+  `Signal`, `Lifecycle` dans le DataModel, présence des modules serveur dans le lieu.
+- `tests/cloud/suites/MapBuilder.luau` : génération d'une carte, `MapBuilder.build` dans un dossier
+  temporaire de `ServerStorage`, vérification des nombres de Parts/SpawnLocations, positions,
+  attributs, nettoyage, et rejet d'une tuile inconnue.
+
+### Ajouter une suite cloud
+
+Créer `tests/cloud/suites/<Nom>.luau` :
+
+```lua
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+return function(t)
+	t:test("mon comportement Roblox", function()
+		local MapGen = require(ReplicatedStorage.Shared.MapGen)
+		local data = MapGen.generate({ seed = 1, width = 16, height = 16 })
+		t:isTrue(#data.spawns >= 1)
+	end)
+end
+```
+
+Le fichier est automatiquement inclus dans `test.project.json` et découvert par `Run.luau`. Les
+suites ne sont **pas** dans le lieu de production (`default.project.json`).
+
+### Limites Luau Execution (documentation officielle)
+
+- Durée maximale d'un script : 5 minutes (notre workflow passe `--timeout 240s`).
+- 10 tâches non terminées par lieu au maximum ; une tâche en timeout côté CLI peut continuer côté
+  Roblox (rétention 24 h).
+- Script et résultats sérialisés : 4 Mo ; logs conservés : 450 Ko (tronqués au-delà).
+- Les modifications du DataModel faites par la tâche ne persistent pas ; les valeurs non JSON
+  reviennent à `null`.
+- Les tests cloud publient le lieu de **test** : ne les lancez jamais avec des secrets de production
+  (le CLI refuserait, mais vérifiez aussi les secrets de l'environnement `test`).
+
+### Déboguer un échec cloud
+
+1. Ouvrir l'artefact `cloud-test-report` du run GitHub.
+2. Lire `cloud-tests.log` : chaque test en échec imprime `FAIL <nom> :: <message>`.
+3. Si `state` vaut `FAILED` : le script n'a pas pu s'exécuter jusqu'au bout (erreur de chargement,
+   timeout, erreur de script). `error.code` et `error.message` figurent dans le rapport.
+4. Si la tâche est `COMPLETE` mais `failed > 0` : lire les noms de tests et rejouer localement ce
+   qui est testable (partie pure sous Lune), corriger, puis relancer `cloud-tests`.
+5. Si le résumé est absent : vérifier que `CloudTests.Run` retourne bien une table (pas `nil`) et
+   que `tests/cloud` + `tests/framework` sont mappés dans `test.project.json`.
+
+## 6. Ce qui ne peut pas être testé sans identifiants Roblox
+
+- La validité réelle des clés API, des scopes et des IDs (401/403/404).
+- La publication effective d'un lieu et le numéro de version retourné.
+- L'endpoint expérimental de création d'expérience.
+- Le comportement réel de Luau Execution (états, logs, sérialisation des résultats).
+- L'exécution des workflows GitHub Actions (environnements, artefacts entre workflows réutilisables,
+  approbations).
+- Les Releases GitHub (`gh release create --draft`, tags de sauvegarde).
+
+Ces éléments sont marqués « non vérifiés en conditions réelles » tant que la procédure de
+`docs/SETUP.md` (§ 7) n'a pas été exécutée avec de vrais secrets.

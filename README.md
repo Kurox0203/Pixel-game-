@@ -1,0 +1,100 @@
+# Infrastructure Roblox cloud (Rojo + Lune + Open Cloud + GitHub Actions)
+
+Infrastructure réutilisable pour développer, tester et publier des projets Roblox depuis un
+workspace cloud, sans Roblox Studio et sans machine personnelle. Budget cible : **0 €/mois**.
+
+Ce dépôt ne contient **aucun jeu** : uniquement l'infrastructure, des briques réutilisables et
+des modèles prêts à copier.
+
+## Contenu
+
+| Dossier | Rôle |
+| --- | --- |
+| `src/server`, `src/client`, `src/shared`, `src/assets` | Code Luau structuré et mappé par Rojo (`default.project.json`). |
+| `src/shared/Core` | `Logger`, `Signal`, `Lifecycle` — Luau pur, testable sous Lune. |
+| `src/shared/MapGen` | Génération procédurale déterministe de cartes (salles, couloirs, spawns). |
+| `src/server/World/MapBuilder` | Construit les Parts et SpawnLocations Roblox à partir des données de carte. |
+| `tests/` | Framework de test, tests unitaires (Lune), tests cloud (Luau Execution), test mock Open Cloud. |
+| `scripts/` | CLI Open Cloud, générateur de carte, manifeste, vérification du projet. |
+| `templates/` | Modèles : système serveur/client, composant UI, module partagé, test unitaire. |
+| `.github/workflows` | CI, tests cloud, release brouillon, publication production, sauvegarde. |
+| `docs/` | Architecture, installation, Open Cloud, développement, tests, CI/CD, versioning, dépannage. |
+
+## Ce qui est automatisé
+
+```text
+push / PR ──▶ CI : StyLua, Selene, luau-lsp (strict), vérification projet, tests unitaires,
+              tests mock, build place.rbxl + test-place.rbxl, manifeste + SHA-256
+workflow_dispatch ──▶ cloud-tests : build test → lieu de TEST → Luau Execution → logs + rapport
+workflow_dispatch ──▶ prepare-release : CI → Release GitHub BROUILLON vX.Y.Z (aucune publication)
+workflow_dispatch ──▶ publish-production : CI → approbation `production` → confirmation typée → publication
+schedule (quotidien) ──▶ backup : Release préliminaire backup-AAAAMMJJ-HHMMSS (lieu + manifeste + SHA-256)
+```
+
+Aucune publication en production n'est déclenchable par `push`, `pull_request` ou `schedule`.
+Les secrets ne vivent que dans les environnements GitHub ; le code ne lit que des variables
+d'environnement.
+
+## Démarrage rapide
+
+Depuis un workspace cloud (ou toute machine Linux avec `curl`, `unzip`, `git`) :
+
+```bash
+# 1. Outils épinglés (Rojo 7.8.1, Lune 0.11.2, Selene 0.33.0, StyLua 2.7.0, luau-lsp 1.71.0, Wally 0.3.2)
+curl -sSf https://raw.githubusercontent.com/rojo-rbx/rokit/main/scripts/install.sh | bash
+export PATH="$HOME/.rokit/bin:$PATH"
+rokit install --no-trust-check
+wally install
+
+# 2. Vérifications locales (les mêmes que la CI)
+stylua --check .
+selene .
+rojo sourcemap default.project.json --output sourcemap.json
+mkdir -p .cache
+curl -fsSL "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau" -o .cache/globalTypes.d.luau
+luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=.cache/globalTypes.d.luau --base-luaurc=.luaurc --ignore="**/Packages/**" src
+lune run scripts/verify-project.luau
+lune run tests/run-unit.luau
+lune run tests/run-mock.luau
+
+# 3. Builds
+mkdir -p build
+rojo build default.project.json --output build/place.rbxl
+rojo build test.project.json --output build/test-place.rbxl
+lune run scripts/make-manifest.luau --commit "$(git rev-parse --short HEAD)" --output-dir build build/place.rbxl build/test-place.rbxl
+
+# 4. Générateur de carte (exemple)
+lune run scripts/mapgen.luau --seed 42 --width 48 --height 48 --output build/maps/arena.json --ascii
+```
+
+La configuration GitHub (dépôt public, environnements, secrets, clés API, première exécution) est
+décrite pas à pas dans [`docs/SETUP.md`](docs/SETUP.md).
+
+## Documentation
+
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — plan technique, composants, flux, sécurité, limites.
+- [`docs/SETUP.md`](docs/SETUP.md) — GitHub, environnements, secrets, clés API, checklist initiale.
+- [`docs/OPEN_CLOUD.md`](docs/OPEN_CLOUD.md) — endpoints vérifiés, scopes, limites, commandes du CLI.
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — structure, systèmes, UI, cartes, dépendances, erreurs.
+- [`docs/TESTING.md`](docs/TESTING.md) — tests unitaires, mock, cloud, logs et rapports.
+- [`docs/CI_CD.md`](docs/CI_CD.md) — workflows, déclencheurs, artefacts, garde-fous.
+- [`docs/VERSIONING.md`](docs/VERSIONING.md) — branches, sauvegardes, releases, retour arrière.
+- [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — erreurs fréquentes et corrections.
+
+## Statut de vérification
+
+Vérifié dans le workspace cloud le 23/12/2026 :
+
+- `stylua --check .`, `selene .`, `luau-lsp analyze` (mode strict) : OK ;
+- 61 tests unitaires (dont client Open Cloud avec transport simulé) : OK ;
+- 9 tests mock de bout en bout (CLI ↔ faux serveur Open Cloud local, sans réseau Roblox) : OK ;
+- `scripts/verify-project.luau` : 122 contrôles OK ;
+- builds Rojo `build/place.rbxl` et `build/test-place.rbxl` : OK ;
+- manifeste + `sha256sum -c` : OK ;
+- syntaxe et expressions des workflows : actionlint 1.7.12, 0 erreur (les workflows n'ont pas encore
+  tourné sur GitHub).
+
+**Non vérifié en conditions réelles** (aucune clé API ni ID Roblox fournis, aucun dépôt distant
+configuré) : appels réels à Roblox Open Cloud (`inspect`, `create-experience`, `configure`,
+`publish`), Luau Execution dans le lieu de test, exécution des workflows GitHub Actions, création
+d'une Release ou d'un tag de sauvegarde. Voir [`docs/SETUP.md`](docs/SETUP.md) pour les valider.
