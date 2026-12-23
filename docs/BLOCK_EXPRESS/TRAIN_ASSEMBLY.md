@@ -9,7 +9,7 @@ GDD partie 2 § 6.3, GDD partie 3 § 9.4.
 | Fichier | Rôle |
 | --- | --- |
 | `src/shared/Game/TrainRules.luau` | Module pur (Lune + Roblox) : table des paliers T0–T5, soute, rendement, trajet, couleurs de locomotive, palettes des 6 wagons, résolution du chargement, calcul des statistiques et plan des voitures. |
-| `src/server/Train/TrainAssembler.luau` | Construit le modèle `ActiveTrain` ancré : locomotive (couleur du palier + bande d'accent), jusqu'à 6 voitures (coque grise de 13 studs, couleur de palette, attributs de wagon), zones de trajet et slots d'embarquement. Sans instantané, construit le train T0 par défaut (Maison + Atelier), identique au prototype de la phase 1. |
+| `src/server/Train/TrainAssembler.luau` | Construit le modèle `ActiveTrain` ancré : locomotive détaillée (couleur du palier + bande d'accent), jusqu'à 6 voitures (coque de 13 studs, couleur de palette, attributs de wagon, intérieur Maison/Atelier/Stockage), zones de trajet et slots d'embarquement. Sans instantané, construit le train T0 par défaut (Maison + Atelier). |
 | `src/server/systems/TrainService.luau` | `getTrain(key)` fournit l'instantané `{ tier, loadout, wagons, appearance }` (copie isolée du profil, palettes comprises). |
 | `src/server/systems/ExpeditionService.luau` | Au départ (déclenchement en gare), reconstruit le train depuis le profil du chef qui lance l'expédition, crée le nouveau `TrainMotion` et publie `TrainTier` / `TrainWagons` dans `ExpeditionState`. |
 
@@ -40,12 +40,37 @@ GDD partie 2 § 6.3, GDD partie 3 § 9.4.
   manquants ou invalides reprennent la valeur par défaut, les valeurs sont arrondies et bornées à
   0–255.
 - **Attributs du modèle `ActiveTrain`** : `Tier`, `TierName`, `MaxWagons`, `WagonCount`,
-  `CargoCapacity`, `YieldBonusPercent`, `TravelFactor`.
+  `CargoCapacity`, `YieldBonusPercent`, `TravelFactor`, `LocomotiveModel` (`Steam`).
+
+## Modèles procéduraux de voitures (phase 2)
+
+Quatre modèles sont construits en code (blocs `SmoothPlastic`, sans mesh ni texture) : la
+locomotive et les voitures **Maison**, **Atelier** et **Stockage**. Toutes les pièces de détail
+sont ajoutées à `train.parts` (elles suivent le train via `TrainMotion`), ancrées, et à
+`CanCollide = false` pour que les joueurs marchent librement dans les 7 véhicules. L'attribut
+`CarModel` de chaque voiture vaut `Maison`, `Atelier`, `Stockage` ou `Standard` (coque seule pour
+Laboratoire, Jardin et Exposition, en attendant leurs modèles).
+
+- **Locomotive** (couleurs du palier) : `Cab`, `CabRoof`, `CabWindowLeft/Right`, `Chimney`,
+  `ChimneyTop`, `SteamDome`, `Headlamp`, `Cowcatcher`, `LocoNumberPlate`. La vapeur de
+  `CarEffects` sort de la cheminée (`SteamEmitter` à (0 ; 10,2 ; −2,6)).
+- **Maison** : 4 fenêtres (`MaisonWindow{Left,Right}{Rear,Front}_i`), `MaisonBed`, `MaisonMattress`,
+  `MaisonPillow` (couleur d'accent), `MaisonTable`, `MaisonLamp`, `MaisonRug`.
+- **Atelier** : 4 fenêtres (`AtelierWindow…`), `AtelierWorkbench`, `AtelierVise`, `AtelierToolBoard`,
+  `AtelierTool1/2`, `AtelierCrate` + `AtelierCrateBand` (accent), `AtelierAnvilBase`, `AtelierAnvil`.
+- **Stockage** : pas de fenêtre, 8 nervures murales (`StockageRib{Left,Right}{1..4}_i`, accent),
+  caisses `StockageCrate1..4` (dont une empilée) et bandes `StockageCrateBand1/2`.
+
+Le mobilier est placé aux extrémités des voitures (z local ≈ carZ ± 4 à 5,7) pour laisser
+l'allée centrale, la porte latérale (z = carZ ± 1,5) et les slots d'embarquement (z = carZ ± 2,5)
+librés.
 
 ## Limites
 
-- Les voitures restent des coques grises (sol, murs, porte, bandeau) : les 4 modèles de voitures
-  détaillés et leurs intérieurs sont une autre tâche de la phase 2.
+- Laboratoire, Jardin et Exposition restent des coques génériques (sol, murs, porte, bandeau) :
+  seuls la locomotive et les 3 voitures Maison/Atelier/Stockage ont un modèle procédural.
+- Les modèles sont faits de blocs unis (pas de mesh, texture, décalcomanie ni siège assis) et le
+  rendu n'a pas été vérifié dans Roblox Studio (pas de PC) ; les pièces sont testées en headless.
 - Les statistiques sont exposées en attributs et via `TrainRules` ; elles ne pilotent pas encore la
   récolte (rendement), la soute ou la durée de trajet. Aucune interface d'achat de palier ni de
   personnalisation n'existe encore.

@@ -7,7 +7,7 @@
 | Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `AssetBudget`, `Glb`, `ProfileTemplate`, `Migrations`, `ProfileStoreAdapter`, `TrainService`, `TrainRules`, `TrainViewModel`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
 | Scénario sauvegarde v1 | `lune run tests/run-save.luau` | Lune | Aller-retour profil + redémarrage, migration d'un profil partiel, verrou de session, profil corrompu refusé, flush d'arrêt | Non |
 | Mock de bout en bout | `lune run tests/run-mock.luau` | Lune + serveur HTTP local | CLI complet contre un faux Open Cloud (requêtes, polling, logs, rapports, codes de sortie) | Non |
-| Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset ; assemblage du train depuis le profil (paliers, couleurs, 7 véhicules) ; CarEffects, TrainRideController 7 véhicules, TrainScreen v0, 8 joueurs, déconnexion du chef | Non |
+| Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset ; assemblage du train depuis le profil (paliers, couleurs, 7 véhicules) ; modèles procéduraux (locomotive, Maison, Atelier, Stockage), CarEffects, TrainRideController 7 véhicules, TrainScreen v0, 8 joueurs, déconnexion du chef | Non |
 | Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
 | Audit des budgets d'assets | `lune run scripts/audit-assets.luau` | Lune | Manifeste `assets/assets-budget.json`, GLB mesurés (triangles, MeshParts), budgets § 4 et § 6 de l'annexe, règle des teintes | Non |
 | Qualité | `stylua --check .`, `selene .`, `luau-lsp analyze` | binaires Rokit | Format, lint, types stricts + types Roblox | Non |
@@ -67,6 +67,9 @@ Couverture actuelle (109 tests au 23/12/2026) :
   (plafond 550), palettes surchargées et assainies, plan des voitures (7 véhicules max).
 - `TrainViewModel.test` (5 tests) : panneau TrainScreen v0 (repli T0, formatage palier/wagons,
   statuts par phase, repli des attributs, valeurs invalides).
+- `TrainAssembly.test` (4 tests headless) : assemblage par défaut, paliers/palettes, limites et
+  chargements invalides, modèles procéduraux (locomotive, Maison, Atelier, Stockage, pièces
+  non-collision et pilotées par `TrainMotion`), CarEffects.
 - `Manifest.test` : manifeste JSON, format `sha256sum -c`, SHA-256 connu, écriture de fichiers.
 - `Cli.test` : aide, erreurs d'environnement, confirmations `PUBLISH-TEST`/`PUBLISH-PRODUCTION`,
   refus de `run-tests` hors `test`, `configure`, `create-experience`, avertissements `inspect`,

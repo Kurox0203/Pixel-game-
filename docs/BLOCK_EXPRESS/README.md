@@ -7,16 +7,21 @@ ressources, apprivoise des créatures (« Échos »), construit des wagons et am
 **Statut (23/12/2026)** : conception terminée, documentée et versionnée. **Phase 1 codée** : le
 prototype jouable gare → trajet → île → récolte → retour existe en cubes colorés unis (voir
 [PHASE_1_PROTOTYPE.md](PHASE_1_PROTOTYPE.md)) ; sa logique serveur est vérifiée par le test
-headless Lune (`lune run tests/run-headless.luau`, 8 tests) ; il reste à le tester dans Roblox
+headless Lune (`lune run tests/run-headless.luau`, 17 tests) ; il reste à le tester dans Roblox
 Studio (boucle visuelle et test « 2 clients dans le train »). Côté assets : le coffre est produit
 par GeoMeshy et le manifeste `assets/assets-budget.json` est contrôlé en CI par
 `scripts/audit-assets.luau` (budgets de triangles, MeshParts et teintes de l'annexe). **Phase 2
-commencée** : la sauvegarde v1 des profils est en place (ProfileTemplate, Migrations,
-ProfileStoreAdapter, TrainService ; 23 tests unitaires + scénario `tests/run-save.luau` ; voir
-[SAVE_V1.md](SAVE_V1.md)) et le train est assemblé depuis le profil au départ (TrainRules,
-TrainAssembler : paliers, couleurs, chargement, jusqu'à 7 véhicules ; voir
-[TRAIN_ASSEMBLY.md](TRAIN_ASSEMBLY.md)) ; il reste les modèles de voitures, le quai, TrainScreen
-v0 et les tests multi-joueurs. Les phases suivantes (Échos, crafting) ne sont pas commencées. Les assets sont détaillés en couleurs (4 teintes par voxel)
+terminée pour ce qui est faisable sans PC** : sauvegarde v1 des profils (ProfileTemplate,
+Migrations, ProfileStoreAdapter, TrainService ; 23 tests unitaires + scénario
+`tests/run-save.luau` ; voir [SAVE_V1.md](SAVE_V1.md)), assemblage du train depuis le profil
+(TrainRules, TrainAssembler ; paliers, couleurs, chargement, jusqu'à 7 véhicules ; voir
+[TRAIN_ASSEMBLY.md](TRAIN_ASSEMBLY.md)), modèles procéduraux de la locomotive et des voitures
+Maison/Atelier/Stockage, quai de la gare ([STATION_QUAY.md](STATION_QUAY.md)), TrainScreen v0,
+CarEffects et TrainRideController 7 véhicules ([TRAIN_CLIENT.md](TRAIN_CLIENT.md)), tests
+multi-joueurs simulés (8 joueurs, déconnexion du chef, marche dans les 6 voitures). Restent hors
+périmètre sans PC : test Studio réel, audio, actions de TrainScreen, statistiques branchées sur
+la récolte/soute/trajet, modèles Laboratoire/Jardin/Exposition. Les phases suivantes (Échos,
+crafting) ne sont pas commencées. Les assets sont détaillés en couleurs (4 teintes par voxel)
 tout en restant dans les budgets de polygones.
 
 ## Sommaire
@@ -87,6 +92,9 @@ manifeste `assets/assets-budget.json` et audit `lune run scripts/audit-assets.lu
 3. ~~Manifeste d'assets, `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau`~~ :
    faits (manifeste `assets/assets-budget.json`, audit en CI, 10 tests unitaires). Il reste à
    déclarer les scènes dans `scenes` quand la génération de carte existera (phase 3).
-4. Phase 2 — suite : modèles détaillés de voitures et intérieurs, quai de la gare, TrainScreen v0
-   et CarEffects/TrainRideController pour 7 voitures, tests 8 joueurs / déconnexion du chef.
+4. ~~Phase 2 faisable sans PC : modèles procéduraux (locomotive, Maison, Atelier, Stockage), quai
+   de la gare, TrainScreen v0, CarEffects, TrainRideController 7 véhicules, tests 8 joueurs /
+   déconnexion du chef / marche dans les voitures~~ : fait (6/6 tâches phase 2 cochées). Restent
+   le test Studio réel (bloqué sans PC), l'audio, les actions de TrainScreen et les statistiques
+   branchées sur la récolte, la soute et le trajet.
 5. Passer aux phases suivantes du GDD (partie 4, §11) une fois la phase 1 validée en jeu.
