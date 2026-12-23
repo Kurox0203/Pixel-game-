@@ -6,16 +6,17 @@
 | --- | --- | --- | --- | --- |
 | Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
 | Mock de bout en bout | `lune run tests/run-mock.luau` | Lune + serveur HTTP local | CLI complet contre un faux Open Cloud (requêtes, polling, logs, rapports, codes de sortie) | Non |
+| Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset | Non |
 | Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
 | Qualité | `stylua --check .`, `selene .`, `luau-lsp analyze` | binaires Rokit | Format, lint, types stricts + types Roblox | Non |
 | Build | `rojo build ...` (CI) | Rojo | Compilation des lieux `.rbxl` | Non |
 | Intégration cloud | workflow `Cloud tests (Luau Execution)` (facultatif, environnement `test` requis) | Roblox (Luau Execution dans le lieu de test) | DataModel réel du lieu construit : modules, `MapBuilder`, `Instance`, `CFrame`, `SpawnLocation` | **Oui** (secrets de test requis ; sans eux, le workflow s'arrête avec un avis) |
 
 Aucun test ne remplace une validation sur un vrai lieu Roblox en jeu (joueurs, réseau, réplication
-client-serveur). Le prototype BLOCK EXPRESS phase 1 (boucle gare → trajet → île → récolte → retour,
-verrouillage des joueurs dans le train) n'est couvert que par les contrôles statiques et le test
-unitaires `RailPath` : il doit être essayé dans Roblox Studio (procédure dans
-[`BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md)).
+client-serveur). Le prototype BLOCK EXPRESS phase 1 est couvert côté serveur par le test headless
+`tests/run-headless.luau` (§ 4) et par le test unitaire `RailPath` ; le verrouillage client des
+joueurs dans le train, le HUD et le rendu doivent encore être essayés dans Roblox Studio
+(procédure dans [`BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md)).
 
 ## 2. Tests unitaires (Lune)
 
@@ -91,9 +92,40 @@ Vérifié (9 tests) :
 Limite : ce test valide **notre** compréhension des formats documentés, pas le comportement réel de
 Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le détecteront.
 
-## 4. Vérification du projet
+## 4. Test headless de la boucle serveur (faux moteur Lune)
 
-`scripts/verify-project.luau` (173 contrôles) échoue si :
+`lune run tests/run-headless.luau` exécute les suites `tests/headless/*.test.luau`. Le dossier
+contient un faux moteur minimal (`FakeRoblox.luau` : Instances, `CFrame`, `Vector3`, `Color3`,
+`Enum`, signaux, `Players`, `RunService.Heartbeat`, `RemoteEvent`, horloge virtuelle), un chargeur
+Rojo-like (`ModuleLoader.luau`) et un harnais (`ServerHarness.luau`) qui démarre le **vrai** point
+d'entrée `src/server/init.server.luau` (`Diagnostics`, `ExpeditionService`, `HarvestService`). Le
+test ne touche jamais les internes des services : il agit comme un client ou un exploiteur (signaux
+`ProximityPrompt.Triggered`, personnages, attributs `ReplicatedStorage.ExpeditionState`).
+
+`FullLoop.test.luau` (5 tests) vérifie sans moteur Roblox :
+
+- le démarrage serveur : monde gray-box (256 cubes de sol, dock, 3 nœuds, coffre, tableaux), 30
+  segments de voie, train (2 voitures, 2 zones `RideZone_*`), `leaderstats` pour les joueurs
+  présents et ceux qui rejoignent après le démarrage ;
+- les gardes en phase `Station` : récolte et retour refusés avec notification, départ refusé si le
+  joueur est trop loin (14,2 > 12 studs), embarquement de tous les joueurs dans des slots distincts
+  de la voiture 1, vitesses remises à zéro ;
+- le compte à rebours (3 s), le trajet à 60 studs/s (≈ 10 s), l'arrivée en phase `Exploring`,
+  l'attribut `TrainDistance` et l'ordre des phases ;
+- les règles de récolte : garde de phase et de distance (nœud ≤ 16 studs, coffre ≤ 16 studs),
+  budget de 3 coups partagé entre joueurs, nœud assombri puis désactivé, coffre une fois par
+  joueur et par expédition, notifications `Remotes.Notify`, totaux `Éclats` / `Coffres` ;
+- le retour : refus hors de l'île ou trop loin du tableau, téléportation des deux joueurs dans le
+  train côté île, trajet inverse, `snapTo(0)` et phase `Station` ; puis une deuxième expédition qui
+  réinitialise nœuds, couleurs, prompts et coffre tout en gardant les compteurs.
+
+Limites : ce test valide la **logique serveur** exécutée dans un faux moteur (pas de physique
+Humanoid, pas de rendu, pas de réplication, pas de `TrainRideController` ni de HUD). Il ne remplace
+pas un essai dans Roblox Studio ni les tests cloud (§ 6).
+
+## 5. Vérification du projet
+
+`scripts/verify-project.luau` (179 contrôles) échoue si :
 
 - un fichier requis manque (`rokit.toml`, workflows, projets Rojo, points d'entrée…) ;
 - `VERSION` n'est pas au format `x.y.z` ou diverge de `wally.toml` ;
@@ -129,7 +161,7 @@ n'existent pas : la règle des 4 teintes par face et les budgets sont documenté
 [`BLOCK_EXPRESS/`](BLOCK_EXPRESS/README.md) et illustrés par la démo du coffre
 ([`BLOCK_EXPRESS/demo/`](BLOCK_EXPRESS/demo/README.md)).
 
-## 5. Tests cloud via Luau Execution
+## 6. Tests cloud via Luau Execution
 
 ### Prérequis facultatif
 
@@ -233,7 +265,7 @@ suites ne sont **pas** dans le lieu de production (`default.project.json`).
 5. Si le résumé est absent : vérifier que `CloudTests.Run` retourne bien une table (pas `nil`) et
    que `tests/cloud` + `tests/framework` sont mappés dans `test.project.json`.
 
-## 6. Ce qui ne peut pas être testé sans identifiants Roblox
+## 7. Ce qui ne peut pas être testé sans identifiants Roblox
 
 - La validité réelle des clés API, des scopes et des IDs (401/403/404).
 - La publication effective d'un lieu et le numéro de version retourné.

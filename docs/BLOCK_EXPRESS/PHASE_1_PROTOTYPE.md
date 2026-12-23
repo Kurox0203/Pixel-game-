@@ -79,9 +79,22 @@ luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json \
   --definitions=.cache/globalTypes.d.luau --base-luaurc=.luaurc --ignore="**/Packages/**" src
 lune run tests/run-unit.luau        # 70 tests, dont 8 pour RailPath
 lune run tests/run-mock.luau
+lune run tests/run-headless.luau    # 5 tests : boucle serveur complète, faux moteur Lune
 lune run scripts/verify-project.luau
 rojo build default.project.json --output build/place.rbxl
 ```
+
+## Test headless (sans Roblox Studio)
+
+`lune run tests/run-headless.luau` démarre le vrai `src/server/init.server.luau` dans un faux moteur
+Lune (`tests/headless/`) et simule toute la boucle avec 2 joueurs : embarquement, compte à rebours,
+trajet, arrivée, récolte des 3 nœuds et du coffre, retour, puis une deuxième expédition pour
+vérifier la réinitialisation. Il contrôle aussi les gardes serveur (phase, distance, coups
+restants, coffre déjà ouvert, budget partagé) et l'ordre des phases. Résultat : 5 tests, 0 échec.
+
+Ce test couvre la **logique serveur** uniquement : le faux moteur n'a ni physique Humanoid, ni rendu,
+ni réplication. Le maintien du personnage dans le train (`TrainRideController`), le HUD et le
+comportement réel des prompts restent à vérifier dans Roblox Studio ci-dessous.
 
 ## Tester dans Roblox Studio (à faire par l'utilisateur)
 

@@ -1,0 +1,709 @@
+-- Minimal headless fake of the Roblox runtime for server-side Lune tests.
+-- It implements only what the BLOCK EXPRESS server systems use: Instance trees, CFrames,
+-- vectors, colors, signals, Players, RunService.Heartbeat and RemoteEvent notifications.
+-- No Roblox engine code runs: the test clock fires Heartbeat and prompt signals.
+
+local Signal = require("../../src/shared/Core/Signal")
+
+local FakeRoblox = {}
+
+-- ---------------------------------------------------------------------------
+-- Math types
+-- ---------------------------------------------------------------------------
+
+local Vector3 = {}
+local Vector3MT = {}
+
+local function newVector3(x, y, z)
+	return setmetatable({ X = x, Y = y, Z = z }, Vector3MT)
+end
+
+Vector3MT.__index = function(self, key)
+	if key == "Magnitude" then
+		return math.sqrt(self.X * self.X + self.Y * self.Y + self.Z * self.Z)
+	elseif key == "x" then
+		return self.X
+	elseif key == "y" then
+		return self.Y
+	elseif key == "z" then
+		return self.Z
+	end
+	return nil
+end
+
+Vector3MT.__add = function(a, b)
+	return newVector3(a.X + b.X, a.Y + b.Y, a.Z + b.Z)
+end
+
+Vector3MT.__sub = function(a, b)
+	return newVector3(a.X - b.X, a.Y - b.Y, a.Z - b.Z)
+end
+
+Vector3MT.__unm = function(a)
+	return newVector3(-a.X, -a.Y, -a.Z)
+end
+
+Vector3MT.__mul = function(a, b)
+	if type(a) == "number" then
+		return newVector3(a * b.X, a * b.Y, a * b.Z)
+	elseif type(b) == "number" then
+		return newVector3(a.X * b, a.Y * b, a.Z * b)
+	end
+	return newVector3(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
+end
+
+Vector3MT.__eq = function(a, b)
+	return type(b) == "table" and a.X == b.X and a.Y == b.Y and a.Z == b.Z
+end
+
+Vector3MT.__tostring = function(a)
+	return string.format("Vector3(%.3f, %.3f, %.3f)", a.X, a.Y, a.Z)
+end
+
+function Vector3.new(x, y, z)
+	return newVector3(x or 0, y or 0, z or 0)
+end
+
+Vector3.zero = newVector3(0, 0, 0)
+Vector3.one = newVector3(1, 1, 1)
+
+local Color3 = {}
+local Color3MT = {}
+
+local function newColor3(r, g, b)
+	return setmetatable({ R = r, G = g, B = b }, Color3MT)
+end
+
+Color3MT.__index = {
+	Lerp = function(self, other, alpha)
+		return newColor3(
+			self.R + (other.R - self.R) * alpha,
+			self.G + (other.G - self.G) * alpha,
+			self.B + (other.B - self.B) * alpha
+		)
+	end,
+}
+
+Color3MT.__eq = function(a, b)
+	return type(b) == "table" and a.R == b.R and a.G == b.G and a.B == b.B
+end
+
+Color3MT.__tostring = function(c)
+	return string.format("Color3(%.3f, %.3f, %.3f)", c.R, c.G, c.B)
+end
+
+function Color3.new(r, g, b)
+	return newColor3(r or 0, g or 0, b or 0)
+end
+
+function Color3.fromRGB(r, g, b)
+	return newColor3((r or 0) / 255, (g or 0) / 255, (b or 0) / 255)
+end
+
+local CFrame = {}
+local CFrameMT = {}
+
+local IDENTITY_ROTATION = { { 1, 0, 0 }, { 0, 1, 0 }, { 0, 0, 1 } }
+
+local function newCFrame(px, py, pz, rotation)
+	return setmetatable({ px = px, py = py, pz = pz, rotation = rotation or IDENTITY_ROTATION }, CFrameMT)
+end
+
+local function matrixMultiply(a, b)
+	local result = {}
+	for row = 1, 3 do
+		result[row] = {}
+		for column = 1, 3 do
+			result[row][column] = a[row][1] * b[1][column] + a[row][2] * b[2][column] + a[row][3] * b[3][column]
+		end
+	end
+	return result
+end
+
+local function matrixVector(m, x, y, z)
+	local rx = m[1][1] * x + m[1][2] * y + m[1][3] * z
+	local ry = m[2][1] * x + m[2][2] * y + m[2][3] * z
+	local rz = m[3][1] * x + m[3][2] * y + m[3][3] * z
+	return rx, ry, rz
+end
+
+local function matrixTranspose(m)
+	return {
+		{ m[1][1], m[2][1], m[3][1] },
+		{ m[1][2], m[2][2], m[3][2] },
+		{ m[1][3], m[2][3], m[3][3] },
+	}
+end
+
+local function multiplyCFrames(a, b)
+	local x, y, z = matrixVector(a.rotation, b.px, b.py, b.pz)
+	return newCFrame(a.px + x, a.py + y, a.pz + z, matrixMultiply(a.rotation, b.rotation))
+end
+
+local function inverseCFrame(frame)
+	local transposed = matrixTranspose(frame.rotation)
+	local x, y, z = matrixVector(transposed, frame.px, frame.py, frame.pz)
+	return newCFrame(-x, -y, -z, transposed)
+end
+
+CFrameMT.__index = function(self, key)
+	if key == "Position" then
+		return newVector3(self.px, self.py, self.pz)
+	elseif key == "X" then
+		return self.px
+	elseif key == "Y" then
+		return self.py
+	elseif key == "Z" then
+		return self.pz
+	elseif key == "Inverse" then
+		return inverseCFrame
+	end
+	return nil
+end
+
+CFrameMT.__mul = function(a, b)
+	return multiplyCFrames(a, b)
+end
+
+CFrameMT.__tostring = function(frame)
+	local position = frame.Position
+	return string.format("CFrame(%.3f, %.3f, %.3f)", position.X, position.Y, position.Z)
+end
+
+function CFrame.new(a, b, c)
+	if type(a) == "table" then
+		return newCFrame(a.X or a.x or 0, a.Y or a.y or 0, a.Z or a.z or 0)
+	end
+	return newCFrame(a or 0, b or 0, c or 0)
+end
+
+CFrame.identity = newCFrame(0, 0, 0)
+
+-- Euler XYZ rotation, matching CFrame.Angles in Roblox. The prototype only uses yaw rotations,
+-- but full multiplication is kept so a curved rail would still move the train correctly.
+function CFrame.Angles(rx, ry, rz)
+	local cx, sx = math.cos(rx), math.sin(rx)
+	local cy, sy = math.cos(ry), math.sin(ry)
+	local cz, sz = math.cos(rz), math.sin(rz)
+	local rotX = { { 1, 0, 0 }, { 0, cx, -sx }, { 0, sx, cx } }
+	local rotY = { { cy, 0, sy }, { 0, 1, 0 }, { -sy, 0, cy } }
+	local rotZ = { { cz, -sz, 0 }, { sz, cz, 0 }, { 0, 0, 1 } }
+	return newCFrame(0, 0, 0, matrixMultiply(matrixMultiply(rotX, rotY), rotZ))
+end
+
+-- ---------------------------------------------------------------------------
+-- Enums
+-- ---------------------------------------------------------------------------
+
+local Enum = setmetatable({}, {
+	__index = function(_, enumName)
+		return setmetatable({}, {
+			__index = function(_, itemName)
+				return setmetatable({ Name = itemName, EnumType = enumName }, {
+					__tostring = function(item)
+						return enumName .. "." .. item.Name
+					end,
+				})
+			end,
+		})
+	end,
+})
+
+-- ---------------------------------------------------------------------------
+-- Instances
+-- ---------------------------------------------------------------------------
+
+local CLASS_PARENT = {
+	Folder = "Instance",
+	Model = "Instance",
+	BasePart = "Instance",
+	Part = "BasePart",
+	SpawnLocation = "Part",
+	ProximityPrompt = "Instance",
+	RemoteEvent = "Instance",
+	IntValue = "Instance",
+	Player = "Instance",
+	DataModel = "Instance",
+	ModuleScript = "Instance",
+	Script = "Instance",
+	LocalScript = "Instance",
+	ReplicatedStorage = "Instance",
+	ServerScriptService = "Instance",
+	RunService = "Instance",
+	Players = "Instance",
+	Workspace = "Instance",
+}
+
+local PART_CLASSES = { BasePart = true, Part = true, SpawnLocation = true }
+
+local EVENTS_BY_CLASS = {
+	ProximityPrompt = { "Triggered" },
+	RemoteEvent = { "OnServerEvent" },
+	Players = { "PlayerAdded", "PlayerRemoving" },
+	RunService = { "Heartbeat" },
+}
+
+local function classIsA(className, ancestor)
+	local current = className
+	while current ~= nil do
+		if current == ancestor then
+			return true
+		end
+		current = CLASS_PARENT[current]
+	end
+	return false
+end
+
+local function getProps(instance)
+	return rawget(instance, "_props")
+end
+
+local function getChildren(instance)
+	return rawget(instance, "_children")
+end
+
+local function findChild(instance, name)
+	for _, child in getChildren(instance) do
+		if getProps(child).Name == name then
+			return child
+		end
+	end
+	return nil
+end
+
+local function collectDescendants(instance, out)
+	for _, child in getChildren(instance) do
+		table.insert(out, child)
+		collectDescendants(child, out)
+	end
+end
+
+local function collectDescendantsList(instance)
+	local out = {}
+	collectDescendants(instance, out)
+	return out
+end
+
+local function setParent(instance, parent)
+	local oldParent = rawget(instance, "_parent")
+	if oldParent == parent then
+		return
+	end
+	if oldParent ~= nil then
+		local siblings = getChildren(oldParent)
+		local index = table.find(siblings, instance)
+		if index ~= nil then
+			table.remove(siblings, index)
+		end
+	end
+	rawset(instance, "_parent", parent)
+	if parent ~= nil then
+		table.insert(getChildren(parent), instance)
+	end
+end
+
+local function destroyInstance(instance)
+	local children = table.clone(getChildren(instance))
+	for _, child in children do
+		destroyInstance(child)
+	end
+	setParent(instance, nil)
+	rawset(instance, "_destroyed", true)
+end
+
+local function findNamedPart(instance, partName)
+	for _, child in getChildren(instance) do
+		local props = getProps(child)
+		if props.Name == partName and classIsA(rawget(child, "_className"), "BasePart") then
+			return child
+		end
+		local nested = findNamedPart(child, partName)
+		if nested ~= nil then
+			return nested
+		end
+	end
+	return nil
+end
+
+local function findFirstPart(instance)
+	for _, child in getChildren(instance) do
+		if classIsA(rawget(child, "_className"), "BasePart") then
+			return child
+		end
+		local nested = findFirstPart(child)
+		if nested ~= nil then
+			return nested
+		end
+	end
+	return nil
+end
+
+local function modelPivot(model)
+	local root = findNamedPart(model, "HumanoidRootPart") or findFirstPart(model)
+	if root == nil then
+		return CFrame.identity
+	end
+	return getProps(root).CFrame or CFrame.identity
+end
+
+local function pivotModel(model, target)
+	local delta = multiplyCFrames(target, inverseCFrame(modelPivot(model)))
+	for _, descendant in collectDescendantsList(model) do
+		if classIsA(rawget(descendant, "_className"), "BasePart") then
+			local props = getProps(descendant)
+			props.CFrame = multiplyCFrames(delta, props.CFrame or CFrame.identity)
+		end
+	end
+end
+
+local InstanceMethods = {}
+
+function InstanceMethods.FindFirstChild(self, name)
+	return findChild(self, name)
+end
+
+function InstanceMethods.WaitForChild(self, name)
+	local child = findChild(self, name)
+	if child == nil then
+		error("fake engine: " .. tostring(getProps(self).Name) .. " has no child " .. tostring(name), 2)
+	end
+	return child
+end
+
+function InstanceMethods.FindFirstChildOfClass(self, className)
+	for _, child in getChildren(self) do
+		if rawget(child, "_className") == className then
+			return child
+		end
+	end
+	return nil
+end
+
+function InstanceMethods.GetChildren(self)
+	return table.clone(getChildren(self))
+end
+
+function InstanceMethods.GetDescendants(self)
+	return collectDescendantsList(self)
+end
+
+function InstanceMethods.IsA(self, className)
+	return classIsA(rawget(self, "_className"), className)
+end
+
+function InstanceMethods.Destroy(self)
+	destroyInstance(self)
+end
+
+function InstanceMethods.SetAttribute(self, name, value)
+	rawget(self, "_attributes")[name] = value
+end
+
+function InstanceMethods.GetAttribute(self, name)
+	return rawget(self, "_attributes")[name]
+end
+
+function InstanceMethods.GetAttributes(self)
+	return table.clone(rawget(self, "_attributes"))
+end
+
+local CLASS_METHODS = {
+	Players = {
+		GetPlayers = function(self)
+			local host = rawget(self, "_host")
+			return table.clone(host.players)
+		end,
+	},
+	RunService = {
+		IsStudio = function(_self)
+			return false
+		end,
+	},
+	RemoteEvent = {
+		FireClient = function(self, player, ...)
+			local host = rawget(self, "_host")
+			host:recordNotification(self, player, ...)
+		end,
+	},
+	DataModel = {
+		GetService = function(self, name)
+			local host = rawget(self, "_host")
+			return host:getService(name)
+		end,
+	},
+	Model = {
+		PivotTo = function(self, target)
+			pivotModel(self, target)
+		end,
+		GetPivot = function(self)
+			return modelPivot(self)
+		end,
+	},
+}
+
+local InstanceMT = {}
+
+InstanceMT.__index = function(self, key)
+	local className = rawget(self, "_className")
+	local classMethods = CLASS_METHODS[className]
+	if classMethods ~= nil then
+		local classMethod = classMethods[key]
+		if classMethod ~= nil then
+			return classMethod
+		end
+	end
+	local method = InstanceMethods[key]
+	if method ~= nil then
+		return method
+	end
+	local events = rawget(self, "_events")
+	if events ~= nil then
+		local event = events[key]
+		if event ~= nil then
+			return event
+		end
+	end
+	if key == "Parent" then
+		return rawget(self, "_parent")
+	elseif key == "ClassName" then
+		return className
+	end
+	local props = getProps(self)
+	local value = props[key]
+	if value ~= nil then
+		return value
+	end
+	if key == "Position" and PART_CLASSES[className] then
+		local cframe = props.CFrame
+		return if cframe ~= nil then cframe.Position else Vector3.zero
+	elseif key == "Enabled" and className == "ProximityPrompt" then
+		return true
+	elseif key == "Value" and className == "IntValue" then
+		return 0
+	end
+	return findChild(self, key)
+end
+
+InstanceMT.__newindex = function(self, key, value)
+	if key == "Parent" then
+		setParent(self, value)
+		return
+	end
+	if key == "Position" and PART_CLASSES[rawget(self, "_className")] then
+		local props = getProps(self)
+		local oldFrame = props.CFrame or CFrame.identity
+		props.CFrame = newCFrame(value.X, value.Y, value.Z, oldFrame.rotation)
+		return
+	end
+	getProps(self)[key] = value
+end
+
+InstanceMT.__tostring = function(self)
+	return string.format("%s (%s)", tostring(getProps(self).Name), tostring(rawget(self, "_className")))
+end
+
+-- ---------------------------------------------------------------------------
+-- Host: services, players, clock and captures
+-- ---------------------------------------------------------------------------
+
+local Host = {}
+Host.__index = Host
+
+function Host.new()
+	local self = setmetatable({
+		clock = 0,
+		logs = {},
+		notifications = {},
+		players = {},
+		services = {},
+	}, Host)
+	self.Vector3 = Vector3
+	self.CFrame = CFrame
+	self.Color3 = Color3
+	self.Enum = Enum
+	self.InstanceClass = {
+		new = function(className, parent)
+			return self:newInstance(className, parent)
+		end,
+	}
+
+	self.game = self:newInstance("DataModel")
+	self.game.Name = "game"
+	self.game.PlaceId = 0
+	self.game.JobId = "headless"
+
+	self.workspace = self:newInstance("Workspace")
+	self.workspace.Name = "Workspace"
+	self.workspace.Parent = self.game
+
+	self.replicatedStorage = self:newInstance("ReplicatedStorage")
+	self.replicatedStorage.Name = "ReplicatedStorage"
+	self.replicatedStorage.Parent = self.game
+
+	self.serverScriptService = self:newInstance("ServerScriptService")
+	self.serverScriptService.Name = "ServerScriptService"
+	self.serverScriptService.Parent = self.game
+
+	self.playersService = self:newInstance("Players")
+	self.playersService.Name = "Players"
+	self.playersService.Parent = self.game
+
+	self.runService = self:newInstance("RunService")
+	self.runService.Name = "RunService"
+	self.runService.Parent = self.game
+
+	self.services = {
+		ReplicatedStorage = self.replicatedStorage,
+		ServerScriptService = self.serverScriptService,
+		Workspace = self.workspace,
+		Players = self.playersService,
+		RunService = self.runService,
+	}
+	self.heartbeat = self.runService.Heartbeat
+	self.resources = nil
+	return self
+end
+
+function Host:newInstance(className, parent)
+	if CLASS_PARENT[className] == nil then
+		error("fake engine: unsupported class " .. tostring(className), 2)
+	end
+	local props = {}
+	if className == "IntValue" then
+		props.Value = 0
+	elseif className == "ProximityPrompt" then
+		props.Enabled = true
+	end
+	local events = {}
+	local eventNames = EVENTS_BY_CLASS[className]
+	if eventNames ~= nil then
+		for _, eventName in eventNames do
+			events[eventName] = Signal.new()
+		end
+	end
+	local instance = setmetatable({
+		_host = self,
+		_className = className,
+		_props = props,
+		_attributes = {},
+		_children = {},
+		_parent = nil,
+		_events = events,
+	}, InstanceMT)
+	if parent ~= nil then
+		instance.Parent = parent
+	end
+	return instance
+end
+
+function Host:getService(name)
+	local service = self.services[name]
+	if service == nil then
+		error("fake engine: unsupported service " .. tostring(name), 2)
+	end
+	return service
+end
+
+function Host:capture(source, ...)
+	local args = table.pack(...)
+	local parts = {}
+	for index = 1, args.n do
+		table.insert(parts, tostring(args[index]))
+	end
+	table.insert(self.logs, { source = source, text = table.concat(parts, " ") })
+end
+
+function Host:recordNotification(event, player, ...)
+	local payload = ...
+	local list = self.notifications[player]
+	if list == nil then
+		list = {}
+		self.notifications[player] = list
+	end
+	table.insert(list, {
+		event = getProps(event).Name,
+		payload = payload,
+	})
+end
+
+function Host:addPlayer(name)
+	local player = self:newInstance("Player")
+	player.Name = name
+	player.Parent = self.playersService
+
+	local character = self:newInstance("Model")
+	character.Name = name
+
+	local root = self:newInstance("Part")
+	root.Name = "HumanoidRootPart"
+	root.Anchored = false
+	root.CanCollide = false
+	root.Size = Vector3.new(2, 2, 1)
+	-- Above the SpawnLocation (10, 4.5, -20): about 14.2 studs from the departure board.
+	root.CFrame = CFrame.new(10, 8, -20)
+	root.Parent = character
+	character.Parent = self.workspace
+	player.Character = character
+
+	table.insert(self.players, player)
+	self.playersService.PlayerAdded:Fire(player)
+	return player
+end
+
+function Host:removePlayer(player)
+	self.playersService.PlayerRemoving:Fire(player)
+	local index = table.find(self.players, player)
+	if index ~= nil then
+		table.remove(self.players, index)
+	end
+	local character = player.Character
+	if character ~= nil then
+		character:Destroy()
+	end
+	player:Destroy()
+end
+
+function Host:wait(seconds)
+	self.clock += seconds
+end
+
+function Host:step(dt)
+	self.clock += dt
+	self.heartbeat:Fire(dt)
+end
+
+function Host:moduleEnvironment(scriptInstance, loader)
+	local host = self
+	local environment = {
+		script = scriptInstance,
+		require = function(target)
+			return loader:require(target)
+		end,
+		game = self.game,
+		workspace = self.workspace,
+		Instance = self.InstanceClass,
+		CFrame = CFrame,
+		Vector3 = Vector3,
+		Color3 = Color3,
+		Enum = Enum,
+		os = {
+			clock = function()
+				return host.clock
+			end,
+		},
+		print = function(...)
+			host:capture("print", ...)
+		end,
+		warn = function(...)
+			host:capture("warn", ...)
+		end,
+	}
+	-- Lune global environment: math, string, table, pcall, etc. stay available to game modules.
+	return setmetatable(environment, { __index = getfenv(0) })
+end
+
+function FakeRoblox.new()
+	return Host.new()
+end
+
+return FakeRoblox

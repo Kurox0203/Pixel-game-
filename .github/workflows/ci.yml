@@ -59,6 +59,8 @@ jobs:
         run: lune run tests/run-unit.luau
       - name: Cloud CLI mock tests (local fake Open Cloud server)
         run: lune run tests/run-mock.luau
+      - name: Headless server loop test (fake engine)
+        run: lune run tests/run-headless.luau
 
   build:
     name: Build (Rojo)

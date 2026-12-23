@@ -206,6 +206,7 @@ visibilité privée du univers de test se vérifie dans le Creator Dashboard (vo
 | Unitaires | Lune, hors Roblox | `lune run tests/run-unit.luau` | `shared/core`, `shared/mapgen`, `shared/Game/RailPath`, client Open Cloud avec transport simulé, parsing des args. |
 | Vérification | Lune | `lune run scripts/verify-project.luau` | Structure, mapping Rojo, version, secrets, garde-fous des workflows. |
 | Outillage (mock) | Lune + serveur HTTP local | `lune run tests/run-mock.luau` | Flux `publish`, `run-tests`, `configure` contre un faux serveur Open Cloud (aucune connexion Roblox). |
+| Boucle serveur headless | Lune + faux moteur (`tests/headless`) | `lune run tests/run-headless.luau` | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset ; sans moteur Roblox. |
 | Intégration cloud | Roblox Luau Execution | workflow `cloud-tests.yml` | DataModel du lieu de test : démarrage des modules, `MapBuilder`, `Lifecycle` avec contexte réel. |
 | Intégration réelle | Roblox | — | Non exécutable sans clés API et IDs : indiqué comme non vérifié. |
 
@@ -326,11 +327,13 @@ est documenté.
 ### État de la première version
 
 - Implémenté et vérifié dans le workspace cloud : formatage, lint, typecheck strict, 70 tests
-  unitaires, 9 tests mock de bout en bout, vérification de structure (173 contrôles), builds
-  `.rbxl` du jeu et du lieu de test, manifeste + SHA-256, validation YAML par actionlint.
+  unitaires, 9 tests mock de bout en bout, 5 tests headless de la boucle serveur, vérification de
+  structure (179 contrôles), builds `.rbxl` du jeu et du lieu de test, manifeste + SHA-256,
+  validation YAML par actionlint.
 - Prototype BLOCK EXPRESS phase 1 (gare → trajet → île → récolte → retour) : code serveur et client
-  inclus dans `place.rbxl`, vérifié par les contrôles statiques et le test unitaire `RailPath`,
-  **pas encore exécuté dans Roblox Studio** (voir `BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`).
+  inclus dans `place.rbxl`, vérifié par les contrôles statiques, le test unitaire `RailPath` et le
+  test headless de la boucle serveur (faux moteur Lune, 2 joueurs) ; **pas encore exécuté dans
+  Roblox Studio** (voir `BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`).
 - CI GitHub Actions verte sur `main` et `develop` (jobs `Quality` et `Build (Rojo)`), branche
   `main` protégée par PR obligatoire et checks requis, sauvegarde `backup.yml` vérifiée par
   exécution manuelle (release préliminaire).

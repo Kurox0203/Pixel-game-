@@ -20,7 +20,7 @@ phase 1** : boucle gare → trajet → île → récolte → retour en cubes col
 | `src/server/Train`, `src/server/Security` | `TrainAssembler`, `TrainMotion`, `RemoteGuard`, `Validators` (train, garde de remote, contrôles serveur). |
 | `src/server/systems` | `Diagnostics`, `ExpeditionService` (machine à états gare → trajet → île → retour), `HarvestService` (nœuds, coffre, leaderstats). |
 | `src/client` | `TrainRideController` (personnage maintenu dans le train) et HUD `BlockExpressHud`. |
-| `tests/` | Framework de test, tests unitaires (Lune), tests cloud (Luau Execution), test mock Open Cloud. |
+| `tests/` | Framework de test, tests unitaires (Lune), test headless serveur (faux moteur Lune), tests cloud (Luau Execution), test mock Open Cloud. |
 | `scripts/` | CLI Open Cloud, générateur de carte, manifeste, vérification du projet. |
 | `templates/` | Modèles : système serveur/client, composant UI, module partagé, test unitaire. |
 | `.agents/skills/sculta` | Guide d'utilisation de Sculta (modélisation 3D headless) pour les agents. |
@@ -71,6 +71,7 @@ luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=.cac
 lune run scripts/verify-project.luau
 lune run tests/run-unit.luau
 lune run tests/run-mock.luau
+lune run tests/run-headless.luau
 
 # 3. Builds
 mkdir -p build
@@ -108,7 +109,8 @@ Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
 - `stylua --check .`, `selene .`, `luau-lsp analyze` (mode strict) : OK ;
 - 70 tests unitaires (dont 8 pour `RailPath` et le client Open Cloud avec transport simulé) : OK ;
 - 9 tests mock de bout en bout (CLI ↔ faux serveur Open Cloud local, sans réseau Roblox) : OK ;
-- `scripts/verify-project.luau` : 173 contrôles OK ;
+- 5 tests headless de la boucle serveur (gare → embarquement → trajet → île → récolte → retour, 2 joueurs, faux moteur Lune) : OK ;
+- `scripts/verify-project.luau` : 179 contrôles OK ;
 - builds Rojo `build/place.rbxl` (infrastructure + prototype BLOCK EXPRESS phase 1) et `build/test-place.rbxl` : OK ;
 - manifeste + `sha256sum -c` : OK ;
 - syntaxe et expressions des workflows : actionlint 1.7.12, 0 erreur ;
@@ -133,11 +135,12 @@ Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
   `ROBLOX_API_KEY` défini dans chaque environnement (`test` et `production`).
 
 **Prototype BLOCK EXPRESS phase 1** : code, formatage, lint, typecheck strict, tests unitaires
-(`RailPath`), vérification projet et build Rojo vérifiés dans le workspace cloud et en CI. **Pas
-encore testé en jeu** : la boucle gare → trajet → île → récolte → retour, le maintien des joueurs
-dans le train et le test « 2 clients dans le train » doivent être essayés dans Roblox Studio avec
-`build/place.rbxl` (procédure dans
-[`docs/BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](docs/BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md)).
+(`RailPath`), test headless de la boucle serveur (`tests/run-headless.luau`), vérification projet
+et build Rojo vérifiés dans le workspace cloud et en CI. La **logique serveur** de la boucle
+(gare → embarquement → trajet → île → récolte → retour, 2 joueurs) est couverte par le test
+headless ; **pas encore testé en jeu** : le maintien des joueurs dans le train (client), le HUD et
+le test « 2 clients dans le train » doivent être essayés dans Roblox Studio avec `build/place.rbxl`
+(procédure dans [`docs/BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](docs/BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md)).
 
 **Non vérifié en conditions réelles** (aucune clé API ni ID Roblox de test fournis à ce jour) :
 appels réels à Roblox Open Cloud (`inspect`, `create-experience`, `configure`, `publish`), Luau
