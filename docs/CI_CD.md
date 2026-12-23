@@ -5,7 +5,7 @@
 | Fichier | Déclencheurs | Jobs | Permissions | Publie sur Roblox ? |
 | --- | --- | --- | --- | --- |
 | `ci.yml` | `push` (`main`, `develop`), `pull_request`, `workflow_dispatch`, `workflow_call` | `quality`, `build` | `contents: read` | Non |
-| `cloud-tests.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml`), `cloud-tests` (environnement `test`) | `contents: read` | Lieu de **test** uniquement, avec confirmation `PUBLISH-TEST` |
+| `cloud-tests.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml`), `guard`, `test-config` (environnement `test`), `cloud-tests` (environnement `test`, seulement si configuré) | `contents: read` | Lieu de **test** uniquement, et seulement si l'environnement `test` est configuré, avec confirmation `PUBLISH-TEST` |
 | `prepare-release.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml`), `draft-release` | job `draft-release` : `contents: write` | Non (Release GitHub **brouillon**) |
 | `publish-production.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml` avec `release_ref`), `publish` (environnement `production`) | `contents: read` | Oui, après CI, approbation et confirmation `PUBLISH-PRODUCTION` |
 | `backup.yml` | `schedule` (03:17 UTC chaque jour) + `workflow_dispatch` | `backup` | job `backup` : `contents: write` | Non |
@@ -66,12 +66,21 @@ sauvegarde ou un ancien commit lors d'un retour arrière.
 
 ## 4. `cloud-tests.yml`
 
-Entrée : `confirmation` (texte). Le job `cloud-tests` :
+Entrée : `confirmation` (texte). Le workflow est **facultatif** : il ne contacte Roblox que si
+l'environnement GitHub `test` possède sa propre configuration.
 
-1. vérifie `GITHUB_REF == refs/heads/main` ;
-2. vérifie `confirmation == PUBLISH-TEST` ;
-3. télécharge l'artefact `build` et vérifie `sha256sum -c SHA256SUMS` ;
-4. exécute, avec les secrets de l'environnement `test` et `ROBLOX_ENVIRONMENT=test` :
+1. `verify` exécute toute la CI (`ci.yml`) : format, lint, types, vérification, tests unitaires,
+   tests mock, builds et artefact `build`. C'est vrai même sans configuration de test.
+2. `guard` vérifie `GITHUB_REF == refs/heads/main` puis `confirmation == PUBLISH-TEST`.
+3. `test-config` (environnement `test`) vérifie la présence de `vars.ROBLOX_TEST_UNIVERSE_ID`,
+   `vars.ROBLOX_TEST_PLACE_ID` et `secrets.ROBLOX_TEST_API_KEY`. S'il en manque un, le job écrit
+   l'avis `Cloud tests skipped` dans le résumé et le job `cloud-tests` est ignoré : le run réussit,
+   aucun fichier n'est publié et aucune requête Roblox n'est envoyée. Aucun identifiant n'est
+   inventé ou repris d'un autre environnement.
+4. `cloud-tests` (environnement `test`) ne s'exécute que si `test-config` a trouvé la configuration
+   complète. Il :
+   - télécharge l'artefact `build` et vérifie `sha256sum -c SHA256SUMS` ;
+   - exécute, avec `ROBLOX_ENVIRONMENT=test` :
 
    ```bash
    lune run scripts/cloud/main.luau run-tests \
@@ -84,8 +93,11 @@ Entrée : `confirmation` (texte). Le job `cloud-tests` :
 
 5. téléverse `build/reports` (artefact `cloud-test-report`, 14 jours) même en cas d'échec.
 
-Le CLI refuse de poursuivre si `ROBLOX_ENVIRONMENT` n'est pas `test`, si la confirmation est absente,
-ou si un secret est vide.
+Le workflow ne lit que des noms préfixés `ROBLOX_TEST_*` : il ne peut pas reprendre les variables
+`ROBLOX_UNIVERSE_ID` / `ROBLOX_PLACE_ID` ni le secret `ROBLOX_API_KEY` de la production (même par
+repli au niveau du dépôt), et il n'utilise jamais `secrets.API_KEYS`. Le CLI refuse en plus de
+poursuivre si `ROBLOX_ENVIRONMENT` n'est pas `test`, si la confirmation est absente, ou si une
+valeur est vide.
 
 ## 5. `prepare-release.yml`
 
@@ -149,13 +161,16 @@ refuse l'absence de confirmation. Aucun workflow `push`/`pull_request`/`schedule
 
 | Workflow / job | Environnement | Variables (IDs) | Secret (clé API) |
 | --- | --- | --- | --- |
-| `cloud-tests` | `test` | `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` | `secrets.ROBLOX_API_KEY` |
+| `cloud-tests` (facultatif) | `test` | `vars.ROBLOX_TEST_UNIVERSE_ID`, `vars.ROBLOX_TEST_PLACE_ID` | `secrets.ROBLOX_TEST_API_KEY` |
 | `publish-production` / `publish` | `production` | `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` | `secrets.ROBLOX_API_KEY` (repli temporaire : `secrets.API_KEYS`) |
 
-GitHub résout `vars.*` et `secrets.*` dans l'environnement du job avant le dépôt. Le repli
-`API_KEYS` (secret de dépôt) n'existe que pour la production et doit être supprimé dès que le secret
-`ROBLOX_API_KEY` est créé dans l'environnement `production`. Le workflow de test n'utilise jamais de
-clé de dépôt. `ROBLOX_API_BASE_URL` n'est jamais défini dans les workflows.
+GitHub résout `vars.*` et `secrets.*` dans l'environnement du job avant le dépôt. Les noms du test
+sont volontairement distincts de ceux de la production : si la configuration `test` manque, le
+workflow de test s'arrête proprement au lieu de reprendre une variable de dépôt ou de production.
+Le repli `API_KEYS` (secret de dépôt) n'existe que pour la production et doit être supprimé dès que
+le secret `ROBLOX_API_KEY` est créé dans l'environnement `production`. `ci.yml`, `backup.yml` et
+`prepare-release.yml` ne lisent aucune variable ni aucun secret Roblox (`verify-project.luau` le
+vérifie). `ROBLOX_API_BASE_URL` n'est jamais défini dans les workflows.
 Les entrées utilisateur passent par `env:` (`CONFIRMATION`, `NOTES`, `GH_TOKEN`) et ne sont jamais
 interpolées directement dans un script shell.
 

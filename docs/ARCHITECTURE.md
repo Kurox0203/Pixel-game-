@@ -188,13 +188,15 @@ visibilité privée du univers de test se vérifie dans le Creator Dashboard (vo
 
 Les tests cloud utilisent un **lieu de test séparé** (`test.project.json`) publié uniquement dans
 l'univers de test, par un workflow manuel. Les logs et le rapport JSON sont archivés en artefact.
+L'environnement de test est **facultatif** : sans lui, la CI statique et les builds Rojo tournent
+normalement et `cloud-tests.yml` s'arrête avec un avis, sans appel Roblox.
 
 ### 4.6 Workflows GitHub Actions
 
 | Workflow | Déclencheur | Rôle | Publie sur Roblox ? |
 | --- | --- | --- | --- |
 | `ci.yml` | push `main`/`develop`, PR, `workflow_call` | Format, lint, types, vérification, tests unitaires, tests mock, build, manifeste + SHA-256 | Non |
-| `cloud-tests.yml` | `workflow_dispatch` | Build du lieu de test, publication dans l'environnement `test`, Luau Execution, logs + rapport | Lieu de **test** uniquement |
+| `cloud-tests.yml` | `workflow_dispatch` | CI, vérification de la configuration `test` (absente : avis et arrêt), build du lieu de test, publication dans l'environnement `test`, Luau Execution, logs + rapport | Lieu de **test** uniquement, et seulement si l'environnement `test` est configuré |
 | `prepare-release.yml` | `workflow_dispatch` | CI complet puis Release GitHub **brouillon** avec artefacts (tag `vX.Y.Z`) | Non |
 | `publish-production.yml` | `workflow_dispatch` | CI sur la référence choisie, approbation `production`, confirmation typée, publication | Oui, après validation |
 | `backup.yml` | planifié (quotidien) + manuel | Release préliminaire `backup-AAAAMMJJ-HHMMSS` avec lieu compilé, manifeste et sommes SHA-256 | Non |
@@ -208,13 +210,18 @@ Toutes les actions tierces sont épinglées par SHA de commit. Les workflows ont
 
 | Environnement GitHub | Variables (IDs) | Secret (clé API) | Utilisé par |
 | --- | --- | --- | --- |
-| `test` | `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `ROBLOX_API_KEY` | `cloud-tests.yml` |
+| `test` (facultatif) | `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` | `ROBLOX_TEST_API_KEY` | `cloud-tests.yml` |
 | `production` | `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `ROBLOX_API_KEY` | `publish-production.yml` |
 
-- Les IDs (non secrets) sont lus dans `vars.*`, la clé API dans `secrets.ROBLOX_API_KEY` ; GitHub
-  résout d'abord les valeurs de l'environnement du job. `publish-production.yml` accepte aussi le
-  secret de dépôt `API_KEYS` comme repli temporaire (à supprimer après création des secrets
-  d'environnement) ; le workflow de test n'utilise jamais ce repli.
+- Les IDs (non secrets) sont lus dans `vars.*`, la clé API dans `secrets.*` ; GitHub résout d'abord
+  les valeurs de l'environnement du job. Les noms du test sont préfixés `ROBLOX_TEST_` pour qu'un
+  repli au niveau du dépôt ne puisse jamais injecter les identifiants de production dans le
+  workflow de test : sans configuration `test`, `cloud-tests.yml` s'arrête avec un avis.
+- `publish-production.yml` accepte aussi le secret de dépôt `API_KEYS` comme repli temporaire (à
+  supprimer après création des secrets d'environnement) ; le workflow de test n'utilise jamais ce
+  repli.
+- `ci.yml`, `backup.yml` et `prepare-release.yml` ne lisent aucune variable ni aucun secret Roblox
+  (`verify-project.luau` le vérifie).
 - Clés API distinctes par environnement, avec le minimum de scopes (voir `docs/SETUP.md`).
 - Clé de production : `universe-places:write` uniquement, limitée au univers de production.
 - `production` doit avoir des approbateurs requis (et une branche de déploiement limitée à `main`).
@@ -286,7 +293,7 @@ est documenté.
 ### État de la première version
 
 - Implémenté et vérifié dans le workspace cloud : formatage, lint, typecheck strict, 61 tests
-  unitaires, 9 tests mock de bout en bout, vérification de structure (122 contrôles), builds
+  unitaires, 9 tests mock de bout en bout, vérification de structure (142 contrôles), builds
   `.rbxl` du jeu et du lieu de test, manifeste + SHA-256, validation YAML par actionlint.
 - CI GitHub Actions verte sur `main` et `develop` (jobs `Quality` et `Build (Rojo)`), branche
   `main` protégée par PR obligatoire et checks requis, sauvegarde `backup.yml` vérifiée par

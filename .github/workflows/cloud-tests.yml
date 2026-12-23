@@ -1,5 +1,10 @@
 name: Cloud tests (Luau Execution)
 
+# Optional workflow: it only talks to Roblox when the GitHub environment "test" has its own
+# test configuration (ROBLOX_TEST_UNIVERSE_ID, ROBLOX_TEST_PLACE_ID, ROBLOX_TEST_API_KEY).
+# While no separate test experience exists, the dispatch still runs CI and then skips cloud
+# tests with a notice. It never reads production variables or secrets.
+
 on:
   workflow_dispatch:
     inputs:
@@ -20,12 +25,11 @@ jobs:
     name: Verify (CI)
     uses: ./.github/workflows/ci.yml
 
-  cloud-tests:
-    name: Cloud tests (environment test)
+  guard:
+    name: Check dispatch guards
     needs: verify
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: test
+    timeout-minutes: 5
     steps:
       - name: Check main branch
         run: |
@@ -41,6 +45,52 @@ jobs:
             echo "::error::Confirmation must be exactly PUBLISH-TEST"
             exit 1
           fi
+
+  test-config:
+    name: Check optional test configuration
+    needs: guard
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: test
+    outputs:
+      configured: ${{ steps.check.outputs.configured }}
+    steps:
+      - name: Check test environment variables and secret
+        id: check
+        env:
+          TEST_UNIVERSE_ID: ${{ vars.ROBLOX_TEST_UNIVERSE_ID }}
+          TEST_PLACE_ID: ${{ vars.ROBLOX_TEST_PLACE_ID }}
+          TEST_API_KEY: ${{ secrets.ROBLOX_TEST_API_KEY }}
+        run: |
+          missing=""
+          if [ -z "$TEST_UNIVERSE_ID" ]; then missing="$missing ROBLOX_TEST_UNIVERSE_ID"; fi
+          if [ -z "$TEST_PLACE_ID" ]; then missing="$missing ROBLOX_TEST_PLACE_ID"; fi
+          if [ -z "$TEST_API_KEY" ]; then missing="$missing ROBLOX_TEST_API_KEY"; fi
+          if [ -n "$missing" ]; then
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Cloud tests skipped: the test environment is not configured. Missing:${missing}. Nothing was sent to Roblox."
+            {
+              echo "### Cloud tests skipped"
+              echo ""
+              echo "The GitHub environment \`test\` has no separate Roblox test configuration. Missing:${missing}."
+              echo ""
+              echo "No file was published and no Luau Execution task was created. Nothing was sent to Roblox."
+              echo "The CI checks (quality and Rojo builds) still ran normally."
+              echo "See \`docs/SETUP.md\` to add a separate test experience later."
+            } >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+            echo "Test environment is configured."
+          fi
+
+  cloud-tests:
+    name: Cloud tests (environment test)
+    needs: test-config
+    if: needs.test-config.outputs.configured == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: test
+    steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup toolchain
@@ -55,9 +105,9 @@ jobs:
         run: sha256sum -c SHA256SUMS
       - name: Publish test build and run Luau Execution tests
         env:
-          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
-          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
-          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_TEST_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_TEST_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_TEST_PLACE_ID }}
           ROBLOX_ENVIRONMENT: test
         run: |
           lune run scripts/cloud/main.luau run-tests \

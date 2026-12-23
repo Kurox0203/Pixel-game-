@@ -131,7 +131,7 @@ local function requireId(env, name)
 	local value = env[name]
 	if type(value) ~= "string" or string.match(value, "^%d+$") == nil then
 		error(
-			string.format("%s is missing or invalid (expected a numeric ID from GitHub environment secrets)", name),
+			string.format("%s is missing or invalid (expected a numeric ID from GitHub environment variables)", name),
 			0
 		)
 	end
@@ -214,7 +214,7 @@ local function commandCreateExperience(flags, env, options)
 	options.stdout(string.format("ROBLOX_UNIVERSE_ID=%s", tostring(result.universeId)))
 	options.stdout(string.format("ROBLOX_PLACE_ID=%s", tostring(result.rootPlaceId)))
 	options.stdout(
-		"Next steps: store both IDs as environment secrets, create a matching API key, then run inspect and configure."
+		"Next steps: store both IDs as environment variables, create a matching API key, then run inspect and configure."
 	)
 	return 0
 end
