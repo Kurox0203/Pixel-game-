@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local RailPath = require(ReplicatedStorage.Shared.Game.RailPath)
+local TrainRules = require(ReplicatedStorage.Shared.Game.TrainRules)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
 local RailBuilder = require(script.Parent.Parent.World.RailBuilder)
 local TrainAssembler = require(script.Parent.Parent.Train.TrainAssembler)
@@ -176,14 +177,14 @@ ExpeditionService.init = function(context)
 			broadcast(string.format("Embarquement ! Départ dans %d s.", PROTOTYPE.BoardingSeconds), "info")
 		elseif nextPhase == "Travel" then
 			stateFolder:SetAttribute("Countdown", 0)
-			motion:moveTo(railLength, PROTOTYPE.TrainSpeed)
+			motion:moveTo(railLength, TrainRules.effectiveSpeed(PROTOTYPE.TrainSpeed, train.stats.travelFactor))
 			broadcast("Le convoi part vers la Forêt de Sylve.", "info")
 		elseif nextPhase == "Exploring" then
 			broadcast("Arrivée sur l'île ! Récoltez les nœuds et ouvrez le coffre.", "gain")
 		elseif nextPhase == "Returning" then
 			broadcast("Retour vers la gare…", "info")
 			boardAllPlayers(motion:getCFrame(), train.slots)
-			motion:moveTo(0, PROTOTYPE.TrainSpeed)
+			motion:moveTo(0, TrainRules.effectiveSpeed(PROTOTYPE.TrainSpeed, train.stats.travelFactor))
 		elseif nextPhase == "Station" then
 			stateFolder:SetAttribute("Countdown", 0)
 			chiefKey = nil

@@ -28,19 +28,20 @@ function Harness.new(options)
 	local serverScriptService = host:getService("ServerScriptService")
 	local serverScript = loader:mount(serverScriptService, "src/server", "Server")
 
+	for _, name in opts.players or {} do
+		host:addPlayer(name)
+	end
+
+	local serverContext = loader:require(serverScript)
+
 	local self = setmetatable({
 		host = host,
 		loader = loader,
 		players = host.players,
 		phaseHistory = { "Station" },
 		lastPhase = "Station",
+		context = serverContext,
 	}, Harness)
-
-	for _, name in opts.players or {} do
-		host:addPlayer(name)
-	end
-
-	loader:require(serverScript)
 
 	self.stateFolder = replicatedStorage:FindFirstChild("ExpeditionState")
 	if self.stateFolder == nil then

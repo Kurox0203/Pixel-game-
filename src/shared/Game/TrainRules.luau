@@ -209,6 +209,19 @@ local function getTier(tier: any): TierDef
 	return TIERS[normalizeTier(tier) + 1]
 end
 
+-- Effective train speed: travelFactor = 1 - travel time reduction (1 at T0, 0.6 at T5), so the
+-- train covers the same rail faster by dividing the base speed by the factor.
+local function effectiveSpeed(baseSpeed: number, travelFactor: number?): number
+	if type(baseSpeed) ~= "number" or baseSpeed ~= baseSpeed or baseSpeed <= 0 or baseSpeed == math.huge then
+		return 0
+	end
+	local factor = 1
+	if type(travelFactor) == "number" and travelFactor == travelFactor and travelFactor > 0 then
+		factor = math.clamp(travelFactor, 0.1, 1)
+	end
+	return baseSpeed / factor
+end
+
 local function sanitizeRgb(value: any, fallback: RGB): RGB
 	if type(value) == "table" then
 		local r, g, b = value.r, value.g, value.b
@@ -359,6 +372,7 @@ local TrainRules = {
 	WAGONS = WAGONS,
 	normalizeTier = normalizeTier,
 	getTier = getTier,
+	effectiveSpeed = effectiveSpeed,
 	defaultTrain = defaultTrain,
 	resolveLoadout = resolveLoadout,
 	resolvePalette = resolvePalette,

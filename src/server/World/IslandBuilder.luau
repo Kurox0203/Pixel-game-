@@ -11,6 +11,7 @@ export type NodeHandle = {
 	part: BasePart,
 	prompt: ProximityPrompt,
 	resourceName: string,
+	resourceId: string,
 	maxHits: number,
 	color: Color3,
 }
@@ -54,22 +55,25 @@ local COLORS = {
 
 type Placement = { x: number, y: number, z: number }
 
-local NODE_DEFS: { { name: string, resource: string, color: Color3, position: Placement } } = {
+local NODE_DEFS: { { name: string, resource: string, resourceId: string, color: Color3, position: Placement } } = {
 	{
 		name = "Node_BoisDeSylve",
 		resource = "Bois de Sylve",
+		resourceId = "BoisDeSylve",
 		color = Color3.fromRGB(150, 108, 66),
 		position = { x = 28, y = 7, z = 584 },
 	},
 	{
 		name = "Node_EclatDeQuartz",
 		resource = "Éclat de Quartz",
+		resourceId = "EclatDeQuartz",
 		color = Color3.fromRGB(110, 210, 220),
 		position = { x = 46, y = 7, z = 606 },
 	},
 	{
 		name = "Node_SableDeVerre",
 		resource = "Sable de Verre",
+		resourceId = "SableDeVerre",
 		color = Color3.fromRGB(235, 196, 100),
 		position = { x = 62, y = 7, z = 594 },
 	},
@@ -210,6 +214,7 @@ local function buildIsland(parent: Instance): (Model, BasePart, ProximityPrompt,
 			part = nodePart,
 			prompt = prompt,
 			resourceName = def.resource,
+			resourceId = def.resourceId,
 			maxHits = PROTOTYPE.NodeMaxHits,
 			color = def.color,
 		}
