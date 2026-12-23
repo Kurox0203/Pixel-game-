@@ -4,9 +4,12 @@ BLOCK EXPRESS est un jeu Roblox multijoueur cosy dans un univers entièrement vo
 possède un train personnalisable qui voyage entre cinq mondes, explore des îles, récolte des
 ressources, apprivoise des créatures (« Échos »), construit des wagons et améliore sa locomotive.
 
-**Statut (23/12/2026)** : conception terminée, documentée et versionnée. **Aucun code de jeu n'est
-encore écrit** ; l'implémentation commence par la phase 1 (prototype jouable). Les assets sont
-détaillés en couleurs (4 teintes par voxel) tout en restant dans les budgets de polygones.
+**Statut (23/12/2026)** : conception terminée, documentée et versionnée. **Phase 1 codée** : le
+prototype jouable gare → trajet → île → récolte → retour existe en cubes colorés unis (voir
+[PHASE_1_PROTOTYPE.md](PHASE_1_PROTOTYPE.md)) ; il reste à le tester dans Roblox Studio (boucle et
+test « 2 clients dans le train »). Les phases suivantes (assets, Échos, crafting, sauvegarde) ne
+sont pas commencées. Les assets sont détaillés en couleurs (4 teintes par voxel) tout en restant
+dans les budgets de polygones.
 
 ## Sommaire
 
@@ -18,6 +21,7 @@ détaillés en couleurs (4 teintes par voxel) tout en restant dans les budgets d
 | [Partie 4 — Interface, phases, publication](GDD_4_UI_PHASES_PUBLICATION.md) | §10 Interface, §11 Plan de développement en 10 phases, §12 Livrables et plan de publication |
 | [Annexe — Budget de polygones](ANNEXE_BUDGET_POLYGONES.md) | Triangles par asset et par scène, technique des 4 teintes par voxel, palettes, atlas, contrôle |
 | [Démo — Coffre voxel 1 / 2 / 4 / 16 teintes](demo/README.md) | Comparaison rendue : 1 couleur, 2 teintes, 4 teintes, 16 teintes par face, référence haute densité |
+| [Phase 1 — Prototype jouable](PHASE_1_PROTOTYPE.md) | Boucle gare → trajet → île → récolte → retour : code, commandes, limites, test Studio |
 
 ## Décisions de cadrage (V1)
 
@@ -58,9 +62,10 @@ headless) est documenté dans [`.agents/skills/sculta/SKILL.md`](../../.agents/s
 
 ## Prochaine étape
 
-1. Valider les points de game design : modèle du convoi (train du chef + passagers), chiffres
+1. Tester la phase 1 dans Roblox Studio avec `build/place.rbxl` : boucle complète et test
+   « 2 clients dans le train » (voir [PHASE_1_PROTOTYPE.md](PHASE_1_PROTOTYPE.md)).
+2. Valider les points de game design : modèle du convoi (train du chef + passagers), chiffres
    d'équilibrage, noms des Échos.
-2. Lancer la phase 1 : prototype gare → train → île → récolte → retour, avec le test prioritaire du
-   transport des joueurs dans le train.
 3. Mettre en place le manifeste d'assets, `scripts/audit-assets.luau` et
    `tests/unit/AssetBudget.test.luau` (phases 3–4) pour que la CI contrôle les budgets de polygones.
+4. Passer aux phases suivantes du GDD (partie 4, §11) une fois la phase 1 validée en jeu.

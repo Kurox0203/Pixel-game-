@@ -1,11 +1,12 @@
 --!strict
--- Server entry point. Registers infrastructure systems and runs their lifecycle.
--- Add systems under src/server/systems and register them in the list below.
+-- Server entry point. Registers infrastructure and prototype systems and runs their lifecycle.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Logger = require(ReplicatedStorage.Shared.Core.Logger)
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local Diagnostics = require(script.systems.Diagnostics)
+local ExpeditionService = require(script.systems.ExpeditionService)
+local HarvestService = require(script.systems.HarvestService)
 
 local logger = Logger.new("Server")
 local lifecycle = Lifecycle.new({
@@ -13,7 +14,11 @@ local lifecycle = Lifecycle.new({
 	placeId = game.PlaceId,
 })
 
+-- Order matters: ExpeditionService builds the world and the remote guard, then HarvestService
+-- binds its prompts to that world.
 lifecycle:register(Diagnostics)
+lifecycle:register(ExpeditionService)
+lifecycle:register(HarvestService)
 
 local ok, err = pcall(function()
 	lifecycle:init()

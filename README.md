@@ -3,9 +3,10 @@
 Infrastructure réutilisable pour développer, tester et publier des projets Roblox depuis un
 workspace cloud, sans Roblox Studio et sans machine personnelle. Budget cible : **0 €/mois**.
 
-Ce dépôt ne contient **aucun code de jeu** : uniquement l'infrastructure, des briques réutilisables,
-des modèles prêts à copier et la **conception** du jeu BLOCK EXPRESS (documents dans
-[`docs/BLOCK_EXPRESS/`](docs/BLOCK_EXPRESS/README.md), aucun script de jeu écrit à ce jour).
+Le dépôt contient l'infrastructure, des briques réutilisables, la **conception** du jeu BLOCK
+EXPRESS ([`docs/BLOCK_EXPRESS/`](docs/BLOCK_EXPRESS/README.md)) et le **prototype jouable de la
+phase 1** : boucle gare → trajet → île → récolte → retour en cubes colorés unis
+([`docs/BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](docs/BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md)).
 
 ## Contenu
 
@@ -14,7 +15,11 @@ des modèles prêts à copier et la **conception** du jeu BLOCK EXPRESS (documen
 | `src/server`, `src/client`, `src/shared`, `src/assets` | Code Luau structuré et mappé par Rojo (`default.project.json`). |
 | `src/shared/Core` | `Logger`, `Signal`, `Lifecycle` — Luau pur, testable sous Lune. |
 | `src/shared/MapGen` | Génération procédurale déterministe de cartes (salles, couloirs, spawns). |
-| `src/server/World/MapBuilder` | Construit les Parts et SpawnLocations Roblox à partir des données de carte. |
+| `src/shared/Game`, `src/shared/Config` | `RailPath` (courbe échantillonnée par longueur d'arc, testée sous Lune) et `GameConfig` (constantes du prototype). |
+| `src/server/World` | `MapBuilder` (carte → Parts) et `IslandBuilder` / `RailBuilder` (gare, île, voie du prototype). |
+| `src/server/Train`, `src/server/Security` | `TrainAssembler`, `TrainMotion`, `RemoteGuard`, `Validators` (train, garde de remote, contrôles serveur). |
+| `src/server/systems` | `Diagnostics`, `ExpeditionService` (machine à états gare → trajet → île → retour), `HarvestService` (nœuds, coffre, leaderstats). |
+| `src/client` | `TrainRideController` (personnage maintenu dans le train) et HUD `BlockExpressHud`. |
 | `tests/` | Framework de test, tests unitaires (Lune), tests cloud (Luau Execution), test mock Open Cloud. |
 | `scripts/` | CLI Open Cloud, générateur de carte, manifeste, vérification du projet. |
 | `templates/` | Modèles : système serveur/client, composant UI, module partagé, test unitaire. |
@@ -101,10 +106,10 @@ décrite pas à pas dans [`docs/SETUP.md`](docs/SETUP.md).
 Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
 
 - `stylua --check .`, `selene .`, `luau-lsp analyze` (mode strict) : OK ;
-- 62 tests unitaires (dont client Open Cloud avec transport simulé) : OK ;
+- 70 tests unitaires (dont 8 pour `RailPath` et le client Open Cloud avec transport simulé) : OK ;
 - 9 tests mock de bout en bout (CLI ↔ faux serveur Open Cloud local, sans réseau Roblox) : OK ;
-- `scripts/verify-project.luau` : 160 contrôles OK ;
-- builds Rojo `build/place.rbxl` et `build/test-place.rbxl` : OK ;
+- `scripts/verify-project.luau` : 173 contrôles OK ;
+- builds Rojo `build/place.rbxl` (infrastructure + prototype BLOCK EXPRESS phase 1) et `build/test-place.rbxl` : OK ;
 - manifeste + `sha256sum -c` : OK ;
 - syntaxe et expressions des workflows : actionlint 1.7.12, 0 erreur ;
 - **CI GitHub Actions verte** (jobs `Quality` et `Build (Rojo)`, artefact `build` téléversé) :
@@ -126,6 +131,13 @@ Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
   `ROBLOX_PRODUCTION_UNIVERSE_ID`, `ROBLOX_PRODUCTION_PLACE_ID` (environnement `production`) et
   `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` (environnement `test`) ; secret
   `ROBLOX_API_KEY` défini dans chaque environnement (`test` et `production`).
+
+**Prototype BLOCK EXPRESS phase 1** : code, formatage, lint, typecheck strict, tests unitaires
+(`RailPath`), vérification projet et build Rojo vérifiés dans le workspace cloud et en CI. **Pas
+encore testé en jeu** : la boucle gare → trajet → île → récolte → retour, le maintien des joueurs
+dans le train et le test « 2 clients dans le train » doivent être essayés dans Roblox Studio avec
+`build/place.rbxl` (procédure dans
+[`docs/BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](docs/BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md)).
 
 **Non vérifié en conditions réelles** (aucune clé API ni ID Roblox de test fournis à ce jour) :
 appels réels à Roblox Open Cloud (`inspect`, `create-experience`, `configure`, `publish`), Luau

@@ -1,0 +1,249 @@
+--!strict
+-- Expedition system: builds the gray-box world and train, then runs the v0 state machine
+--   Station -> Boarding -> Travel -> Exploring -> Returning -> Station
+-- and mirrors the public state into ReplicatedStorage.ExpeditionState attributes for the HUD.
+-- The server owns the phase, the train position and every teleport; the client only renders.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
+local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+local RailPath = require(ReplicatedStorage.Shared.Game.RailPath)
+local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
+local RailBuilder = require(script.Parent.Parent.World.RailBuilder)
+local TrainAssembler = require(script.Parent.Parent.Train.TrainAssembler)
+local TrainMotion = require(script.Parent.Parent.Train.TrainMotion)
+local RemoteGuard = require(script.Parent.Parent.Security.RemoteGuard)
+local Validators = require(script.Parent.Parent.Security.Validators)
+
+local PROTOTYPE = GameConfig.Prototype
+
+export type Phase = "Station" | "Boarding" | "Travel" | "Exploring" | "Returning"
+
+export type ExpeditionApi = {
+	getPhase: (self: ExpeditionApi) -> Phase,
+}
+
+export type Runtime = {
+	stateFolder: Folder,
+	connections: { RBXScriptConnection },
+	connection: RBXScriptConnection?,
+}
+
+local ExpeditionService: Lifecycle.System = {
+	name = "ExpeditionService",
+}
+
+local ATTRIBUTE_SYNC_SECONDS = 0.25
+
+local function boardAllPlayers(trainCFrame: CFrame, slots: { CFrame })
+	local players = Players:GetPlayers()
+	for index, player in players do
+		local character = player.Character
+		if character ~= nil then
+			local slot = slots[(index - 1) % #slots + 1]
+			character:PivotTo(trainCFrame * slot)
+			local root = Validators.getRoot(player)
+			if root ~= nil then
+				root.AssemblyLinearVelocity = Vector3.zero
+				root.AssemblyAngularVelocity = Vector3.zero
+			end
+		end
+	end
+end
+
+ExpeditionService.init = function(context)
+	local logger: any = context.logger.child("Expedition")
+
+	local world = IslandBuilder.build()
+	local railPath = RailPath.new({ PROTOTYPE.RailStart, PROTOTYPE.RailEnd })
+	RailBuilder.build(railPath, { parent = world.model })
+	local train = TrainAssembler.build()
+	local motion = TrainMotion.new(railPath, train.parts)
+	local guard = RemoteGuard.new()
+	local railLength = railPath:getLength()
+
+	local existingState = ReplicatedStorage:FindFirstChild("ExpeditionState")
+	if existingState ~= nil then
+		existingState:Destroy()
+	end
+	local stateFolder = Instance.new("Folder")
+	stateFolder.Name = "ExpeditionState"
+	stateFolder.Parent = ReplicatedStorage
+	stateFolder:SetAttribute("Phase", "Station")
+	stateFolder:SetAttribute("BiomeId", PROTOTYPE.BiomeId)
+	stateFolder:SetAttribute("BiomeName", PROTOTYPE.BiomeName)
+	stateFolder:SetAttribute("RailLength", railLength)
+	stateFolder:SetAttribute("Countdown", 0)
+	stateFolder:SetAttribute("TrainDistance", 0)
+
+	context.world = world
+	context.railPath = railPath
+	context.train = train
+	context.motion = motion
+	context.guard = guard
+	context.stateFolder = stateFolder
+
+	local phase: Phase = "Station"
+	local countdown = 0
+	local connections: { RBXScriptConnection } = {}
+
+	local api: ExpeditionApi = {
+		getPhase = function(_self: ExpeditionApi): Phase
+			return phase
+		end,
+	}
+	context.expedition = api
+
+	local function broadcast(text: string, kind: string)
+		for _, player in Players:GetPlayers() do
+			guard:notify(player, { text = text, kind = kind })
+		end
+	end
+
+	local function setPhase(nextPhase: Phase)
+		phase = nextPhase
+		stateFolder:SetAttribute("Phase", nextPhase)
+		logger.info("Phase changed", { phase = nextPhase, trainDistance = math.floor(motion:getDistance()) })
+
+		if nextPhase == "Boarding" then
+			countdown = PROTOTYPE.BoardingSeconds
+			stateFolder:SetAttribute("Countdown", countdown)
+			boardAllPlayers(motion:getCFrame(), train.slots)
+			local harvest: any = context.harvest
+			if harvest ~= nil then
+				harvest.reset()
+			end
+			broadcast(string.format("Embarquement ! Départ dans %d s.", PROTOTYPE.BoardingSeconds), "info")
+		elseif nextPhase == "Travel" then
+			stateFolder:SetAttribute("Countdown", 0)
+			motion:moveTo(railLength, PROTOTYPE.TrainSpeed)
+			broadcast("Le convoi part vers la Forêt de Sylve.", "info")
+		elseif nextPhase == "Exploring" then
+			broadcast("Arrivée sur l'île ! Récoltez les nœuds et ouvrez le coffre.", "gain")
+		elseif nextPhase == "Returning" then
+			broadcast("Retour vers la gare…", "info")
+			boardAllPlayers(motion:getCFrame(), train.slots)
+			motion:moveTo(0, PROTOTYPE.TrainSpeed)
+		elseif nextPhase == "Station" then
+			stateFolder:SetAttribute("Countdown", 0)
+			broadcast("Retour à la gare. Prêt pour un nouveau départ.", "gain")
+		end
+	end
+
+	local function onDepartTriggered(player: Player)
+		if phase ~= "Station" then
+			guard:notify(player, { text = "Le convoi n'est pas en gare.", kind = "warn" })
+			return
+		end
+		if not Validators.isNear(player, world.departPart.Position, PROTOTYPE.InteractionDistance) then
+			logger.warn("Rejected depart trigger: player too far", { player = player.Name })
+			return
+		end
+		setPhase("Boarding")
+	end
+
+	local function onReturnTriggered(player: Player)
+		if phase ~= "Exploring" then
+			guard:notify(player, { text = "Le retour n'est possible que depuis l'île.", kind = "warn" })
+			return
+		end
+		if not Validators.isNear(player, world.returnPart.Position, PROTOTYPE.InteractionDistance) then
+			logger.warn("Rejected return trigger: player too far", { player = player.Name })
+			return
+		end
+		setPhase("Returning")
+	end
+
+	table.insert(connections, world.departPrompt.Triggered:Connect(onDepartTriggered))
+	table.insert(connections, world.returnPrompt.Triggered:Connect(onReturnTriggered))
+
+	context.expeditionConnections = connections
+	context.setPhase = setPhase
+	logger.info("Expedition system initialized", {
+		railLength = railLength,
+		slots = #train.slots,
+	})
+end
+
+ExpeditionService.start = function(context)
+	local logger: any = context.logger.child("Expedition")
+	local runtime: Runtime = {
+		stateFolder = context.stateFolder :: Folder,
+		connections = context.expeditionConnections :: { RBXScriptConnection },
+		connection = nil,
+	}
+	context.expeditionRuntime = runtime
+
+	local motion = context.motion :: any
+	local stateFolder = runtime.stateFolder
+	local setPhase = context.setPhase :: (Phase) -> ()
+	local syncElapsed = 0
+	-- Countdown is kept here (not read back from the rounded attribute) so no fraction is lost per frame.
+	local boardingRemaining: number? = nil
+
+	runtime.connection = RunService.Heartbeat:Connect(function(dt: number)
+		local stepDt = math.min(math.max(dt, 0), 0.1)
+		local phase: Phase = (context.expedition :: ExpeditionApi):getPhase()
+
+		if phase == "Boarding" then
+			local remaining: number = boardingRemaining or PROTOTYPE.BoardingSeconds
+			remaining = math.max(0, remaining - stepDt)
+			boardingRemaining = remaining
+			stateFolder:SetAttribute("Countdown", math.ceil(remaining))
+			if remaining <= 0 then
+				boardingRemaining = nil
+				stateFolder:SetAttribute("Countdown", 0)
+				setPhase("Travel")
+			end
+		else
+			boardingRemaining = nil
+			if phase == "Travel" then
+				if motion:step(stepDt) then
+					setPhase("Exploring")
+				end
+			elseif phase == "Returning" then
+				if motion:step(stepDt) then
+					motion:snapTo(0)
+					setPhase("Station")
+				end
+			end
+		end
+
+		syncElapsed += stepDt
+		if syncElapsed >= ATTRIBUTE_SYNC_SECONDS then
+			syncElapsed = 0
+			stateFolder:SetAttribute("TrainDistance", motion:getDistance())
+		end
+	end)
+
+	logger.info("Expedition system started")
+end
+
+ExpeditionService.stop = function(context)
+	local runtime: Runtime? = context.expeditionRuntime
+	if runtime ~= nil then
+		if runtime.connection ~= nil then
+			runtime.connection:Disconnect()
+			runtime.connection = nil
+		end
+		for _, connection in runtime.connections do
+			connection:Disconnect()
+		end
+		table.clear(runtime.connections)
+	end
+	context.expeditionRuntime = nil
+
+	local guard: any = context.guard
+	if guard ~= nil then
+		guard:destroy()
+	end
+	local motion: any = context.motion
+	if motion ~= nil then
+		motion:stop()
+	end
+	context.logger.child("Expedition").info("Expedition system stopped")
+end
+
+return ExpeditionService
