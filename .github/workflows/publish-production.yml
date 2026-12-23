@@ -1,0 +1,77 @@
+name: Publish production (manual, approval required)
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: "Type PUBLISH-PRODUCTION to publish to the PRODUCTION place"
+        required: true
+        type: string
+      release_ref:
+        description: "Optional git ref (commit, tag or branch) to build and publish. Use an old backup-* tag to roll back. Empty uses main."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-production
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify selected ref (CI)
+    uses: ./.github/workflows/ci.yml
+    with:
+      ref: ${{ inputs.release_ref }}
+
+  publish:
+    name: Publish production (environment production)
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Check main branch
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Production publishes must be dispatched from the main branch (use release_ref for older refs)"
+            exit 1
+          fi
+      - name: Check confirmation
+        env:
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          if [ "$CONFIRMATION" != "PUBLISH-PRODUCTION" ]; then
+            echo "::error::Confirmation must be exactly PUBLISH-PRODUCTION"
+            exit 1
+          fi
+      - name: Checkout workflow scripts and toolchain manifest
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup toolchain
+        uses: ./.github/actions/setup
+      - name: Download verified build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: build
+          path: build
+      - name: Verify downloaded build checksums
+        working-directory: build
+        run: sha256sum -c SHA256SUMS
+      - name: Publish place to Roblox production
+        env:
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ secrets.ROBLOX_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ secrets.ROBLOX_PLACE_ID }}
+          ROBLOX_ENVIRONMENT: production
+          CONFIRMATION: ${{ inputs.confirmation }}
+        run: |
+          lune run scripts/cloud/main.luau publish \
+            --file build/place.rbxl \
+            --mode published \
+            --confirm "$CONFIRMATION"
+      - name: Summary
+        run: |
+          echo "Production publish completed. The place version number is in the publish step log." >> "$GITHUB_STEP_SUMMARY"

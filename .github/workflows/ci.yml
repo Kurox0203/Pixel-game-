@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+  workflow_dispatch:
+  workflow_call:
+    inputs:
+      ref:
+        description: "Git ref (commit, tag or branch) to check out. Empty uses the triggering ref."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ inputs.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: Quality (format, lint, types, verify, tests)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+      - name: Setup toolchain
+        uses: ./.github/actions/setup
+      - name: Check formatting (StyLua)
+        run: stylua --check .
+      - name: Lint (Selene)
+        run: selene .
+      - name: Generate Rojo sourcemap
+        run: rojo sourcemap default.project.json --output sourcemap.json
+      - name: Download Roblox type definitions for luau-lsp 1.71.0
+        run: |
+          mkdir -p .cache
+          curl -fsSL --retry 3 "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/1.71.0/scripts/globalTypes.d.luau" -o .cache/globalTypes.d.luau
+      - name: Typecheck (luau-lsp, strict)
+        run: >-
+          luau-lsp analyze
+          --platform=roblox
+          --sourcemap=sourcemap.json
+          --definitions=.cache/globalTypes.d.luau
+          --base-luaurc=.luaurc
+          --ignore="**/Packages/**"
+          src
+      - name: Verify project structure and guards
+        run: lune run scripts/verify-project.luau
+      - name: Unit tests (Lune)
+        run: lune run tests/run-unit.luau
+      - name: Cloud CLI mock tests (local fake Open Cloud server)
+        run: lune run tests/run-mock.luau
+
+  build:
+    name: Build (Rojo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          fetch-depth: 0
+      - name: Setup toolchain
+        uses: ./.github/actions/setup
+      - name: Build game place
+        run: |
+          mkdir -p build
+          rojo build default.project.json --output build/place.rbxl
+      - name: Build test place
+        run: rojo build test.project.json --output build/test-place.rbxl
+      - name: Generate manifest and checksums
+        run: |
+          lune run scripts/make-manifest.luau \
+            --commit "$(git rev-parse HEAD)" \
+            --output-dir build \
+            build/place.rbxl build/test-place.rbxl
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: build
+          path: |
+            build/place.rbxl
+            build/test-place.rbxl
+            build/manifest.json
+            build/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14

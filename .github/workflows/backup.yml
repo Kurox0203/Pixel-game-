@@ -1,0 +1,53 @@
+name: Automatic backup
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    name: Build and archive backup
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Check main branch
+        run: |
+          if [ "${GITHUB_REF}" != "refs/heads/main" ]; then
+            echo "::error::Backups must run from the main branch"
+            exit 1
+          fi
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Setup toolchain
+        uses: ./.github/actions/setup
+      - name: Build backup artifacts
+        run: |
+          mkdir -p build/backup
+          rojo build default.project.json --output build/backup/place.rbxl
+          rojo build test.project.json --output build/backup/test-place.rbxl
+          lune run scripts/make-manifest.luau \
+            --commit "$(git rev-parse HEAD)" \
+            --output-dir build/backup \
+            build/backup/place.rbxl build/backup/test-place.rbxl
+      - name: Create backup tag and prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="backup-$(date -u +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" \
+            build/backup/place.rbxl build/backup/test-place.rbxl build/backup/manifest.json build/backup/SHA256SUMS \
+            --prerelease \
+            --target "$GITHUB_SHA" \
+            --title "Backup $TAG" \
+            --notes "Automatic backup of commit ${GITHUB_SHA}. Built place files, manifest and SHA-256 checksums. Not published to Roblox."
+          echo "Backup created: $TAG (prerelease, not published to Roblox)." >> "$GITHUB_STEP_SUMMARY"

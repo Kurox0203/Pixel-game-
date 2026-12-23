@@ -1,0 +1,13 @@
+name: Setup toolchain
+description: Install the pinned Rokit toolchain (rokit.toml) and Wally dependencies.
+
+runs:
+  using: composite
+  steps:
+    - name: Install Rokit and pinned tools
+      uses: CompeyDev/setup-rokit@b6ae4cc687c3e594f679977282191d4719daaf17 # v0.2.2
+      with:
+        cache: true
+    - name: Install Wally dependencies
+      shell: bash
+      run: wally install
