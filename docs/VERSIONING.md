@@ -61,6 +61,9 @@ workflow de production avec `release_ref` = tag de sauvegarde.
 Note : GitHub peut désactiver un workflow planifié après 60 jours sans activité dans le dépôt.
 Relancer `backup.yml` manuellement (ou pousser un commit) réactive la planification.
 
+Vérifié le 23/12/2026 par exécution manuelle sur `main` (run `51347609421`) : release préliminaire
+`backup-20261223-134706` créée avec les 4 fichiers, `sha256sum -c` OK.
+
 ## 5. Retour arrière
 
 ### 5.1 Code (bug introduit sur `main`)

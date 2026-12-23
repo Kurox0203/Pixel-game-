@@ -83,7 +83,7 @@ décrite pas à pas dans [`docs/SETUP.md`](docs/SETUP.md).
 
 ## Statut de vérification
 
-Vérifié dans le workspace cloud le 23/12/2026 :
+Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
 
 - `stylua --check .`, `selene .`, `luau-lsp analyze` (mode strict) : OK ;
 - 61 tests unitaires (dont client Open Cloud avec transport simulé) : OK ;
@@ -91,10 +91,16 @@ Vérifié dans le workspace cloud le 23/12/2026 :
 - `scripts/verify-project.luau` : 122 contrôles OK ;
 - builds Rojo `build/place.rbxl` et `build/test-place.rbxl` : OK ;
 - manifeste + `sha256sum -c` : OK ;
-- syntaxe et expressions des workflows : actionlint 1.7.12, 0 erreur (les workflows n'ont pas encore
-  tourné sur GitHub).
+- syntaxe et expressions des workflows : actionlint 1.7.12, 0 erreur ;
+- **CI GitHub Actions verte** (jobs `Quality` et `Build (Rojo)`, artefact `build` téléversé) :
+  run `51329580009` sur `main` et run `51330230514` sur `develop` ;
+- branche `main` protégée : PR obligatoire, checks `Quality` et `Build (Rojo)` requis, force-push et
+  suppression bloqués (administrateurs inclus) ;
+- sauvegarde `backup.yml` exécutée manuellement sur `main` : run `51347609421`, release préliminaire
+  `backup-20261223-134706` (commit `2d886c3`) avec `place.rbxl`, `test-place.rbxl`, `manifest.json`
+  et `SHA256SUMS` (vérifiés par `sha256sum -c`).
 
-**Non vérifié en conditions réelles** (aucune clé API ni ID Roblox fournis, aucun dépôt distant
-configuré) : appels réels à Roblox Open Cloud (`inspect`, `create-experience`, `configure`,
-`publish`), Luau Execution dans le lieu de test, exécution des workflows GitHub Actions, création
-d'une Release ou d'un tag de sauvegarde. Voir [`docs/SETUP.md`](docs/SETUP.md) pour les valider.
+**Non vérifié en conditions réelles** (aucune clé API ni ID Roblox de test fournis) : appels réels à
+Roblox Open Cloud (`inspect`, `create-experience`, `configure`, `publish`), Luau Execution dans le
+lieu de test, workflows `cloud-tests.yml`, `prepare-release.yml` et `publish-production.yml`. Voir
+[`docs/SETUP.md`](docs/SETUP.md) pour les valider.
