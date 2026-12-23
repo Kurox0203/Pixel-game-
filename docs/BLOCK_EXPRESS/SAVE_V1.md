@@ -80,9 +80,10 @@ lune run tests/run-headless.luau # démarrage réel du serveur avec TrainService
 
 ## Limites connues (v1)
 
-- Le train n'est pas encore reconstruit depuis le profil (couleurs, paliers, 7 voitures) : tâche
-  suivante de la phase 2.
-- Pas de `ReceiptStore` ni d'achats, pas d'écran de chargement, pas encore de `TrainScreen`.
+- Le train est reconstruit depuis le profil au départ de l'expédition (voir
+  [`TRAIN_ASSEMBLY.md`](TRAIN_ASSEMBLY.md)) ; les modèles détaillés de voitures et l'écran de
+  chargement restent à faire.
+- Pas de `ReceiptStore` ni d'achats, pas encore de `TrainScreen`.
 - Le chemin DataStore réel (ProfileStore en production) n'a pas été exécuté dans Roblox Studio
   (pas de PC disponible) ; seul le backend mémoire et le mode mock sont testés ici.
 - Le délai de chargement de 20 s s'appuie sur le timeout interne de ProfileStore ; le budget

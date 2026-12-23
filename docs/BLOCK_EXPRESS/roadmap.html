@@ -473,7 +473,7 @@ const ROADMAP = {
 					objective: "Un train complet, sauvegardé et personnalisable.",
 					tasks: [
 						{ label: "4 modèles de voitures (locomotive, Maison, Stockage, Atelier) et leurs intérieurs", done: false },
-						{ label: "Assemblage du train depuis le profil, couleurs et paliers", done: false },
+						{ label: "Assemblage du train depuis le profil, couleurs et paliers", done: true },
 						{ label: "Quai de la gare", done: false },
 						{ label: "Sauvegarde v1 : ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService", done: true },
 						{ label: "TrainScreen v0 et CarEffects ; TrainRideController pour 7 voitures", done: false },
@@ -482,8 +482,9 @@ const ROADMAP = {
 					info: [
 						["Durée", "2 semaines"],
 						["Objets", "Locomotive T0, 3 wagons, intérieurs, quai, fanions ; 4 teintes par face ; locomotive ≤ 2 500 tris, wagon ≤ 1 600 tris"],
-						["Scripts", "ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService (faits), TrainAssembler, TrainMotion, TrainRideController, TrainScreen v0, CarEffects"],
+						["Scripts", "ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService, TrainRules, TrainAssembler (faits), TrainMotion, TrainRideController, TrainScreen v0, CarEffects"],
 						["Sauvegarde v1", "ProfileStore épinglé (lm-loleris/profilestore@1.0.3), 23 tests unitaires + scénario tests/run-save.luau (31 vérifications) ; voir SAVE_V1.md"],
+						["Assemblage", "TrainRules + TrainAssembler depuis le profil du chef au départ (paliers T0–T5, couleurs, chargement, 1 locomotive + 6 voitures max) ; 6 tests unitaires + 3 tests headless ; voir TRAIN_ASSEMBLY.md"],
 						["Dépendances", "Phase 1"]
 					],
 					goal: "Le train se reconstruit depuis le profil, roule avec 7 voitures et des joueurs debout dedans ; apparence et chargement persistent ; aucun test en échec."
@@ -698,14 +699,14 @@ const ROADMAP = {
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
 	date: "2026-12-23",
-	title: "23/12/2026 · sauvegarde v1 (phase 2)",
+	title: "23/12/2026 · sauvegarde v1 et assemblage du train (phase 2)",
 	done: [
-		"Livre « Sauvegarde v1 » de la phase 2 : ProfileTemplate (schéma v1 complet), Migrations.migrate (reconcile, nettoyage, étapes séquentielles, refus d'un schéma plus récent), ProfileStoreAdapter (sessions, sauvegarde, libération, arrêt, magasin mémoire, logs sans clé ni UserId).",
-		"ProfileStore épinglé dans wally.toml (lm-loleris/profilestore@1.0.3, wally.lock à jour) ; mode mock en Studio, verrou de session natif en production.",
-		"TrainService : runtime pur (addPlayer, removePlayer, getProfile, saveProfile, updateProfile, getTrain, autosave, shutdown, handleSessionEnd) + cycle de vie Roblox (PlayerAdded/Removing, autosave 180 s, BindToClose) enregistré dans init.server.luau avant ExpeditionService.",
-		"23 nouveaux tests unitaires (ProfileTemplate 3, Migrations 6, ProfileStoreAdapter 7, TrainService 7) et scénario tests/run-save.luau (31 vérifications : redémarrage, migration legacy, verrou de session, profil corrompu, flush d'arrêt) ; étape CI « Save v1 scenario » ajoutée.",
-		"Vérifié : 103 tests unitaires, 31 vérifications run-save, 5 tests headless (vrai démarrage serveur avec TrainService), 9 tests mock, stylua, selene, luau-lsp, rojo build ; verify-project 200 contrôles (2 erreurs préexistantes .env.local).",
-		"Documentation : docs/BLOCK_EXPRESS/SAVE_V1.md, TESTING.md, DEVELOPMENT.md, README BLOCK EXPRESS ; tâche « Sauvegarde v1 » cochée."
+		"PR #15 fusionnée dans main : sauvegarde v1 de la phase 2 — ProfileTemplate (schéma v1 complet), Migrations.migrate (reconcile, nettoyage, étapes séquentielles, refus d'un schéma plus récent), ProfileStoreAdapter (sessions, sauvegarde, libération, arrêt, magasin mémoire, logs sans clé ni UserId), ProfileStore épinglé (lm-loleris/profilestore@1.0.3).",
+		"TrainService : runtime pur (addPlayer, removePlayer, getProfile, saveProfile, updateProfile, getTrain, autosave, shutdown, handleSessionEnd) + cycle de vie Roblox (PlayerAdded/Removing, autosave 180 s, BindToClose) enregistré dans init.server.luau ; 23 tests unitaires + scénario tests/run-save.luau (31 vérifications) + étape CI « Save v1 scenario ».",
+		"Assemblage du train depuis le profil : TrainRules (paliers T0–T5, soute 150–550 avec Stockage, rendement, trajet, couleurs, palettes des 6 wagons, résolution du chargement, plan des voitures) et TrainAssembler (locomotive colorée par palier, jusqu'à 6 voitures colorées, attributs de wagon et statistiques, remplacement de l'ActiveTrain).",
+		"ExpeditionService reconstruit le train depuis le profil du chef au départ et publie TrainTier / TrainWagons ; getTrain expose aussi une copie isolée des palettes (appearance).",
+		"Vérifié : 109 tests unitaires (dont TrainRules 6), 31 vérifications run-save, 8 tests headless (FullLoop 5 + TrainAssembly 3), 9 tests mock, stylua, selene, luau-lsp, rojo build ; verify-project 203 contrôles (2 erreurs préexistantes .env.local).",
+		"Documentation : SAVE_V1.md, TRAIN_ASSEMBLY.md, TESTING.md, DEVELOPMENT.md, README BLOCK EXPRESS ; tâches « Sauvegarde v1 » et « Assemblage du train depuis le profil, couleurs et paliers » cochées."
 	],
 	failed: [
 		"Aucune tâche échouée. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
@@ -713,7 +714,7 @@ const REPORT = {
 	],
 	left: [
 		"Bloqué sans PC : import Studio du coffre et test Studio de la phase 1 (5 cases).",
-		"Phase 2 « Premier train » : 4 modèles de voitures, assemblage du train depuis le profil (couleurs, paliers), quai de la gare, TrainScreen v0 et CarEffects, TrainRideController pour 7 voitures, tests 8 joueurs / 7 voitures / déconnexion du chef.",
+		"Phase 2 « Premier train » : 4 modèles de voitures détaillés et intérieurs (coques génériques pour l'instant), quai de la gare, TrainScreen v0 et CarEffects, TrainRideController pour 7 voitures, tests 8 joueurs / 7 voitures / déconnexion du chef ; statistiques de TrainRules pas encore branchées sur la récolte, la soute ou le trajet.",
 		"Phases 3 à 10 : biome Forêt, ressources, Échos, crafting, multijoueur, interface, optimisation, publication."
 	]
 };
