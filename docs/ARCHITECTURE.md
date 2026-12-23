@@ -298,7 +298,9 @@ est documenté.
 - CI GitHub Actions verte sur `main` et `develop` (jobs `Quality` et `Build (Rojo)`), branche
   `main` protégée par PR obligatoire et checks requis, sauvegarde `backup.yml` vérifiée par
   exécution manuelle (release préliminaire).
+- `cloud-tests.yml` vérifié sur GitHub Actions sans configuration `test` (run `51352427013`) : CI
+  verte, job `cloud-tests` ignoré (`skipped`), avis « Cloud tests skipped », aucune requête Roblox.
 - Non vérifié en conditions réelles : appels Open Cloud (aucune clé API ni ID de test fournis),
-  exécution Luau Execution, workflows `cloud-tests.yml`, `prepare-release.yml` et
-  `publish-production.yml`. Voir `docs/TESTING.md` et `docs/SETUP.md` pour la procédure de validation
-  réelle.
+  exécution Luau Execution, exécution réelle de `cloud-tests.yml` avec un lieu de test, workflows
+  `prepare-release.yml` et `publish-production.yml`. Voir `docs/TESTING.md` et `docs/SETUP.md` pour
+  la procédure de validation réelle.

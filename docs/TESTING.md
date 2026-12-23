@@ -216,6 +216,8 @@ suites ne sont **pas** dans le lieu de production (`default.project.json`).
   brouillon).
 
 La CI `ci.yml` est verte sur GitHub Actions (`main` et `develop`) et la sauvegarde `backup.yml` a
-été exécutée manuellement avec succès. Ces éléments restent marqués « non vérifiés en conditions
-réelles » tant que la procédure de `docs/SETUP.md` (§ 7) n'a pas été exécutée avec de vrais
-secrets.
+été exécutée manuellement avec succès. Le chemin « non configuré » de `cloud-tests.yml` a été
+vérifié sur GitHub Actions le 23/12/2026 (`main`, run `51352427013`) : CI verte, avis « Cloud tests
+skipped », job `cloud-tests` ignoré (`skipped`), aucune requête Roblox. Ces éléments restent
+marqués « non vérifiés en conditions réelles » tant que la procédure de `docs/SETUP.md` (§ 7) n'a
+pas été exécutée avec de vrais secrets.

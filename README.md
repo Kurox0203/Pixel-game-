@@ -105,9 +105,13 @@ Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
   suppression bloqués (administrateurs inclus) ;
 - sauvegarde `backup.yml` exécutée manuellement sur `main` : run `51347609421`, release préliminaire
   `backup-20261223-134706` (commit `2d886c3`) avec `place.rbxl`, `test-place.rbxl`, `manifest.json`
-  et `SHA256SUMS` (vérifiés par `sha256sum -c`).
+  et `SHA256SUMS` (vérifiés par `sha256sum -c`) ;
+- `cloud-tests.yml` exécuté sur `main` sans configuration de test (run `51352427013`) : CI verte,
+  job `Cloud tests (environment test)` ignoré (`skipped`), avis « Cloud tests skipped », aucune
+  requête Roblox.
 
 **Non vérifié en conditions réelles** (aucune clé API ni ID Roblox de test fournis) : appels réels à
 Roblox Open Cloud (`inspect`, `create-experience`, `configure`, `publish`), Luau Execution dans le
-lieu de test, workflows `cloud-tests.yml`, `prepare-release.yml` et `publish-production.yml`. Voir
+lieu de test, exécution réelle de `cloud-tests.yml` avec un lieu de test (seul le chemin « non
+configuré » est vérifié), workflows `prepare-release.yml` et `publish-production.yml`. Voir
 [`docs/SETUP.md`](docs/SETUP.md) pour les valider.
