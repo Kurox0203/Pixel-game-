@@ -5,6 +5,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local BiomeDefs = require(ReplicatedStorage.Shared.Config.BiomeDefs)
+local ForestKit = require(script.Parent.ForestKit)
 
 local PROTOTYPE = GameConfig.Prototype
 local FOREST = BiomeDefs.Foret
@@ -37,6 +38,7 @@ export type World = {
 	model: Folder,
 	station: Model,
 	quay: Model,
+	quays: { Model },
 	island: Model,
 	spawn: SpawnLocation,
 	departPart: BasePart,
@@ -49,6 +51,7 @@ export type World = {
 	totems: { TotemHandle },
 	vault: BasePart,
 	moussarbre: BasePart,
+	kit: Model,
 }
 
 local IslandBuilder = {}
@@ -144,7 +147,40 @@ local function buildQuay(parent: Instance): Model
 	return quay
 end
 
-local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, ProximityPrompt, Model)
+-- Compact station-module quay used for quays 2 to 8 (quay 1 keeps the detailed phase 2 model).
+local function buildModuleQuay(parent: Instance, number: number): Model
+	local quay = Instance.new("Model")
+	quay.Name = "Quay_" .. tostring(number)
+	quay:SetAttribute("Number", number)
+	quay:SetAttribute("Length", 70)
+	quay:SetAttribute("TopY", 5.02)
+	quay:SetAttribute("ModuleType", "StationModule")
+	quay:SetAttribute("TonesPerFace", 4)
+	local cx = -24 - (number - 2) * 14
+	local cz = -25
+	local parts: { Part } = {
+		newPart("QuayDeck", Vector3.new(9, 0.6, 70), CFrame.new(cx, 4.72, cz), COLORS.quayDeck, quay),
+		newPart("QuayEdge", Vector3.new(0.5, 0.3, 70), CFrame.new(cx - 4.25, 5.17, cz), COLORS.quayEdge, quay),
+		newPart("QuayFlagPole", Vector3.new(0.4, 8, 0.4), CFrame.new(cx + 3, 9, cz - 17), COLORS.quayMetal, quay),
+		newPart("QuayFlag", Vector3.new(2.6, 1.8, 0.2), CFrame.new(cx + 4.55, 11.9, cz - 17), COLORS.quayEdge, quay),
+		newPart("QuayNumberBoard", Vector3.new(2.4, 1.6, 0.2), CFrame.new(cx + 3, 8.4, cz - 16.7), COLORS.cream, quay),
+		newPart("QuayLampPost", Vector3.new(0.4, 7.4, 0.4), CFrame.new(cx + 2.2, 8.7, cz + 4), COLORS.quayMetal, quay),
+		newPart("QuayLampGlow", Vector3.new(1.2, 0.9, 1.2), CFrame.new(cx + 2.2, 12.7, cz + 4), COLORS.lamp, quay),
+		newPart("QuayBenchSeat", Vector3.new(2.4, 0.4, 5.5), CFrame.new(cx + 1.2, 5.6, cz - 8), COLORS.quayWood, quay),
+		newPart("QuayBenchBack", Vector3.new(0.3, 2, 5.5), CFrame.new(cx + 2.25, 6.6, cz - 8), COLORS.quayWood, quay),
+		newPart("QuayBenchLeg", Vector3.new(1.8, 0.6, 0.4), CFrame.new(cx + 1.2, 5.3, cz - 8), COLORS.quayMetal, quay),
+	}
+	for _, part in parts do
+		part:SetAttribute("TonesPerFace", 4)
+	end
+	quay:SetAttribute("PartCount", #parts)
+	quay:SetAttribute("Triangles", #parts * 12)
+	quay:SetAttribute("MeshParts", 0)
+	quay.Parent = parent
+	return quay
+end
+
+local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, ProximityPrompt, Model, { Model })
 	local station = Instance.new("Model")
 	station.Name = "Station"
 
@@ -167,8 +203,13 @@ local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, 
 	local prompt = newPrompt(board, "Lancer le convoi", "Tableau des départs", 1, 10)
 
 	local quay = buildQuay(station)
+	local quays: { Model } = { quay }
+	for number = 2, 8 do
+		table.insert(quays, buildModuleQuay(station, number))
+	end
+	station:SetAttribute("QuayCount", #quays)
 	station.Parent = parent
-	return station, spawn, board, prompt, quay
+	return station, spawn, board, prompt, quay, quays
 end
 
 -- Hand-designed Forêt island: 160 x 160 stud voxel terrain from BiomeDefs.Foret.island.
@@ -215,7 +256,8 @@ local function buildIsland(parent: Instance): (
 	{ ChestHandle },
 	{ TotemHandle },
 	BasePart,
-	BasePart
+	BasePart,
+	Model
 )
 	local island = Instance.new("Model")
 	island.Name = "Island"
@@ -339,8 +381,10 @@ local function buildIsland(parent: Instance): (
 	moussarbre.CanCollide = false
 	moussarbre:SetAttribute("Awake", false)
 
+	local kit = ForestKit.buildAll(island)
+
 	island.Parent = parent
-	return island, returnBoard, returnPrompt, nodes, chests[1], chests, totems, vault, moussarbre
+	return island, returnBoard, returnPrompt, nodes, chests[1], chests, totems, vault, moussarbre, kit
 end
 
 function IslandBuilder.build(parent: Instance?): World
@@ -356,13 +400,14 @@ function IslandBuilder.build(parent: Instance?): World
 	model.Name = "GrayBoxWorld"
 	model.Parent = container
 
-	local station, spawn, departPart, departPrompt, quay = buildStation(model)
-	local island, returnPart, returnPrompt, nodes, chest, chests, totems, vault, moussarbre = buildIsland(model)
+	local station, spawn, departPart, departPrompt, quay, quays = buildStation(model)
+	local island, returnPart, returnPrompt, nodes, chest, chests, totems, vault, moussarbre, kit = buildIsland(model)
 
 	return {
 		model = model,
 		station = station,
 		quay = quay,
+		quays = quays,
 		island = island,
 		spawn = spawn,
 		departPart = departPart,
@@ -375,6 +420,7 @@ function IslandBuilder.build(parent: Instance?): World
 		totems = totems,
 		vault = vault,
 		moussarbre = moussarbre,
+		kit = kit,
 	}
 end
 

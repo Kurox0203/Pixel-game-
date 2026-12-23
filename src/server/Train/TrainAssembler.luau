@@ -37,12 +37,29 @@ local WOOD_DARK = Color3.fromRGB(134, 96, 64)
 local WOOD_LIGHT = Color3.fromRGB(176, 140, 96)
 local BED_SHEET = Color3.fromRGB(236, 220, 196)
 local RUG = Color3.fromRGB(196, 112, 88)
+local LAB_FLASK = Color3.fromRGB(120, 220, 190)
+local LAB_GLOW = Color3.fromRGB(150, 245, 225)
+local SOIL = Color3.fromRGB(92, 66, 48)
+local SPROUT = Color3.fromRGB(124, 196, 98)
+local STONE = Color3.fromRGB(172, 166, 156)
+local TEAL = Color3.fromRGB(110, 220, 210)
+local PEDESTAL = Color3.fromRGB(226, 214, 190)
 
 -- Decorative parts never collide, so players keep walking freely through every car.
 local DECOR: PartOptions = { collide = false }
 
 local function toColor3(color: TrainRules.RGB): Color3
 	return Color3.fromRGB(color.r, color.g, color.b)
+end
+
+-- Four face tints per part (78 %, 90 %, 100 %, 112 % of the base color), stored as attributes
+-- while the 4-tone texture atlas is not imported yet (phase 8).
+local function tintColor3(color: Color3, factor: number): Color3
+	return Color3.fromRGB(
+		math.clamp(math.floor(color.R * 255 * factor + 0.5), 0, 255),
+		math.clamp(math.floor(color.G * 255 * factor + 0.5), 0, 255),
+		math.clamp(math.floor(color.B * 255 * factor + 0.5), 0, 255)
+	)
 end
 
 type PartOptions = { collide: boolean?, transparency: number? }
@@ -64,6 +81,11 @@ local function addPart(
 	part.Size = size
 	part.CFrame = offset
 	part.Color = color
+	part:SetAttribute("TonesPerFace", 4)
+	part:SetAttribute("Tint1", tintColor3(color, 0.78))
+	part:SetAttribute("Tint2", tintColor3(color, 0.9))
+	part:SetAttribute("Tint3", color)
+	part:SetAttribute("Tint4", tintColor3(color, 1.12))
 	part.Material = Enum.Material.SmoothPlastic
 	part.TopSurface = Enum.SurfaceType.Smooth
 	part.BottomSurface = Enum.SurfaceType.Smooth
@@ -330,6 +352,228 @@ local function addStockageDetails(parts: { PartOffset }, car: Model, index: numb
 	)
 end
 
+-- Laboratoire model: lab bench with Écho-Scanner and flasks, console with glowing screen,
+-- shelf with jars, rug and windows.
+local function addLaboratoireDetails(parts: { PartOffset }, car: Model, index: number, carZ: number, accent: Color3)
+	addWindows(parts, car, "Laboratoire", index, carZ)
+	addPart(
+		parts,
+		"LaboratoireBench_" .. index,
+		Vector3.new(2.2, 0.9, 3),
+		CFrame.new(-1.85, 0.45, carZ - 4.7),
+		WOOD_DARK,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireScanner_" .. index,
+		Vector3.new(0.9, 0.5, 1.2),
+		CFrame.new(-1.85, 1.15, carZ - 5.2),
+		STEEL,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireConsole_" .. index,
+		Vector3.new(1.8, 1.1, 2.2),
+		CFrame.new(1.9, 0.55, carZ - 4.6),
+		STEEL,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireScreen_" .. index,
+		Vector3.new(0.15, 0.8, 1.5),
+		CFrame.new(2.84, 1.4, carZ - 4.6),
+		LAB_GLOW,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireShelf_" .. index,
+		Vector3.new(0.25, 1.2, 2.6),
+		CFrame.new(-2.85, 1.7, carZ - 4.6),
+		WOOD_LIGHT,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireFlask1_" .. index,
+		Vector3.new(0.45, 0.7, 0.45),
+		CFrame.new(-1.5, 1.1, carZ - 4.4),
+		LAB_FLASK,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireFlask2_" .. index,
+		Vector3.new(0.4, 0.55, 0.4),
+		CFrame.new(1.4, 1.05, carZ - 4.2),
+		accent,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireJar1_" .. index,
+		Vector3.new(0.4, 0.6, 0.4),
+		CFrame.new(-2.58, 1.55, carZ - 5),
+		LAB_FLASK,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireJar2_" .. index,
+		Vector3.new(0.4, 0.55, 0.4),
+		CFrame.new(-2.58, 1.52, carZ - 4.2),
+		LAB_GLOW,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"LaboratoireRug_" .. index,
+		Vector3.new(1.8, 0.05, 2.4),
+		CFrame.new(0, 0.025, carZ + 4),
+		accent,
+		car,
+		DECOR
+	)
+end
+
+-- Jardin model: 4 soil plots with sprouts, watering can, seed sack, trellis, lamp and windows.
+local function addJardinDetails(parts: { PartOffset }, car: Model, index: number, carZ: number, _accent: Color3)
+	addWindows(parts, car, "Jardin", index, carZ)
+	local plots = {
+		{ -1.75, carZ - 4.6 },
+		{ 1.75, carZ - 4.6 },
+		{ -1.75, carZ + 4.6 },
+		{ 1.75, carZ + 4.6 },
+	}
+	for slot, plot in plots do
+		addPart(
+			parts,
+			string.format("JardinPlot%d_%d", slot, index),
+			Vector3.new(1.9, 0.45, 1.9),
+			CFrame.new(plot[1], 0.225, plot[2]),
+			SOIL,
+			car,
+			DECOR
+		)
+		addPart(
+			parts,
+			string.format("JardinSprout%d_%d", slot, index),
+			Vector3.new(0.45, 0.55, 0.45),
+			CFrame.new(plot[1], 0.75, plot[2]),
+			SPROUT,
+			car,
+			DECOR
+		)
+	end
+	addPart(
+		parts,
+		"JardinWateringCan_" .. index,
+		Vector3.new(0.6, 0.6, 0.7),
+		CFrame.new(0.8, 0.3, carZ + 2.3),
+		TEAL,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"JardinSeedSack_" .. index,
+		Vector3.new(0.7, 0.8, 0.7),
+		CFrame.new(-0.8, 0.4, carZ + 2.3),
+		CREAM,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"JardinTrellis_" .. index,
+		Vector3.new(0.2, 2, 2.4),
+		CFrame.new(-3.05, 1.5, carZ - 4.5),
+		WOOD_LIGHT,
+		car,
+		DECOR
+	)
+	addPart(parts, "JardinLamp_" .. index, Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, 2.6, carZ), LAMP, car, DECOR)
+end
+
+-- Exposition model: 4 pedestals with glowing pads, banner, spotlights, arch and windows.
+local function addExpositionDetails(parts: { PartOffset }, car: Model, index: number, carZ: number, accent: Color3)
+	addWindows(parts, car, "Exposition", index, carZ)
+	local pads = {
+		{ -1.75, carZ - 4.6 },
+		{ 1.75, carZ - 4.6 },
+		{ -1.75, carZ + 4.6 },
+		{ 1.75, carZ + 4.6 },
+	}
+	for slot, pad in pads do
+		addPart(
+			parts,
+			string.format("ExpositionPedestal%d_%d", slot, index),
+			Vector3.new(1.2, 0.8, 1.2),
+			CFrame.new(pad[1], 0.4, pad[2]),
+			if slot % 2 == 0 then PEDESTAL else STONE,
+			car,
+			DECOR
+		)
+		addPart(
+			parts,
+			string.format("ExpositionPad%d_%d", slot, index),
+			Vector3.new(0.9, 0.12, 0.9),
+			CFrame.new(pad[1], 0.86, pad[2]),
+			TEAL,
+			car,
+			DECOR
+		)
+	end
+	addPart(
+		parts,
+		"ExpositionBanner_" .. index,
+		Vector3.new(0.15, 1.2, 3.2),
+		CFrame.new(-3.05, 1.9, carZ),
+		accent,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"ExpositionSpotLeft_" .. index,
+		Vector3.new(0.4, 0.3, 0.4),
+		CFrame.new(-2.5, 2.6, carZ - 4.6),
+		LAMP,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"ExpositionSpotRight_" .. index,
+		Vector3.new(0.4, 0.3, 0.4),
+		CFrame.new(2.5, 2.6, carZ - 4.6),
+		LAMP,
+		car,
+		DECOR
+	)
+	addPart(
+		parts,
+		"ExpositionArch_" .. index,
+		Vector3.new(3.4, 0.25, 0.4),
+		CFrame.new(0, 2.6, carZ - 4.6),
+		accent,
+		car,
+		DECOR
+	)
+end
+
 -- Adds the wagon-type interior and returns the model kind stored on the car model.
 local function addCarDetails(parts: { PartOffset }, car: Model, entry: TrainRules.CarPlanEntry, accent: Color3): string
 	local wagonId = entry.wagonId
@@ -342,6 +586,15 @@ local function addCarDetails(parts: { PartOffset }, car: Model, entry: TrainRule
 	elseif wagonId == "stockage" then
 		addStockageDetails(parts, car, entry.index, entry.z, accent)
 		return "Stockage"
+	elseif wagonId == "laboratoire" then
+		addLaboratoireDetails(parts, car, entry.index, entry.z, accent)
+		return "Laboratoire"
+	elseif wagonId == "jardin" then
+		addJardinDetails(parts, car, entry.index, entry.z, accent)
+		return "Jardin"
+	elseif wagonId == "exposition" then
+		addExpositionDetails(parts, car, entry.index, entry.z, accent)
+		return "Exposition"
 	end
 	return "Standard"
 end
@@ -475,7 +728,31 @@ function TrainAssembler.build(parent: Instance?, trainData: any?): TrainInstance
 				table.insert(slots, CFrame.new(x, 3.5, z))
 			end
 		end
+
+		-- Mesh and tint metadata for this car (1 Part = 12 triangles, 0 MeshParts).
+		local carPartCount = 0
+		for _, item in parts do
+			if item.part.Parent == car then
+				carPartCount += 1
+			end
+		end
+		car:SetAttribute("Triangles", carPartCount * 12)
+		car:SetAttribute("MeshParts", 0)
+		car:SetAttribute("TonesPerFace", 4)
 	end
+
+	local locomotivePartCount = 0
+	for _, item in parts do
+		if item.part.Parent == model then
+			locomotivePartCount += 1
+		end
+	end
+	model:SetAttribute("Triangles", #parts * 12)
+	model:SetAttribute("ConvoyTriangles", #parts * 12)
+	model:SetAttribute("LocomotiveTriangles", locomotivePartCount * 12)
+	model:SetAttribute("MeshParts", 0)
+	model:SetAttribute("TonesPerFace", 4)
+	model:SetAttribute("BudgetCategory", "train_convoy")
 
 	model.Parent = container
 	return {
