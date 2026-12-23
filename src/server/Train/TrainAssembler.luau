@@ -6,6 +6,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TrainRules = require(ReplicatedStorage.Shared.Game.TrainRules)
+local ExpositionRules = require(ReplicatedStorage.Shared.Game.ExpositionRules)
 
 export type PartOffset = { part: BasePart, offset: CFrame }
 
@@ -507,15 +508,29 @@ local function addJardinDetails(parts: { PartOffset }, car: Model, index: number
 	addPart(parts, "JardinLamp_" .. index, Vector3.new(0.35, 0.35, 0.35), CFrame.new(0, 2.6, carZ), LAMP, car, DECOR)
 end
 
--- Exposition model: 4 pedestals with glowing pads, banner, spotlights, arch and windows.
-local function addExpositionDetails(parts: { PartOffset }, car: Model, index: number, carZ: number, accent: Color3)
+-- Exposition model: 4 pedestals at N1, 6 at N2+, glowing pads, banner, spotlights, arch and
+-- windows. Tamed Echoes assigned in profile.exposition.slots appear as small figurines on pads.
+local function addExpositionDetails(
+	parts: { PartOffset },
+	car: Model,
+	index: number,
+	carZ: number,
+	accent: Color3,
+	echoSlots: any,
+	wagonLevel: number
+)
 	addWindows(parts, car, "Exposition", index, carZ)
-	local pads = {
+	local pads: { { number } } = {
 		{ -1.75, carZ - 4.6 },
 		{ 1.75, carZ - 4.6 },
 		{ -1.75, carZ + 4.6 },
 		{ 1.75, carZ + 4.6 },
 	}
+	if ExpositionRules.maxSlots(wagonLevel) >= 6 then
+		table.insert(pads, { -1.75, carZ - 1.8 })
+		table.insert(pads, { 1.75, carZ + 1.8 })
+	end
+	local slots = ExpositionRules.normalize(echoSlots, wagonLevel)
 	for slot, pad in pads do
 		addPart(
 			parts,
@@ -535,6 +550,21 @@ local function addExpositionDetails(parts: { PartOffset }, car: Model, index: nu
 			car,
 			DECOR
 		)
+		local echoId = slots[slot]
+		if type(echoId) == "string" and echoId ~= "" then
+			local rgb = ExpositionRules.figurineColor(echoId)
+			local figurine = addPart(
+				parts,
+				string.format("ExpositionFigure%d_%d", slot, index),
+				Vector3.new(0.8, 1.0, 0.8),
+				CFrame.new(pad[1], 1.42, pad[2]),
+				Color3.fromRGB(rgb[1], rgb[2], rgb[3]),
+				car,
+				DECOR
+			)
+			figurine:SetAttribute("EchoId", echoId)
+			figurine:SetAttribute("Rarity", ExpositionRules.ECHO_RARITY[echoId])
+		end
 	end
 	addPart(
 		parts,
@@ -575,7 +605,13 @@ local function addExpositionDetails(parts: { PartOffset }, car: Model, index: nu
 end
 
 -- Adds the wagon-type interior and returns the model kind stored on the car model.
-local function addCarDetails(parts: { PartOffset }, car: Model, entry: TrainRules.CarPlanEntry, accent: Color3): string
+local function addCarDetails(
+	parts: { PartOffset },
+	car: Model,
+	entry: TrainRules.CarPlanEntry,
+	accent: Color3,
+	trainData: any
+): string
 	local wagonId = entry.wagonId
 	if wagonId == "maison" then
 		addMaisonDetails(parts, car, entry.index, entry.z, accent)
@@ -593,7 +629,12 @@ local function addCarDetails(parts: { PartOffset }, car: Model, entry: TrainRule
 		addJardinDetails(parts, car, entry.index, entry.z, accent)
 		return "Jardin"
 	elseif wagonId == "exposition" then
-		addExpositionDetails(parts, car, entry.index, entry.z, accent)
+		local exposition = if type(trainData) == "table" then trainData.exposition else nil
+		local echoSlots = if type(exposition) == "table" then exposition.slots else nil
+		local wagons = if type(trainData) == "table" then trainData.wagons else nil
+		local wagon = if type(wagons) == "table" then wagons.exposition else nil
+		local level = if type(wagon) == "table" then tonumber(wagon.level) or 1 else 1
+		addExpositionDetails(parts, car, entry.index, entry.z, accent, echoSlots, level)
 		return "Exposition"
 	end
 	return "Standard"
@@ -660,7 +701,7 @@ function TrainAssembler.build(parent: Instance?, trainData: any?): TrainInstance
 		local floorColor = toColor3(entry.palette.primary)
 		local wallColor = toColor3(entry.palette.secondary)
 		local accentColor = toColor3(entry.palette.accent)
-		car:SetAttribute("CarModel", addCarDetails(parts, car, entry, accentColor))
+		car:SetAttribute("CarModel", addCarDetails(parts, car, entry, accentColor, data))
 
 		-- Floor: top at local y = 0.
 		addPart(
