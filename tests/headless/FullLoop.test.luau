@@ -142,6 +142,41 @@ return function(t)
 		t:isTrue(h.station:FindFirstChild("Spawn"):IsA("SpawnLocation"))
 		t:isTrue(h.station:FindFirstChild("DepartureBoard") ~= nil)
 
+		-- Station quay: deck flush with the platform, edge strip, flag, lamps and bench.
+		local quay = h.station:FindFirstChild("Quay")
+		t:isTrue(quay ~= nil and quay:IsA("Model"))
+		t:equal(quay:GetAttribute("Number"), 1)
+		t:equal(quay:GetAttribute("Length"), 70)
+		local deck = quay:FindFirstChild("QuayDeck")
+		t:isTrue(deck ~= nil and near(deck.Position, 8.5, 4.72, -25))
+		t:equal(deck.Size.X, 9)
+		t:isTrue(math.abs(deck.Position.Y + deck.Size.Y / 2 - 5.02) < 0.001, "deck top flush with the train floor")
+		local edge = quay:FindFirstChild("QuayEdge")
+		t:isTrue(edge ~= nil and near(edge.Position, 4.25, 5.17, -25))
+		t:isTrue(edge.Position.Y + edge.Size.Y / 2 > deck.Position.Y + deck.Size.Y / 2)
+		for _, name in
+			{
+				"QuayFlagPole",
+				"QuayFlag",
+				"QuayNumberBoard",
+				"QuayLampPost_1",
+				"QuayLampGlow_1",
+				"QuayLampPost_2",
+				"QuayLampGlow_2",
+				"QuayBenchSeat",
+				"QuayBenchBack",
+				"QuayBenchLeg_1",
+				"QuayBenchLeg_2",
+			}
+		do
+			local part = quay:FindFirstChild(name)
+			t:isTrue(part ~= nil and part:IsA("BasePart"), "quay part " .. name)
+			t:isTrue(part.Anchored == true, name .. " is anchored")
+		end
+		for _, child in quay:GetChildren() do
+			t:isTrue(child:IsA("BasePart") and child.Parent == quay)
+		end
+
 		local rail = h.world:FindFirstChild("Rail")
 		t:isTrue(rail ~= nil and rail:IsA("Model"))
 		t:equal(#rail:GetChildren(), 30)

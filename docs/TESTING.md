@@ -112,7 +112,8 @@ test ne touche jamais les internes des services : il agit comme un client ou un 
 
 `FullLoop.test.luau` (5 tests) vérifie sans moteur Roblox :
 
-- le démarrage serveur : monde gray-box (256 cubes de sol, dock, 3 nœuds, coffre, tableaux), 30
+- le démarrage serveur : monde gray-box (256 cubes de sol, dock, 3 nœuds, coffre, tableaux), quai
+  de la gare (`Quay` : tablier à y = 5,02, bandeau, fanion, panneau, 2 lampadaires, banc), 30
   segments de voie, train (2 voitures, 2 zones `RideZone_*`), `leaderstats` pour les joueurs
   présents et ceux qui rejoignent après le démarrage ;
 - les gardes en phase `Station` : récolte et retour refusés avec notification, départ refusé si le

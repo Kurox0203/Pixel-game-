@@ -23,6 +23,7 @@ export type ChestHandle = {
 export type World = {
 	model: Folder,
 	station: Model,
+	quay: Model,
 	island: Model,
 	spawn: SpawnLocation,
 	departPart: BasePart,
@@ -43,6 +44,12 @@ local COLORS = {
 	board = Color3.fromRGB(232, 106, 74),
 	chest = Color3.fromRGB(235, 190, 70),
 	depleted = Color3.fromRGB(120, 120, 120),
+	quayDeck = Color3.fromRGB(172, 142, 104),
+	quayEdge = Color3.fromRGB(232, 106, 74),
+	quayWood = Color3.fromRGB(168, 130, 90),
+	quayMetal = Color3.fromRGB(70, 76, 88),
+	lamp = Color3.fromRGB(255, 220, 150),
+	cream = Color3.fromRGB(248, 240, 224),
 }
 
 type Placement = { x: number, y: number, z: number }
@@ -99,7 +106,40 @@ local function newPrompt(
 	return prompt
 end
 
-local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, ProximityPrompt)
+local function buildQuay(parent: Instance): Model
+	local quay = Instance.new("Model")
+	quay.Name = "Quay"
+	quay:SetAttribute("Number", 1)
+	quay:SetAttribute("Length", 70)
+	quay:SetAttribute("TopY", 5.02)
+
+	-- Wooden deck along the train side (x from 4 to 13), top at y = 5.02 so it never z-fights the
+	-- platform (top y = 5) and stays flush with the train floor.
+	newPart("QuayDeck", Vector3.new(9, 0.6, 70), CFrame.new(8.5, 4.72, -25), COLORS.quayDeck, quay)
+	-- Coral safety strip on the train side.
+	newPart("QuayEdge", Vector3.new(0.5, 0.3, 70), CFrame.new(4.25, 5.17, -25), COLORS.quayEdge, quay)
+
+	-- Flag pole with the (future player name) fanion and the quay number board.
+	newPart("QuayFlagPole", Vector3.new(0.4, 8, 0.4), CFrame.new(15.2, 9, -42), COLORS.quayMetal, quay)
+	newPart("QuayFlag", Vector3.new(2.6, 1.8, 0.2), CFrame.new(16.75, 11.9, -42), COLORS.quayEdge, quay)
+	newPart("QuayNumberBoard", Vector3.new(2.4, 1.6, 0.2), CFrame.new(15.2, 8.4, -41.7), COLORS.cream, quay)
+
+	-- Two lamp posts and a bench.
+	for _, z in { -8, -52 } do
+		local suffix = if z == -8 then "1" else "2"
+		newPart("QuayLampPost_" .. suffix, Vector3.new(0.4, 7.4, 0.4), CFrame.new(13.6, 8.7, z), COLORS.quayMetal, quay)
+		newPart("QuayLampGlow_" .. suffix, Vector3.new(1.2, 0.9, 1.2), CFrame.new(13.6, 12.7, z), COLORS.lamp, quay)
+	end
+	newPart("QuayBenchSeat", Vector3.new(2.4, 0.4, 5.5), CFrame.new(12.6, 5.6, -27), COLORS.quayWood, quay)
+	newPart("QuayBenchBack", Vector3.new(0.3, 2, 5.5), CFrame.new(13.65, 6.6, -27), COLORS.quayWood, quay)
+	newPart("QuayBenchLeg_1", Vector3.new(1.8, 0.6, 0.4), CFrame.new(12.6, 5.3, -29), COLORS.quayMetal, quay)
+	newPart("QuayBenchLeg_2", Vector3.new(1.8, 0.6, 0.4), CFrame.new(12.6, 5.3, -25), COLORS.quayMetal, quay)
+
+	quay.Parent = parent
+	return quay
+end
+
+local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, ProximityPrompt, Model)
 	local station = Instance.new("Model")
 	station.Name = "Station"
 
@@ -121,8 +161,9 @@ local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, 
 	local board = newPart("DepartureBoard", Vector3.new(3, 4, 0.5), CFrame.new(12, 7, -34), COLORS.board, station)
 	local prompt = newPrompt(board, "Lancer le convoi", "Tableau des départs", 1, 10)
 
+	local quay = buildQuay(station)
 	station.Parent = parent
-	return station, spawn, board, prompt
+	return station, spawn, board, prompt, quay
 end
 
 local function buildIsland(parent: Instance): (Model, BasePart, ProximityPrompt, { NodeHandle }, ChestHandle)
@@ -198,12 +239,13 @@ function IslandBuilder.build(parent: Instance?): World
 	model.Name = "GrayBoxWorld"
 	model.Parent = container
 
-	local station, spawn, departPart, departPrompt = buildStation(model)
+	local station, spawn, departPart, departPrompt, quay = buildStation(model)
 	local island, returnPart, returnPrompt, nodes, chest = buildIsland(model)
 
 	return {
 		model = model,
 		station = station,
+		quay = quay,
 		island = island,
 		spawn = spawn,
 		departPart = departPart,
