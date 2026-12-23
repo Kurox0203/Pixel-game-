@@ -142,6 +142,8 @@ refuse l'absence de confirmation. Aucun workflow `push`/`pull_request`/`schedule
 - Les Releases ne sont pas supprimées automatiquement. GitHub peut désactiver les workflows planifiés
   après 60 jours sans activité du dépôt : dans ce cas, relancez le workflow manuellement (ou poussez
   un commit) pour réactiver le planificateur.
+- Vérifié le 23/12/2026 par exécution manuelle sur `main` (run `51347609421`) : release préliminaire
+  `backup-20261223-134706` créée avec les 4 fichiers, `sha256sum -c` OK.
 
 ## 8. Variables et secrets par job
 

@@ -198,9 +198,11 @@ suites ne sont **pas** dans le lieu de production (`default.project.json`).
 - La publication effective d'un lieu et le numéro de version retourné.
 - L'endpoint expérimental de création d'expérience.
 - Le comportement réel de Luau Execution (états, logs, sérialisation des résultats).
-- L'exécution des workflows GitHub Actions (environnements, artefacts entre workflows réutilisables,
-  approbations).
-- Les Releases GitHub (`gh release create --draft`, tags de sauvegarde).
+- L'exécution des workflows qui utilisent ces identifiants : `cloud-tests.yml`,
+  `publish-production.yml` (approbation et publication) et `prepare-release.yml` (release
+  brouillon).
 
-Ces éléments sont marqués « non vérifiés en conditions réelles » tant que la procédure de
-`docs/SETUP.md` (§ 7) n'a pas été exécutée avec de vrais secrets.
+La CI `ci.yml` est verte sur GitHub Actions (`main` et `develop`) et la sauvegarde `backup.yml` a
+été exécutée manuellement avec succès. Ces éléments restent marqués « non vérifiés en conditions
+réelles » tant que la procédure de `docs/SETUP.md` (§ 7) n'a pas été exécutée avec de vrais
+secrets.

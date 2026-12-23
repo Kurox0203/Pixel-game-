@@ -288,6 +288,10 @@ est documenté.
 - Implémenté et vérifié dans le workspace cloud : formatage, lint, typecheck strict, 61 tests
   unitaires, 9 tests mock de bout en bout, vérification de structure (122 contrôles), builds
   `.rbxl` du jeu et du lieu de test, manifeste + SHA-256, validation YAML par actionlint.
-- Non vérifié en conditions réelles : appels Open Cloud (aucune clé API ni ID fournis), exécution
-  des workflows sur GitHub (pas de dépôt distant dans ce workspace), exécution Luau Execution.
-  Voir `docs/TESTING.md` et `docs/SETUP.md` pour la procédure de validation réelle.
+- CI GitHub Actions verte sur `main` et `develop` (jobs `Quality` et `Build (Rojo)`), branche
+  `main` protégée par PR obligatoire et checks requis, sauvegarde `backup.yml` vérifiée par
+  exécution manuelle (release préliminaire).
+- Non vérifié en conditions réelles : appels Open Cloud (aucune clé API ni ID de test fournis),
+  exécution Luau Execution, workflows `cloud-tests.yml`, `prepare-release.yml` et
+  `publish-production.yml`. Voir `docs/TESTING.md` et `docs/SETUP.md` pour la procédure de validation
+  réelle.
