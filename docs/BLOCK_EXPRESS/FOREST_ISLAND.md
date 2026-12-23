@@ -11,9 +11,10 @@ réutilisables pour les 4 autres biomes.
 - `heightPlan` : 20 lignes de 20 caractères écrites à la main (`.` = niveau 0, `1` = +4 studs,
   `2` = +8 studs) : rebord rocheux sur tout le pourtour (`1`) et quatre pics aux coins (`2`),
   clairière centrale plate de 18 × 18 colonnes (144 × 144 studs) à y = 5.
-- Régions déclarées : clairière `(44 ; 600)` rayon 34, clairière cachée `(80 ; 628)` rayon 12,
+- Régions déclarées : clairière `(44 ; 600)` rayon 34, clairière cachée `(80 ; 628)` rayon 16,
   ruisseau lumineux de `(92 ; 5 ; 560)` à `(92 ; 5 ; 648)`, cascade `(98 ; 7 ; 628)`, dock
-  `(8 ; 3 ; 580)`, tableau de retour `(18 ; 7 ; 600)`.
+  `(8 ; 3 ; 580)`, tableau de retour `(18 ; 7 ; 600)`. La clairière cachée contient aussi les
+  3 totems, la voûte et Moussarbre du secret (voir `FOREST_SECRET_EVENT.md`).
 - Helpers purs : `cellAt`, `levelAt`, `surfaceY`, `terrainTriangles` (400 colonnes × 12 = 4 800).
 
 ## Terrain voxel (`IslandBuilder.buildIsland`)
@@ -48,7 +49,7 @@ Chaque nœud a 3 coups, les attributs `HitsLeft`, `ResourceId`, `Rare`, et un pr
 | Partie | Type | Nom | Position | Garanti 1re fois |
 | --- | --- | --- | --- | --- |
 | `Chest` | `path` (or) | Coffre du chemin | (38 ; 6,5 ; 592) | Plan du Wagon Stockage (`items.blueprints.Stockage`) |
-| `ChestHidden` | `hidden` (violet) | Coffre caché | (76 ; 6,5 ; 624) | Graine de Sylve (`items.seeds.GraineDeSylve`) |
+| `ChestHidden` | `hidden` (violet) | Coffre caché | (70 ; 6,5 ; 630) | Graine de Sylve (`items.seeds.GraineDeSylve`) |
 
 - `LootRules.roll(kind, seed, options)` (pur, déterministe, LCG 16 bits) : 25–35 ressources
   communes réparties 40 % Bois de Sylve / 35 % Sporange / reste Fibre de Mousse, 1 Sève

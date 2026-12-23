@@ -27,6 +27,12 @@ export type ChestHandle = {
 	prompt: ProximityPrompt,
 }
 
+export type TotemHandle = {
+	index: number,
+	part: BasePart,
+	prompt: ProximityPrompt,
+}
+
 export type World = {
 	model: Folder,
 	station: Model,
@@ -40,6 +46,9 @@ export type World = {
 	nodes: { NodeHandle },
 	chest: ChestHandle,
 	chests: { ChestHandle },
+	totems: { TotemHandle },
+	vault: BasePart,
+	moussarbre: BasePart,
 }
 
 local IslandBuilder = {}
@@ -62,6 +71,9 @@ local COLORS = {
 	rock = Color3.fromRGB(140, 148, 132),
 	water = Color3.fromRGB(88, 190, 200),
 	chestHidden = Color3.fromRGB(184, 150, 232),
+	totemIdle = Color3.fromRGB(96, 124, 104),
+	vaultClosed = Color3.fromRGB(72, 84, 78),
+	moussarbre = Color3.fromRGB(86, 150, 90),
 }
 
 local function colorFromList(rgb: { number }): Color3
@@ -194,9 +206,17 @@ local function buildTerrain(island: Model)
 	end
 end
 
-local function buildIsland(
-	parent: Instance
-): (Model, BasePart, ProximityPrompt, { NodeHandle }, ChestHandle, { ChestHandle })
+local function buildIsland(parent: Instance): (
+	Model,
+	BasePart,
+	ProximityPrompt,
+	{ NodeHandle },
+	ChestHandle,
+	{ ChestHandle },
+	{ TotemHandle },
+	BasePart,
+	BasePart
+)
 	local island = Instance.new("Model")
 	island.Name = "Island"
 	island:SetAttribute("BiomeId", FOREST.id)
@@ -283,8 +303,44 @@ local function buildIsland(
 	)
 	local returnPrompt = newPrompt(returnBoard, "Rentrer à la gare", "Tableau de retour", 1, 10)
 
+	-- Secret of the Sylve: 3 totems, the Vault and Moussarbre (hidden until solved).
+	local totems: { TotemHandle } = {}
+	for _, def in FOREST.totems do
+		local totemPart = newPart(
+			def.partName,
+			Vector3.new(2, 5, 2),
+			CFrame.new(def.position.x, def.position.y, def.position.z),
+			COLORS.totemIdle,
+			island
+		)
+		totemPart:SetAttribute("TotemIndex", def.index)
+		totemPart:SetAttribute("Activated", false)
+		local totemPrompt = newPrompt(totemPart, "Activer", string.format("Totem de la Sylve %d/3", def.index), 1, 8)
+		local handle: TotemHandle = { index = def.index, part = totemPart, prompt = totemPrompt }
+		table.insert(totems, handle)
+	end
+
+	local vault = newPart(
+		"Vault",
+		Vector3.new(5, 4, 2),
+		CFrame.new(FOREST.vault.x, FOREST.vault.y, FOREST.vault.z),
+		COLORS.vaultClosed,
+		island
+	)
+	vault:SetAttribute("Open", false)
+
+	local moussarbre = newPart(
+		"Moussarbre",
+		Vector3.new(4, 6, 4),
+		CFrame.new(FOREST.moussarbre.x, FOREST.moussarbre.y, FOREST.moussarbre.z),
+		COLORS.moussarbre,
+		island
+	)
+	moussarbre.CanCollide = false
+	moussarbre:SetAttribute("Awake", false)
+
 	island.Parent = parent
-	return island, returnBoard, returnPrompt, nodes, chests[1], chests
+	return island, returnBoard, returnPrompt, nodes, chests[1], chests, totems, vault, moussarbre
 end
 
 function IslandBuilder.build(parent: Instance?): World
@@ -301,7 +357,7 @@ function IslandBuilder.build(parent: Instance?): World
 	model.Parent = container
 
 	local station, spawn, departPart, departPrompt, quay = buildStation(model)
-	local island, returnPart, returnPrompt, nodes, chest, chests = buildIsland(model)
+	local island, returnPart, returnPrompt, nodes, chest, chests, totems, vault, moussarbre = buildIsland(model)
 
 	return {
 		model = model,
@@ -316,6 +372,9 @@ function IslandBuilder.build(parent: Instance?): World
 		nodes = nodes,
 		chest = chest,
 		chests = chests,
+		totems = totems,
+		vault = vault,
+		moussarbre = moussarbre,
 	}
 end
 

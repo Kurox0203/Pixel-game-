@@ -155,12 +155,21 @@ HarvestService.init = function(context)
 		-- Yield scales with the train tier bonus; the resource goes into the profile cargo
 		-- (soute) up to the active train capacity, and the surplus is lost with a warning.
 		local stats = activeTrainStats()
-		local yield = HarvestRules.computeYield(HarvestRules.BASE_RESOURCE_YIELD, stats.yieldBonusPercent, 1)
+		local event: any = context.event
+		local eventMultiplier = 1
+		if event ~= nil then
+			eventMultiplier = event.harvestMultiplier(node.resourceId)
+		end
+		local yield =
+			HarvestRules.computeYield(HarvestRules.BASE_RESOURCE_YIELD, stats.yieldBonusPercent, eventMultiplier)
 		local cargoResult: any = { added = 0, lost = 0, total = 0, full = false }
 		mutateProfile(player, function(profile)
 			cargoResult = HarvestRules.addToCargo(profile, node.resourceId, yield, stats.cargoCapacity)
 			profile.stats.harvests = (tonumber(profile.stats.harvests) or 0) + 1
 		end)
+		if event ~= nil then
+			event.onHarvest(player, node.resourceId)
+		end
 
 		local text =
 			string.format("%s : %d/%d (+1 %s)", node.resourceName, node.maxHits - remaining, node.maxHits, STAT_ECLATS)

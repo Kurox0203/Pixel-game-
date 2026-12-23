@@ -42,6 +42,7 @@ tout en restant dans les budgets de polygones.
 | [Quai de la gare (phase 2)](STATION_QUAY.md) | Modèle Quay (tablier, bandeau, fanion, panneau, lampadaires, banc), attributs, test headless |
 | [Règles de récolte, soute et trajet](HARVEST_RULES.md) | Rendement par palier, capacité de soute 150–550, surplus perdu, vitesse effective, tests |
 | [Île Forêt — plan, terrain, ressources, coffres (phase 3)](FOREST_ISLAND.md) | BiomeDefs, plan 160 × 160, 4 ressources, 2 coffres, LootRules, budget d'île, tests |
+| [Forêt — secret et événement Pluie de spores (phase 3)](FOREST_SECRET_EVENT.md) | Totems/voûte/Moussarbre, EventRules/EventService, ambiance par attributs, tests |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)
