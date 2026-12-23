@@ -4,7 +4,8 @@
 
 | Type | Commande / workflow | Runtime | Ce qui est vérifié | Connexion Roblox réelle |
 | --- | --- | --- | --- | --- |
-| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `AssetBudget`, `Glb`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
+| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `AssetBudget`, `Glb`, `ProfileTemplate`, `Migrations`, `ProfileStoreAdapter`, `TrainService`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
+| Scénario sauvegarde v1 | `lune run tests/run-save.luau` | Lune | Aller-retour profil + redémarrage, migration d'un profil partiel, verrou de session, profil corrompu refusé, flush d'arrêt | Non |
 | Mock de bout en bout | `lune run tests/run-mock.luau` | Lune + serveur HTTP local | CLI complet contre un faux Open Cloud (requêtes, polling, logs, rapports, codes de sortie) | Non |
 | Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset | Non |
 | Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
@@ -152,8 +153,9 @@ pas un essai dans Roblox Studio ni les tests cloud (§ 6).
 
 Le fichier lui-même est exclu de l'analyse de secrets (il contient les motifs de détection).
 
-**Contrôles BLOCK EXPRESS (présents).** La CI exécute `lune run scripts/audit-assets.luau` et les
-tests unitaires `tests/unit/AssetBudget.test.luau` (découverts par `tests/run-unit.luau`).
+**Contrôles BLOCK EXPRESS (présents).** La CI exécute `lune run scripts/audit-assets.luau`, les
+tests unitaires (`tests/unit/*.test.luau`, dont `AssetBudget.test.luau`) et le scénario de
+sauvegarde `lune run tests/run-save.luau`.
 
 - `assets/assets-budget.json` (suivi Git) est le manifeste des assets : catégorie, source, GLB,
 triangles, MeshParts, teintes par face, couleurs, taille, notes. `scripts/build-asset.luau` met à
@@ -172,6 +174,21 @@ manifeste/GLB, règles de teintes, budgets de scènes, rejet des GLB invalides.
 - Limite actuelle : le manifeste ne déclare que le coffre (prototype en couleurs par sommet ;
 4 teintes par face déclarées comme cible d'atlas, à venir en phase 8). Aucune scène n'est encore
 déclarée : le contrôle des scènes s'activera avec la génération de carte.
+
+**Sauvegarde v1 (phase 2).** Voir [`BLOCK_EXPRESS/SAVE_V1.md`](BLOCK_EXPRESS/SAVE_V1.md).
+
+- Tests unitaires : `ProfileTemplate` (3), `Migrations` (6), `ProfileStoreAdapter` (7),
+`TrainService` (7), soit 23 tests de plus dans `tests/run-unit.luau` (103 au total).
+- `tests/run-save.luau` : scénario de bout en bout (31 vérifications) sur le magasin mémoire —
+sauvegarde immédiate, redémarrage, migration d'un profil partiel, verrou de session partagé,
+profil corrompu refusé sans écrasement, flush d'arrêt.
+- `tests/run-headless.luau` démarre le vrai serveur avec `TrainService` : les profils des joueurs
+présents sont chargés depuis le magasin mémoire au démarrage, sans casser la boucle de la phase 1.
+- ProfileStore est épinglé dans `wally.toml` (`lm-loleris/profilestore@1.0.3`, `ServerPackages`) ;
+en Studio le service utilise `store.Mock`, en production le verrou de session natif. Le chemin
+DataStore réel reste à valider dans Roblox Studio (pas de PC dans le cloud).
+- Limites : `ReceiptStore`, écran de chargement et reconstruction du train depuis le profil ne
+sont pas encore faits (tâches suivantes de la phase 2).
 
 ## 6. Tests cloud via Luau Execution
 

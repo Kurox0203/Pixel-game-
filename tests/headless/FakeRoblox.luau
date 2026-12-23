@@ -516,6 +516,7 @@ function Host.new()
 		notifications = {},
 		players = {},
 		services = {},
+		nextUserId = 1000,
 	}, Host)
 	self.Vector3 = Vector3
 	self.CFrame = CFrame
@@ -629,6 +630,8 @@ end
 function Host:addPlayer(name)
 	local player = self:newInstance("Player")
 	player.Name = name
+	self.nextUserId += 1
+	player.UserId = self.nextUserId
 	player.Parent = self.playersService
 
 	local character = self:newInstance("Model")

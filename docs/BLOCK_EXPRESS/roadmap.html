@@ -475,14 +475,15 @@ const ROADMAP = {
 						{ label: "4 modèles de voitures (locomotive, Maison, Stockage, Atelier) et leurs intérieurs", done: false },
 						{ label: "Assemblage du train depuis le profil, couleurs et paliers", done: false },
 						{ label: "Quai de la gare", done: false },
-						{ label: "Sauvegarde v1 : ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService", done: false },
+						{ label: "Sauvegarde v1 : ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService", done: true },
 						{ label: "TrainScreen v0 et CarEffects ; TrainRideController pour 7 voitures", done: false },
 						{ label: "Tests : aller-retour sauvegarde/chargement, 8 joueurs et 7 voitures, déconnexion du chef en trajet, migration d'un profil, marche dans toutes les voitures", done: false }
 					],
 					info: [
 						["Durée", "2 semaines"],
 						["Objets", "Locomotive T0, 3 wagons, intérieurs, quai, fanions ; 4 teintes par face ; locomotive ≤ 2 500 tris, wagon ≤ 1 600 tris"],
-						["Scripts", "ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService, TrainAssembler, TrainMotion, TrainRideController, TrainScreen v0, CarEffects"],
+						["Scripts", "ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService (faits), TrainAssembler, TrainMotion, TrainRideController, TrainScreen v0, CarEffects"],
+						["Sauvegarde v1", "ProfileStore épinglé (lm-loleris/profilestore@1.0.3), 23 tests unitaires + scénario tests/run-save.luau (31 vérifications) ; voir SAVE_V1.md"],
 						["Dépendances", "Phase 1"]
 					],
 					goal: "Le train se reconstruit depuis le profil, roule avec 7 voitures et des joueurs debout dedans ; apparence et chargement persistent ; aucun test en échec."
@@ -697,22 +698,22 @@ const ROADMAP = {
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
 	date: "2026-12-23",
-	title: "23/12/2026 · audit des budgets d'assets",
+	title: "23/12/2026 · sauvegarde v1 (phase 2)",
 	done: [
-		"PR #12 (pipeline d'assets) et PR #13 (étagère) fusionnées dans main.",
-		"Livre « Manifeste et audit des budgets » terminé : assets/assets-budget.json, src/shared/Game/AssetBudget.luau, scripts/lib/Glb.luau, scripts/audit-assets.luau, tests/unit/AssetBudget.test.luau (10 tests), étape CI (PR #14).",
-		"scripts/build-asset.luau met à jour le manifeste à chaque rebuild ; coffre mesuré : 132 triangles, 1 MeshPart, 1 matériau par défaut, COLOR_0, 15 128 octets.",
-		"Audit vert sur le coffre : 132/150 tris (max 350), 1/2 MeshParts, 0 avertissement ; 80 tests unitaires verts ; stylua, selene et luau-lsp propres.",
-		"« Valider le game design » coché : convoi (GDD 1 § 4.1), équilibrage (GDD 1 § 4.3, GDD 2 § 6.3–6.5), 25 Échos nommés (GDD 1 § 5).",
-		"Tâche d'audit de la phase 3 (première version de l'audit et des tests) cochée."
+		"Livre « Sauvegarde v1 » de la phase 2 : ProfileTemplate (schéma v1 complet), Migrations.migrate (reconcile, nettoyage, étapes séquentielles, refus d'un schéma plus récent), ProfileStoreAdapter (sessions, sauvegarde, libération, arrêt, magasin mémoire, logs sans clé ni UserId).",
+		"ProfileStore épinglé dans wally.toml (lm-loleris/profilestore@1.0.3, wally.lock à jour) ; mode mock en Studio, verrou de session natif en production.",
+		"TrainService : runtime pur (addPlayer, removePlayer, getProfile, saveProfile, updateProfile, getTrain, autosave, shutdown, handleSessionEnd) + cycle de vie Roblox (PlayerAdded/Removing, autosave 180 s, BindToClose) enregistré dans init.server.luau avant ExpeditionService.",
+		"23 nouveaux tests unitaires (ProfileTemplate 3, Migrations 6, ProfileStoreAdapter 7, TrainService 7) et scénario tests/run-save.luau (31 vérifications : redémarrage, migration legacy, verrou de session, profil corrompu, flush d'arrêt) ; étape CI « Save v1 scenario » ajoutée.",
+		"Vérifié : 103 tests unitaires, 31 vérifications run-save, 5 tests headless (vrai démarrage serveur avec TrainService), 9 tests mock, stylua, selene, luau-lsp, rojo build ; verify-project 200 contrôles (2 erreurs préexistantes .env.local).",
+		"Documentation : docs/BLOCK_EXPRESS/SAVE_V1.md, TESTING.md, DEVELOPMENT.md, README BLOCK EXPRESS ; tâche « Sauvegarde v1 » cochée."
 	],
 	failed: [
 		"Aucune tâche échouée. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
-		"Aucune scène déclarée dans le manifeste : le contrôle des scènes est testé mais pas encore appliqué à une vraie carte (phase 3)."
+		"Le chemin DataStore réel de ProfileStore n'a pas été exécuté dans Roblox Studio (pas de PC) : seuls le magasin mémoire et le mode mock sont testés ici."
 	],
 	left: [
 		"Bloqué sans PC : import Studio du coffre et test Studio de la phase 1 (5 cases).",
-		"Phase 2 « Premier train » : sauvegarde v1 (ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService), 4 modèles de voitures, TrainScreen v0, tests.",
+		"Phase 2 « Premier train » : 4 modèles de voitures, assemblage du train depuis le profil (couleurs, paliers), quai de la gare, TrainScreen v0 et CarEffects, TrainRideController pour 7 voitures, tests 8 joueurs / 7 voitures / déconnexion du chef.",
 		"Phases 3 à 10 : biome Forêt, ressources, Échos, crafting, multijoueur, interface, optimisation, publication."
 	]
 };

@@ -9,5 +9,9 @@ realm = "shared"
 # Packages are mapped into the Rojo project as optional paths.
 [dependencies]
 
+# Server-only runtime dependencies (installed into ServerPackages/).
+[server-dependencies]
+ProfileStore = "lm-loleris/profilestore@1.0.3"
+
 # Add test/tooling-only dependencies here.
 [dev-dependencies]
