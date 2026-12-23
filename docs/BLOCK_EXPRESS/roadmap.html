@@ -554,15 +554,16 @@ const ROADMAP = {
 					color: "#8a6bb0",
 					objective: "Système complet d'Échos et 10 créatures (Forêt et Désert).",
 					tasks: [
-						{ label: "Spawners par zone et par biome, appâts, apprivoisement, bestiaire, variantes chromatiques", done: false },
-						{ label: "Wagon Exposition, animations et VFX de rareté", done: false },
-						{ label: "10 rigs (commun ≤ 450 tris, rare ≤ 650, épique ≤ 1 000, légendaire ≤ 1 500 ; ≤ 4 MeshParts, ≤ 25 parties, 4 teintes par face)", done: false },
-						{ label: "Tests : simulation de 10 000 spawns (poids des raretés), règles d'apprivoisement, persistance du bestiaire, budget de 10 créatures actives (≤ 9 000 tris), animation de fête et chroma", done: false }
+						{ label: "Spawners par zone et par biome, appâts, apprivoisement, bestiaire, variantes chromatiques", done: true },
+						{ label: "Wagon Exposition, animations et VFX de rareté", done: true },
+						{ label: "10 rigs (commun ≤ 450 tris, rare ≤ 650, épique ≤ 1 000, légendaire ≤ 1 500 ; ≤ 4 MeshParts, ≤ 25 parties, 4 teintes par face)", done: true },
+						{ label: "Tests : simulation de 10 000 spawns (poids des raretés), règles d'apprivoisement, persistance du bestiaire, budget de 10 créatures actives (≤ 9 000 tris), animation de fête et chroma", done: true }
 					],
 					info: [
 						["Durée", "3 semaines"],
 						["Objets", "10 rigs, 5 appâts, 2 appâts royaux, socles, auras, sons"],
 						["Scripts", "CreatureService, BestiaryService, TameRules, CreatureDefs, CollectionRules, CreatureController, BestiaryController, écran Bestiaire, SpawnManager"],
+						["Échos", "10 rigs procéduraux (5 Forêt, 5 Désert), spawns pondérés 60/27/10/3 avec légendaire sous secret, appâts, bestiaire, chroma, fête et VFX de rareté ; quête 3 via onTamed ; figurines Wagon Exposition (4/6 socles) ; voir FOREST_ECHOES.md"],
 						["Dépendances", "Phases 3 et 4 (soute, appâts via crafting)"]
 					],
 					goal: "Les 5 Échos de la Forêt sont découvrables et apprivoisables, dont le légendaire par le secret ; le bestiaire persiste ; l'Exposition affiche les Échos ; aucune régression de performance."

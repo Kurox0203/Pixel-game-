@@ -11,6 +11,7 @@ local HarvestService = require(script.systems.HarvestService)
 local SecretService = require(script.systems.SecretService)
 local EventService = require(script.systems.EventService)
 local QuestService = require(script.systems.QuestService)
+local CreatureService = require(script.systems.CreatureService)
 
 local logger = Logger.new("Server")
 local lifecycle = Lifecycle.new({
@@ -28,6 +29,7 @@ lifecycle:register(HarvestService)
 lifecycle:register(SecretService)
 lifecycle:register(EventService)
 lifecycle:register(QuestService)
+lifecycle:register(CreatureService)
 
 local ok, err = pcall(function()
 	lifecycle:init()

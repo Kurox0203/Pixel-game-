@@ -183,6 +183,10 @@ ExpeditionService.init = function(context)
 			if event ~= nil then
 				event.reset()
 			end
+			local creatures: any = context.creatures
+			if creatures ~= nil then
+				creatures.reset()
+			end
 			broadcast(string.format("Embarquement ! Départ dans %d s.", PROTOTYPE.BoardingSeconds), "info")
 			local quest: any = context.quest
 			if quest ~= nil then

@@ -418,6 +418,53 @@ return function(t)
 			t:isTrue(entry.part:GetAttribute("Tint3") ~= nil, "Tint3")
 			t:isTrue(entry.part:GetAttribute("Tint4") ~= nil, "Tint4")
 		end
+
+		-- Exposition wagon: N2 exposes 6 pedestals and shows the assigned tamed Echoes.
+		local withEchoes = assembler.build(nil, {
+			tier = 5,
+			loadout = FULL_LOADOUT,
+			wagons = allOwned({ exposition = { owned = true, level = 2 } }),
+			appearance = { palettes = {} },
+			exposition = { slots = { "Sporrin", "", "Moussarbre" } },
+		})
+		local expo = withEchoes.cars[6]
+		t:equal(expo:GetAttribute("CarModel"), "Exposition")
+		for slot = 1, 6 do
+			local pedestal = findDescendant(expo, string.format("ExpositionPedestal%d_6", slot))
+			t:isTrue(pedestal ~= nil, "N2 pedestal " .. slot)
+		end
+		local figure1 = expo:FindFirstChild("ExpositionFigure1_6")
+		local figure3 = expo:FindFirstChild("ExpositionFigure3_6")
+		t:isTrue(figure1 ~= nil and figure3 ~= nil, "figurines on slots 1 and 3")
+		t:isNil(expo:FindFirstChild("ExpositionFigure2_6"), "empty slot has no figurine")
+		t:equal(figure1:GetAttribute("EchoId"), "Sporrin")
+		t:equal(figure1:GetAttribute("Rarity"), "Common")
+		t:equal(figure3:GetAttribute("EchoId"), "Moussarbre")
+		t:equal(figure3:GetAttribute("Rarity"), "Legendary")
+		local figureInParts = false
+		for _, entry in withEchoes.parts do
+			if entry.part == figure3 then
+				figureInParts = true
+			end
+		end
+		t:isTrue(figureInParts, "figurine rides with the train")
+		t:equal(figure3:GetAttribute("TonesPerFace"), 4)
+		local expoTriangles = expo:GetAttribute("Triangles")
+		t:isTrue(expoTriangles > 0 and expoTriangles <= wagonRow.target, "Exposition N2 stays in the wagon budget")
+		t:equal(expo:GetAttribute("MeshParts"), 0)
+
+		-- N1 only has 4 pedestals even if 6 Echoes are listed.
+		local n1 = assembler.build(nil, {
+			tier = 5,
+			loadout = FULL_LOADOUT,
+			wagons = allOwned({ exposition = { owned = true, level = 1 } }),
+			appearance = { palettes = {} },
+			exposition = { slots = { "Sporrin", "Brindille", "Chantelune", "Moussarbre", "Sylvocorne", "Cristou" } },
+		})
+		local expoN1 = n1.cars[6]
+		t:isNil(findDescendant(expoN1, "ExpositionPedestal5_6"), "N1 has 4 pedestals")
+		t:isNil(expoN1:FindFirstChild("ExpositionFigure5_6"), "N1 ignores the 5th slot")
+		t:isTrue(expoN1:FindFirstChild("ExpositionFigure4_6") ~= nil)
 	end)
 
 	t:test("CarEffects adds steam, dust and wheels and follows speed/phase/distance", function()

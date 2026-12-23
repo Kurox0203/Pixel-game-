@@ -87,7 +87,21 @@ local function trainView(data: any): any
 			end
 		end
 	end
-	return { tier = tier, loadout = loadout, wagons = wagons, appearance = { palettes = palettes } }
+	local expositionSlots: { string } = {}
+	if type(data.exposition) == "table" and type(data.exposition.slots) == "table" then
+		for _, echoId in data.exposition.slots do
+			if type(echoId) == "string" then
+				table.insert(expositionSlots, echoId)
+			end
+		end
+	end
+	return {
+		tier = tier,
+		loadout = loadout,
+		wagons = wagons,
+		appearance = { palettes = palettes },
+		exposition = { slots = expositionSlots },
+	}
 end
 
 local TrainService: any = {
