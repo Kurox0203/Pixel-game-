@@ -89,6 +89,10 @@ de triangles.
   triangles (clôtures, cailloux, props de fond) ; 1 couleur réservée aux placeholders.
 - **Preuve** : la [démo du coffre](demo/README.md) mesure 144 triangles et 288 zones perçues avec
   4 teintes par face, contre 576 triangles pour la même finesse réelle en voxels de 2 studs.
+- **Variante 16 teintes (assets héros)** : sur le même maillage, une tuile 4 × 4 (16 quadrants de
+  1 stud perçu, 16 × 16 px dans l'atlas commun) porte le coffre à 1 152 zones perçues pour
+  144 triangles (0,125 triangle par zone), sans triangle en plus. Réservée aux assets vus de près
+  (coffre, locomotive, Échos épiques et légendaires) ; 4 teintes reste la règle par défaut.
 
 Budgets et palettes complets : [Annexe — Budget de polygones](ANNEXE_BUDGET_POLYGONES.md).
 

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
-"""BLOCK EXPRESS - démo comparative : un coffre voxel en 1, 2 ou 4 teintes par face.
+"""BLOCK EXPRESS - démo comparative : un coffre voxel en 1, 2, 4 ou 16 teintes par face.
 
 Génère les images de docs/BLOCK_EXPRESS/demo/ :
   - coffre_1_couleur.png
   - coffre_2_teintes.png
   - coffre_4_teintes.png
+  - coffre_16_teintes.png
   - coffre_reference_haute_densite.png
   - comparaison_coffre.png (planche 2x2 + zoom sur une face)
+  - comparaison_coffre_4_16_hp.png (4 teintes vs 16 teintes vs référence haute densité)
 
 Prérequis : Python 3.10+ et Pillow (pip install pillow). Aucune dépendance ajoutée au dépôt.
 Lancer depuis la racine du dépôt :
@@ -18,6 +20,8 @@ Règles simulées :
     (les 6 orientations comptent dans le total, même celles cachées à la caméra).
   - Dans Roblox, les 4 teintes d'une face viennent d'une tuile de texture 2x2
     (SurfaceAppearance, ColorMap, ResamplerMode = Pixelated) : 0 triangle en plus.
+  - Variante E : 16 teintes par face via une tuile 4x4 (16 quadrants). Même maillage
+    que C (144 triangles) ; les 16 teintes sont interpolées entre les 4 teintes du matériau.
   - Ici, les quadrants sont dessinés directement pour montrer le rendu attendu.
 """
 
@@ -42,6 +46,35 @@ PALETTES: dict[str, list[tuple[int, int, int]]] = {
     "metal": [(0x8D, 0x96, 0xA3), (0x6A, 0x73, 0x80), (0x4A, 0x52, 0x5E), (0x2F, 0x35, 0x40)],
     "or": [(0xFF, 0xE9, 0x8A), (0xF2, 0xC1, 0x4E), (0xC9, 0x92, 0x2D), (0x8E, 0x64, 0x18)],
 }
+
+def mix_tone(palette: list[tuple[int, int, int]], t: float) -> tuple[int, int, int]:
+    """Couleur interpolée entre les 4 teintes d'une palette (t : 0 = clair, 3 = très foncé)."""
+    t = max(0.0, min(3.0, t))
+    low = int(math.floor(t))
+    high = min(3, low + 1)
+    f = t - low
+    a, b = palette[low], palette[high]
+    return tuple(int(round(a[i] * (1 - f) + b[i] * f)) for i in range(3))
+
+
+def sixteen_colors(material: str) -> list[list[tuple[int, int, int]]]:
+    """Grille 4x4 de 16 teintes pour une face : grid[ligne][colonne], ligne 0 = bas.
+
+    Dégradé diagonal : clair en haut à gauche, très foncé en bas à droite. Les 16 teintes
+    sont interpolées entre les 4 teintes de la palette du matériau.
+    """
+    palette = PALETTES[material]
+    grid: list[list[tuple[int, int, int]]] = []
+    for row in range(4):
+        line: list[tuple[int, int, int]] = []
+        for col in range(4):
+            diagonal = (col + (3 - row)) / 6.0  # 0 haut-gauche -> 1 bas-droite
+            across = (col - (3 - row) + 3) / 6.0  # 0..1 : départage les égalités
+            t = 3.0 * (0.85 * diagonal + 0.15 * across)
+            line.append(mix_tone(palette, t))
+        grid.append(line)
+    return grid
+
 
 # Thème UI BLOCK EXPRESS.
 CREAM = (0xF6, 0xEE, 0xDB)
@@ -326,6 +359,20 @@ def render_mesh(
                     sub_quad(p00, p10, p11, p01, u0, u1, v0, v1),
                     fill=shade(color, shade_factor) + (255,),
                 )
+        elif mode == "sixteen":
+            # Seize quadrants 4x4 par face : 16 teintes interpolées, 0 triangle en plus.
+            grid = sixteen_colors(material)
+            eps = 0.012  # léger recouvrement pour éviter les coutures entre quadrants
+            for row in range(4):
+                for col in range(4):
+                    u0 = max(0.0, col / 4.0 - eps)
+                    u1 = min(1.0, (col + 1) / 4.0 + eps)
+                    v0 = max(0.0, row / 4.0 - eps)
+                    v1 = min(1.0, (row + 1) / 4.0 + eps)
+                    draw.polygon(
+                        sub_quad(p00, p10, p11, p01, u0, u1, v0, v1),
+                        fill=shade(grid[row][col], shade_factor) + (255,),
+                    )
         elif mode == "sub":
             # 1 teinte unie par sous-voxel de 2 studs.
             tint = 1 if fixed_tint is None else fixed_tint
@@ -481,6 +528,23 @@ def draw_zoom_tile(draw: ImageDraw.ImageDraw, x: int, y: int, size_px: int, kind
     elif kind == "two":
         draw.rectangle([x0, y0, x1, my], fill=col(0))
         draw.rectangle([x0, my, x1, y1], fill=col(2))
+    elif kind == "sixteen":
+        # 16 quadrants 4x4 : ligne 0 de la grille = bas de la face.
+        grid = sixteen_colors("bois")
+        cell = size_px / 4.0
+        for r in range(4):
+            for c in range(4):
+                cx0 = int(round(x0 + c * cell))
+                cx1 = int(round(x0 + (c + 1) * cell))
+                cy0 = int(round(y0 + r * cell))
+                cy1 = int(round(y0 + (r + 1) * cell))
+                draw.rectangle([cx0, cy0, cx1, cy1], fill=shade(grid[3 - r][c], shade_factor))
+    elif kind == "hp":
+        # Référence haute densité : 4 vrais sous-voxels de 2 studs (face avant, z = 1).
+        draw.rectangle([x0, y0, mx, my], fill=shade(palette[sub_tint(0, 1, 1)], shade_factor))
+        draw.rectangle([mx, y0, x1, my], fill=shade(palette[sub_tint(1, 1, 1)], shade_factor))
+        draw.rectangle([x0, my, mx, y1], fill=shade(palette[sub_tint(0, 0, 1)], shade_factor))
+        draw.rectangle([mx, my, x1, y1], fill=shade(palette[sub_tint(1, 0, 1)], shade_factor))
     else:
         draw.rectangle([x0, y0, mx, my], fill=col(0))  # haut-gauche : clair
         draw.rectangle([mx, y0, x1, my], fill=col(1))  # haut-droit : base
@@ -490,9 +554,103 @@ def draw_zoom_tile(draw: ImageDraw.ImageDraw, x: int, y: int, size_px: int, kind
     # Axes discrets pour montrer les zones (sans masquer les couleurs).
     if kind == "two":
         draw.line([x0 + 4, my, x1 - 4, my], fill=INK, width=2)
-    elif kind == "four":
+    elif kind in ("four", "hp"):
         draw.line([mx, y0 + 4, mx, y1 - 4], fill=INK, width=2)
         draw.line([x0 + 4, my, x1 - 4, my], fill=INK, width=2)
+
+
+def draw_compare_4_16_hp_panel() -> Image.Image:
+    """Panneau « zoom + chiffres » de la planche 4 teintes / 16 teintes / HP."""
+    w, h = 900, 760
+    img = Image.new("RGB", (w, h), CREAM)
+    draw = ImageDraw.Draw(img)
+
+    draw.rounded_rectangle([40, 34, 48, 86], radius=4, fill=CORAL)
+    draw.text((64, 30), "Zoom sur une face de bois", font=font(33, bold=True), fill=INK)
+    draw.text(
+        (66, 77),
+        "4 teintes (2 × 2), 16 teintes (4 × 4) et vrais voxels de 2 studs",
+        font=font(20),
+        fill=INK_SOFT,
+    )
+
+    tile = 170
+    tile_y = 126
+    xs = (60, 365, 670)
+    items = [
+        ("four", "C · 4 teintes (2 × 2)", "4 zones · 144 tris"),
+        ("sixteen", "E · 16 teintes (4 × 4)", "16 zones · 144 tris"),
+        ("hp", "D · HP : 4 vrais voxels", "4 zones · 576 tris"),
+    ]
+    f_label = font(19, bold=True)
+    f_small = font(17)
+    for x, (kind, label, sub) in zip(xs, items):
+        draw_zoom_tile(draw, x, tile_y, tile, kind)
+        lw = text_width(draw, label, f_label)
+        draw.text((x + (tile - lw) / 2, tile_y + tile + 12), label, font=f_label, fill=INK)
+        sw = text_width(draw, sub, f_small)
+        draw.text((x + (tile - sw) / 2, tile_y + tile + 40), sub, font=f_small, fill=INK_SOFT)
+
+    f_line = font(18)
+    lines = [
+        "C · 4 teintes : 4 zones par face → 288 zones perçues · 144 tris · 0,50 tri/zone.",
+        "E · 16 teintes : 16 zones par face → 1 152 zones perçues · 144 tris · 0,125 tri/zone.",
+        "D · HP 2 studs : 288 voxels réels → 288 zones · 576 tris · 2,00 tris/zone.",
+        "E garde le maillage de C (0 triangle en plus) : 4× plus de zones que C et que D,",
+        "avec 4× moins de triangles que D, soit 16× meilleur rapport triangles / zone que D.",
+    ]
+    for i, line in enumerate(lines):
+        draw.text((48, 372 + i * 34), line, font=f_line, fill=INK)
+
+    draw.rounded_rectangle(
+        [48, 548, w - 48, 712], radius=16, fill=PANEL, outline=(0xD9, 0xCD, 0xB6), width=2
+    )
+    f_note = font(17)
+    notes = [
+        "Roblox : E se fait avec une tuile de 16 × 16 px (16 cases de 4 px) dans l'atlas commun",
+        "128 × 128 px (64 tuiles de 16 px) ; la tuile 2 × 2 fait 8 × 8 px (256 tuiles).",
+        "C et E : même maillage, même coût GPU ; seule la texture change.",
+        "Budget coffre (cible 150, max 350) : C et E = 144 tris (OK) ; D = 576 tris (hors budget).",
+    ]
+    for i, note in enumerate(notes):
+        draw.text((70, 562 + i * 34), note, font=f_note, fill=INK_SOFT)
+    return img
+
+
+def build_compare_4_16_hp(panels: dict[str, Image.Image], info_panel: Image.Image, out_path: Path):
+    """Planche : C (4 teintes) vs E (16 teintes) vs D (référence haute densité)."""
+    w = 1800
+    header_h = 128
+    panel_w, panel_h = 900, 760
+    h = header_h + 2 * panel_h
+
+    img = Image.new("RGB", (w, h), CREAM)
+    draw = ImageDraw.Draw(img)
+    draw.text(
+        (40, 26),
+        "BLOCK EXPRESS — Coffre voxel : 4 teintes, 16 teintes et référence haute densité",
+        font=font(32, bold=True),
+        fill=INK,
+    )
+    draw.text(
+        (42, 80),
+        "Même géométrie de voxels de 4 studs, même cadrage, mêmes palettes. Seule la texture change. "
+        "C et E : 144 triangles · D (2 studs) : 576 triangles.",
+        font=font(21),
+        fill=INK_SOFT,
+    )
+
+    positions = {
+        "four": (0, header_h),
+        "sixteen": (panel_w, header_h),
+        "sub": (0, header_h + panel_h),
+    }
+    for key, (px, py) in positions.items():
+        img.paste(panels[key], (px, py))
+    img.paste(info_panel, (panel_w, header_h + panel_h))
+
+    img.save(out_path, optimize=True)
+    return img
 
 
 def build_composite(panels: dict[str, Image.Image], out_path: Path):
@@ -591,6 +749,15 @@ def main():
             "subtitle": "Quatre quadrants par face : clair, base, foncé, très foncé",
             "file": "coffre_4_teintes.png",
         },
+        "sixteen": {
+            "voxels": base,
+            "mode": "sixteen",
+            "zones": 16,
+            "voxel_studs": VOXEL_STUDS,
+            "title": "E · 16 teintes par face (4 × 4)",
+            "subtitle": "Seize quadrants par face : 16 teintes interpolées, même géométrie",
+            "file": "coffre_16_teintes.png",
+        },
         "sub": {
             "voxels": high_density,
             "mode": "sub",
@@ -616,15 +783,19 @@ def main():
             area_top=118,
             area_bottom=696,
         )
+        zones_txt = f"{m['apparent_zones']:,}".replace(",", " ")
         metrics = (
             f"{m['voxels']} voxels · {m['faces']} faces exposées · "
-            f"{m['triangles']} triangles · {m['apparent_zones']} zones perçues"
+            f"{m['triangles']} triangles · {zones_txt} zones perçues"
         )
         panel = draw_panel(variant["title"], variant["subtitle"], metrics, mesh_img)
         panels[key] = panel
         panel.save(here / variant["file"], optimize=True)
 
     build_composite(panels, here / "comparaison_coffre.png")
+    build_compare_4_16_hp(
+        panels, draw_compare_4_16_hp_panel(), here / "comparaison_coffre_4_16_hp.png"
+    )
 
     if _REGULAR_PATH is None:
         print("AVERTISSEMENT : aucune police TrueType trouvée ; les accents peuvent manquer.")
@@ -637,9 +808,10 @@ def main():
         "flat": "A · 1 couleur par voxel (4 studs)",
         "two": "B · 2 teintes par face (4 studs)",
         "four": "C · 4 teintes par face (4 studs)",
+        "sixteen": "E · 16 teintes par face (4 studs)",
         "sub": "D · référence 2 studs (1 teinte)",
     }
-    for key in ("flat", "two", "four", "sub"):
+    for key in ("flat", "two", "four", "sixteen", "sub"):
         m = measures[key]
         ratio = m["triangles"] / m["apparent_zones"]
         print(
@@ -648,7 +820,7 @@ def main():
         )
     print()
     print("Budget coffre : cible 150 triangles, max 350.")
-    for key in ("flat", "two", "four"):
+    for key in ("flat", "two", "four", "sixteen"):
         ok = measures[key]["triangles"] <= 350
         print(f"  {key}: {measures[key]['triangles']} triangles -> {'OK' if ok else 'DÉPASSEMENT'}")
     print(f"  D (référence) : {measures['sub']['triangles']} triangles -> DÉPASSEMENT du budget (démonstration)")
@@ -657,8 +829,10 @@ def main():
         "coffre_1_couleur.png",
         "coffre_2_teintes.png",
         "coffre_4_teintes.png",
+        "coffre_16_teintes.png",
         "coffre_reference_haute_densite.png",
         "comparaison_coffre.png",
+        "comparaison_coffre_4_16_hp.png",
     ):
         p = here / name
         print(f"  {name}: {p.stat().st_size / 1024:.0f} Ko")

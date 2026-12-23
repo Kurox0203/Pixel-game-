@@ -9,12 +9,12 @@ Cette annexe complète le § 9.6 de la [partie 3](GDD_3_ARCHITECTURE_TECHNIQUE.m
 règles obligatoires pour tout asset voxel de BLOCK EXPRESS :
 
 1. **Détail par la couleur** : les assets sont détaillés en couleurs, sans ajouter de géométrie
-   (4 teintes par face de voxel, 0 triangle en plus).
+   (4 teintes par face de voxel, 0 triangle en plus ; variante 16 teintes pour les assets héros).
 2. **Budget** : chaque asset et chaque scène reste dans les budgets de triangles ci-dessous.
 
 La [démo comparative du coffre](demo/README.md) vérifie la règle sur un asset réel de la liste :
-144 triangles, 288 zones perçues avec 4 teintes par face, contre 576 triangles pour la même finesse
-réelle en voxels de 2 studs.
+144 triangles, 288 zones perçues avec 4 teintes par face (1 152 zones avec 16 teintes), contre
+576 triangles pour la même finesse réelle en voxels de 2 studs.
 
 ## 1. Règles de comptage
 
@@ -37,10 +37,15 @@ Un voxel mesure 4 studs. Une face = 1 quad = 2 triangles = **4 teintes** grâce 
 
 - **Tuile 2 × 2** : chaque tuile fait 8 × 8 px, avec 4 quadrants de 4 × 4 px (clair, base, foncé,
   très foncé). Appliquée sur une face de 4 studs, elle montre 4 sous-blocs de 2 studs.
+- **Variante 16 teintes (assets héros)** : même principe avec une tuile **4 × 4** (16 quadrants,
+  face perçue en 16 cases de 1 stud). La tuile fait 16 × 16 px dans l'atlas commun 128 × 128 px
+  (64 tuiles). Les 16 teintes sont interpolées entre les 4 teintes du matériau. 0 triangle en plus.
+  Démo : 1 152 zones perçues pour 144 triangles (0,125 triangle par zone).
 - **Résultat** : le cerveau lit 4 voxels au lieu d'un. La densité perçue est multipliée par 4, avec
   0 triangle ajouté.
-- **Atlas** : 64 × 64 px par biome (64 tuiles) et 128 × 128 px pour les trains, Échos et props
-  communs. `SurfaceAppearance.ColorMap`, `ResamplerMode = Pixelated`, roughness 0,9, metallic 0.
+- **Atlas** : 64 × 64 px par biome (64 tuiles de 8 × 8 px) et 128 × 128 px pour les trains, Échos et
+  props communs (256 tuiles de 8 × 8 px, ou 64 tuiles de 16 × 16 px pour la variante 16 teintes).
+  `SurfaceAppearance.ColorMap`, `ResamplerMode = Pixelated`, roughness 0,9, metallic 0.
 - **Par matériau** : 3 tuiles (dessus plus clair, côté médian, dessous plus sombre) + 1 tuile
   « biseau » (clair en haut à gauche, foncé en bas à droite, liseré sombre) pour les arêtes clés. Un
   matériau = 4 teintes fixes.
@@ -55,7 +60,8 @@ Un voxel mesure 4 studs. Une face = 1 quad = 2 triangles = **4 teintes** grâce 
 
   | Type d'asset | Teintes par face | Raison |
   | --- | --- | --- |
-  | Assets vus de près (wagons, créatures, coffres, nœuds, props ≥ 100 tris) | **4** | Meilleur rapport détail / triangle (démo) |
+  | Assets héros vus de près (coffre, locomotive, Échos épiques et légendaires) | **16** (tuile 4 × 4, si l'atlas commun suit) | Maximum de détail perçu, 0 triangle en plus (démo : 1 152 zones, 0,125 tri/zone) |
+  | Assets vus de près (wagons, créatures, coffres, nœuds, props ≥ 100 tris) | **4** | Règle par défaut, meilleur rapport détail / triangle sans surcoût d'atlas |
   | Petits décors ≤ 80 tris (clôtures, cailloux, props de fond) | 2 admis (4 si le budget suit) | Contraste haut/bas suffisant à petite taille |
   | Placeholders de développement | 1 (couleur unie) | Remplacé avant la phase 8 |
 
@@ -73,6 +79,7 @@ Un voxel mesure 4 studs. Une face = 1 quad = 2 triangles = **4 teintes** grâce 
 | Arbre géant (90 cubes) | 90 Parts = 1 080 tris, 90 instances | 1 MeshPart ≈ 300 tris, 1 instance | ÷ 3,6 tris, ÷ 90 instances, × 4 perçu |
 | Écho (110 faces exposées) | 110 cubes = 1 320 tris | 220 tris, 440 sous-faces apparentes | ÷ 6, × 4 perçu |
 | Coffre (démo, 36 voxels, 72 faces) | Référence 2 studs : 576 tris | 144 tris, 288 zones perçues | ÷ 4, × 4 perçu |
+| Coffre en 16 teintes (démo) | Référence 2 studs : 576 tris, 288 zones | 144 tris, 1 152 zones perçues | ÷ 4 tris, × 4 zones (16× le rapport) |
 
 ## 3. Palettes : 4 teintes par matériau (exemples)
 
@@ -114,7 +121,7 @@ Règle : 4 teintes par matériau, jamais plus ; les teintes suivent l'orientatio
 | Nœud de ressource commun | 60 | 150 | 1 | 4 teintes |
 | Nœud rare | 150 | 300 | 1 | 4 teintes + halo `Neon` |
 | Grande veine co-op | 300 | 500 | 1 | 4 teintes + `Neon` |
-| Coffre | 150 | 350 | 2 | 4 teintes + NormalMap 64 px (démo : 144 tris, 288 zones perçues) |
+| Coffre | 150 | 350 | 2 | 4 teintes par défaut, 16 possibles (tuile 4 × 4) + NormalMap 64 px (démo : 144 tris ; 288 ou 1 152 zones perçues) |
 | Interactif (totem, cloche, socle, vanne, autel, girouette) | 100 | 300 | 2 | 4 teintes (+ `Neon` si actif) |
 | Gare : bâtiment principal | 4 000 | 6 000 | 4 | 4 teintes, 1 atlas commun |
 | Gare : module (quai, tableau, horloge, lampadaire, banc, panneau, clôture) | 150 | 400 | 1–2 | 4 teintes |
@@ -165,7 +172,7 @@ pas de nos assets. On garde ainsi 60 à 70 % de marge sous le repère Roblox de 
 | Ressource | Format | Poids décompressé | Quantité | Total |
 | --- | --- | --- | --- | --- |
 | Atlas de biome (ColorMap) | 64 × 64 PNG, 64 tuiles de 8 × 8 px | 16 Ko | 5 | 80 Ko |
-| Atlas commun (trains, Échos, props) | 128 × 128 PNG, 256 tuiles | 64 Ko | 1 | 64 Ko |
+| Atlas commun (trains, Échos, props) | 128 × 128 PNG, 256 tuiles de 8 × 8 px ou 64 tuiles de 16 × 16 px | 64 Ko | 1 | 64 Ko |
 | NormalMap héros (option) | 64 × 64 PNG | 16 Ko | 4 | 64 Ko |
 | Atlas d'icônes UI | 512 × 512 PNG | 1 Mo | 1 | 1 Mo |
 
@@ -173,9 +180,11 @@ Règles : aucune texture 3D au-dessus de 128 × 128 px en V1, `Pixelated` obliga
 textures multiples par mesh. Téléversement des PNG via Studio (Asset Manager) ou Open Cloud Assets
 une fois la clé disponible ; les fichiers sources restent dans le dépôt (`src/assets/textures/`).
 
-## 8. Démo comparative : un coffre voxel en 1, 2 ou 4 teintes par face
+## 8. Démo comparative : un coffre voxel en 1, 2, 4 ou 16 teintes par face
 
 ![Comparaison des quatre variantes du coffre voxel](demo/comparaison_coffre.png)
+
+![Coffre voxel : 4 teintes par face, 16 teintes par face, référence haute densité](demo/comparaison_coffre_4_16_hp.png)
 
 - Variantes **A** (1 couleur par voxel), **B** (2 teintes par face) et **C** (4 teintes par face)
   partagent exactement la même géométrie : 36 voxels de 4 studs, 72 faces exposées, **144 triangles**.
@@ -183,9 +192,12 @@ une fois la clé disponible ; les fichiers sources restent dans le dépôt (`src
   **576 triangles**.
 - Avec 4 teintes par face, **C** affiche 288 zones de couleur perçues pour 144 triangles, soit
   4 × moins de triangles que **D** pour le même nombre de zones ; **0,5 triangle par zone perçue**.
-- Conclusion : 4 teintes par face = meilleure illusion de polygones, retenue par défaut (coffre :
-  144 tris, sous la cible de 150). 2 teintes = repli acceptable pour les petits décors. 1 couleur =
-  réservée aux placeholders.
+- Variante **E** (16 teintes par face, tuile 4 × 4) : même maillage, **144 triangles**, 16 zones
+  par face = **1 152 zones perçues** (0,125 triangle par zone), 4 × plus que D pour 4 × moins de
+  triangles. Variante réservée aux assets héros vus de près.
+- Conclusion : 4 teintes par face = règle par défaut (coffre : 144 tris, sous la cible de 150) ;
+  16 teintes = maximum de détail perçu pour 0 triangle en plus sur les assets héros ; 2 teintes =
+  repli acceptable pour les petits décors ; 1 couleur = réservée aux placeholders.
 
 Détail complet, images séparées et script reproductible : [`demo/README.md`](demo/README.md).
 
