@@ -203,3 +203,28 @@ Guide des erreurs courantes : `docs/TROUBLESHOOTING.md`.
 5. Exécuter les vérifications (section 3) et ne jamais annoncer un test réussi sans l'avoir lancé.
 6. Aucun secret dans le code, les logs, les tests ou la documentation.
 7. Ne pas ajouter de publication automatique ; la production reste un acte manuel approuvé.
+8. Pour toute modélisation 3D, lire d'abord `.agents/skills/sculta/SKILL.md` (section 11).
+
+## 11. Modélisation 3D avec Sculta
+
+Sculta est un moteur de modélisation 3D headless (CLI `sculta`, serveur MCP `sculta-mcp`) qui
+produit des solides étanches à partir d'un script texte `Sculta-Pipe`. Il ne parle pas à Roblox :
+il écrit des fichiers locaux (GLB, STL, STEP, 3MF, OBJ, PNG, SVG).
+
+- Guide complet, recettes vérifiées et limites : [`.agents/skills/sculta/SKILL.md`](../.agents/skills/sculta/SKILL.md)
+  (copie du guide officiel `wrong-nebula/sculta`, fichier `skills/sculta/SKILL.md`).
+- Installation dans le workspace cloud : binaires natifs v0.4.7 dans `~/.local/bin` (déjà dans le
+  `PATH`). Dans un autre workspace, réinstaller depuis l'archive officielle
+  `sculta-linux-x86_64-musl.tar.gz` du tag `v0.4.7` après vérification du fichier `.sha256`, ou
+  utiliser `npx -y sculta-3d` (Node 18+).
+- Commandes utiles :
+
+  ```bash
+  sculta spec | head -n 3                    # référence rapide de Sculta-Pipe
+  sculta eval --strict --scene --out modele.glb --render apercu.png < script.sculta
+  sculta inspect modele.glb                  # contrôle d'un GLB exporté
+  ```
+
+- Les fichiers générés ne sont pas des assets Roblox : les placer dans `src/assets/` seulement si
+  le format est utilisable par Rojo, sinon les garder comme sources (par exemple sous
+  `build/models/`, ignoré par Git) et ne rien publier automatiquement.
