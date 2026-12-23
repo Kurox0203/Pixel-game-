@@ -130,9 +130,10 @@ un délai client de 5 s.
 Les budgets sont exprimés en **triangles** (pas en nombre de parties) et détaillés asset par asset
 dans l'[annexe budget de polygones](ANNEXE_BUDGET_POLYGONES.md). Règles de comptage : 1 face carrée
 = 2 triangles ; un `Part` cubique = 12 triangles ; un `MeshPart` voxel ne compte que ses faces
-exposées. Chaque asset est détaillé en couleurs par la technique des **4 teintes par voxel**
-(partie 1, § 2.1) : 4 zones colorées par face pour 0 triangle en plus (variante 16 teintes, tuile
-4 × 4, pour les assets héros vus de près).
+exposées. Chaque asset est détaillé en couleurs par la technique des **teintes par voxel**
+(partie 1, § 2.1) : **4 teintes par face par défaut, 16 au maximum** pour la liste fermée des assets
+héros (atlas héros dédié 128 × 128 px), **2** pour les petits décors ≤ 80 triangles, **1** pour les
+placeholders, pour 0 triangle en plus.
 
 | Élément | Cible | Plafond | Remarques |
 | --- | --- | --- | --- |
@@ -152,7 +153,7 @@ exposées. Chaque asset est détaillé en couleurs par la technique des **4 tein
 | PNJ (Brio) | 800 tris | 1 500 tris | ≤ 4 MeshParts |
 | VFX (mesh d'émetteur) | 0–20 tris | 60 tris | Pool de 24, ≤ 6 émetteurs actifs par île |
 | Lumières dynamiques | ≤ 4 par île | 4 par île | Le reste en matériau `Neon` émissif |
-| Textures 3D | atlas 64 × 64 px (biome), 128 × 128 px (commun) | 128 × 128 px en V1 | `ResamplerMode = Pixelated`, ≤ 800 Ko décompressés |
+| Textures 3D | atlas 64 × 64 px (biome), 128 × 128 px (commun), 128 × 128 px (héros, 16 teintes) | 128 × 128 px en V1 | `ResamplerMode = Pixelated`, ≤ 800 Ko décompressés |
 | UI | 0 triangle | 0 triangle | 45 icônes 48 × 48 px, atlas 512 × 512 px |
 | Serveur | CPU moyen < 8 ms | pic < 12 ms | Boucle `TrainMotion` (Heartbeat) + tick global 1 Hz |
 | Client mobile | mémoire < 1 200 Mo, 30 i/s | — | Cibles à mesurer en phase 9 |
@@ -232,8 +233,9 @@ fichiers requis, absence de secrets, garde-fous des workflows).
 
 Chaque modèle est construit en voxels de 4 studs (faces exposées uniquement) et **détaillé en
 couleurs** : 4 teintes par face via une tuile 2 × 2 de l'atlas, ce qui fait percevoir 4 sous-blocs
-de 2 studs par face sans aucun triangle ajouté (partie 1, § 2.1) ; les assets héros vus de près
-(coffre, locomotive, Échos épiques et légendaires) peuvent utiliser une tuile 4 × 4 (16 teintes). Les budgets de triangles par
+de 2 studs par face sans aucun triangle ajouté (partie 1, § 2.1) ; la liste fermée des
+assets héros (coffres, locomotive, Brio, Échos légendaires) utilise l'atlas héros dédié (tuile
+4 × 4, 16 teintes). Les budgets de triangles par
 modèle sont dans l'[annexe](ANNEXE_BUDGET_POLYGONES.md) et rappelés au § 9.6 ; un asset qui dépasse
 son budget est refusé par l'audit.
 

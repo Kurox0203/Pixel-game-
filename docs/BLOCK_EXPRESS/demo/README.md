@@ -29,10 +29,10 @@ polygones » : des voxels de 2 studs, 8 fois plus nombreux.
   de 2 studs). La tuile vient d'un atlas (SurfaceAppearance, `ColorMap`, `ResamplerMode = Pixelated`) :
   **0 triangle en plus**. Dans cette démo, les quadrants sont dessinés directement pour montrer le
   rendu attendu (ce n'est pas de la géométrie de jeu).
-- **16 teintes en Roblox (variante E)** : chaque face reçoit une tuile 4 × 4 (16 quadrants de 1 stud
-  perçu ; tuile de 16 × 16 px, 4 × 4 px par case, dans l'atlas commun 128 × 128 px qui contient
-  alors 64 tuiles). Les 16 teintes sont interpolées entre les 4 teintes de la palette du matériau ;
-  **0 triangle en plus**. Variante pour les assets héros vus de près.
+- **16 teintes en Roblox (variante E)** : chaque face reçoit une tuile 4 × 4 (16 quadrants de 1   stud perçu ; tuile de 16 × 16 px, 4 × 4 px par case, dans l'atlas héros dédié 128 × 128 px qui
+  contient 64 tuiles). Les 16 teintes sont interpolées entre les 4 teintes de la palette du
+  matériau ; **0 triangle en plus**. Variante réservée à la liste fermée des assets héros
+  (3 coffres, locomotive, Brio, 5 Échos légendaires ; 10 assets max).
 - **Palettes** (clair / base / foncé / très foncé) :
   - Bois : `#C99A63` / `#A97845` / `#83592F` / `#5E3D1F`
   - Métal : `#8D96A3` / `#6A7380` / `#4A525E` / `#2F3540`
@@ -67,18 +67,19 @@ Lecture : « zones de couleur perçues » = nombre de zones visibles par face ×
 | D · référence 2 studs | 576 | 4 (réelles) | 288 | 2,00 | Référence : 288 vrais voxels de 2 studs |
 
 - **Même coût pour C et E** : même maillage (36 voxels, 72 faces exposées, 144 triangles), seul le
-  nombre de cases de la tuile change (2 × 2 contre 4 × 4). Le surcoût est dans l'atlas : 64 tuiles
-  de 16 × 16 px au lieu de 256 tuiles de 8 × 8 px dans l'atlas commun 128 × 128 px.
+  nombre de cases de la tuile change (2 × 2 contre 4 × 4). Le surcoût est dans l'atlas : un atlas
+  héros dédié de 128 × 128 px (64 tuiles de 16 × 16 px) s'ajoute à l'atlas commun 128 × 128 px
+  (256 tuiles de 8 × 8 px).
 - **E contre D** : E perçoit 4 × plus de zones que D (1 152 contre 288) avec 4 × moins de triangles
   (144 contre 576), soit 16 × meilleur rapport triangles / zone. Les cases de E font 1 stud perçu,
   plus fin que les vrais voxels de 2 studs de D.
 - **Ce que E ne fait pas** : E reste une texture sur des faces planes. Il n'ajoute ni relief, ni
   marche, ni silhouette ; les arêtes du coffre restent celles des voxels de 4 studs. À distance,
   les 16 cases se lissent en un dégradé.
-- **Usage** : E convient aux assets héros vus de près (coffre, locomotive, Échos épiques et
-  légendaires). 4 teintes (C) reste la règle par défaut, car elle économise l'atlas et suffit pour
-  les props et les Échos communs. 2 teintes (B) pour les petits décors ; 1 couleur (A) en
-  placeholder.
+- **Usage** : E est réservé à la liste fermée des assets héros (3 coffres, locomotive T0, Brio,
+  5 Échos légendaires ; 10 assets max). 4 teintes (C) reste la règle par défaut, car elle économise
+  l'atlas et suffit pour les props et les Échos communs, rares et épiques. 2 teintes (B) pour les
+  petits décors ; 1 couleur (A) en placeholder.
 
 ## Ce que la comparaison montre
 
@@ -97,11 +98,11 @@ Lecture : « zones de couleur perçues » = nombre de zones visibles par face ×
   triangles**. Le rendu de D est un peu plus irrégulier (mosaïque), celui de C plus ordonné
   (dégradé haut-gauche → bas-droit) ; les deux se ressemblent à distance de jeu.
 - **E (16 teintes)** : même coût que C et A (144 triangles) mais 1 152 zones perçues, soit 4 × plus
-  que C et que D, et 0,125 triangle par zone. À réserver aux assets héros vus de près : le détail
-  vient uniquement de la texture.
+  que C et que D, et 0,125 triangle par zone. À réserver à la liste fermée des assets héros (atlas
+  héros dédié) : le détail vient uniquement de la texture.
 
 **Conclusion honnête** : 16 teintes par face (E) = maximum de détail perçu pour 0 triangle en plus
-(1 152 zones perçues, 0,125 triangle par zone), réservé aux assets héros vus de près. 4 teintes par
+(1 152 zones perçues, 0,125 triangle par zone), réservé à la liste fermée des assets héros. 4 teintes par
 face (C) = meilleure illusion de polygones par défaut et retenue pour le coffre (144 triangles,
 sous la cible de 150). 2 teintes = repli acceptable pour les petits décors. 1 couleur = uniquement
 pour les placeholders ou les faces jamais vues de près. La référence haute densité (D) prouve le
@@ -112,7 +113,7 @@ coût évité : 576 triangles pour 288 zones, contre 144 triangles pour 288 zone
 | Fichier | Rôle | Poids |
 | --- | --- | ---: |
 | `comparaison_coffre.png` | Planche 2 × 2 (A–D) + zoom sur une face de bois | 289 Ko |
-| `comparaison_coffre_4_16_hp.png` | Planche C / E / D + zoom et chiffres (1800 × 1648 px) | 328 Ko |
+| `comparaison_coffre_4_16_hp.png` | Planche C / E / D + zoom et chiffres (1800 × 1648 px) | 334 Ko |
 | `coffre_1_couleur.png` | Variante A seule (900 × 760 px) | 44 Ko |
 | `coffre_2_teintes.png` | Variante B seule (900 × 760 px) | 66 Ko |
 | `coffre_4_teintes.png` | Variante C seule (900 × 760 px) | 78 Ko |

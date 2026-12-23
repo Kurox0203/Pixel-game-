@@ -603,17 +603,18 @@ def draw_compare_4_16_hp_panel() -> Image.Image:
         draw.text((48, 372 + i * 34), line, font=f_line, fill=INK)
 
     draw.rounded_rectangle(
-        [48, 548, w - 48, 712], radius=16, fill=PANEL, outline=(0xD9, 0xCD, 0xB6), width=2
+        [48, 536, w - 48, 724], radius=16, fill=PANEL, outline=(0xD9, 0xCD, 0xB6), width=2
     )
     f_note = font(17)
     notes = [
-        "Roblox : E se fait avec une tuile de 16 × 16 px (16 cases de 4 px) dans l'atlas commun",
-        "128 × 128 px (64 tuiles de 16 px) ; la tuile 2 × 2 fait 8 × 8 px (256 tuiles).",
+        "Roblox : E se fait avec une tuile de 16 × 16 px (16 cases de 4 px) dans l'atlas héros dédié",
+        "128 × 128 px (64 tuiles) ; C : 256 tuiles de 8 × 8 px dans l'atlas commun 128 × 128 px.",
+        "Limites : 4 par défaut · 16 max (liste fermée héros) · 2 (≤ 80 tris) · 1 placeholder.",
         "C et E : même maillage, même coût GPU ; seule la texture change.",
         "Budget coffre (cible 150, max 350) : C et E = 144 tris (OK) ; D = 576 tris (hors budget).",
     ]
     for i, note in enumerate(notes):
-        draw.text((70, 562 + i * 34), note, font=f_note, fill=INK_SOFT)
+        draw.text((70, 548 + i * 34), note, font=f_note, fill=INK_SOFT)
     return img
 
 

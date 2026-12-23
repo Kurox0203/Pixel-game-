@@ -69,7 +69,7 @@ ses palettes chaudes.
 - **Modération** : aucun contenu externe, aucun texte joueur affiché sans filtre ; pas de contenu
   choquant.
 
-### 2.1 Détail par la couleur : 4 teintes par voxel (règle obligatoire)
+### 2.1 Détail par la couleur : 4 teintes par défaut, 16 maximum (règle obligatoire)
 
 Tout asset voxel est détaillé **en couleurs**, sans ajouter de géométrie, et reste dans son budget
 de triangles.
@@ -77,22 +77,30 @@ de triangles.
 - **Principe** : un voxel de base mesure 4 studs. Une face = 1 quad = 2 triangles = **4 teintes**
   grâce à une tuile 2 × 2 (4 quadrants : clair, base, foncé, très foncé). Le joueur perçoit 4
   sous-blocs de 2 studs : ×4 de détail perçu, 0 triangle ajouté.
-- **Texture** : tuile de 8 × 8 px (4 × 4 px par teinte) dans un atlas de 64 × 64 px par biome (64
-  tuiles) ou 128 × 128 px pour le commun (trains, Échos, props). `SurfaceAppearance.ColorMap`,
-  `ResamplerMode = Pixelated`, roughness 0,9, metallic 0.
+- **Texture** : tuile de 8 × 8 px (4 × 4 px par teinte) dans l'atlas de 64 × 64 px par biome (64
+  tuiles) ou l'atlas commun de 128 × 128 px (256 tuiles) pour les trains, Échos et props.
+  `SurfaceAppearance.ColorMap`, `ResamplerMode = Pixelated`, roughness 0,9, metallic 0. Les assets
+  héros utilisent un **atlas héros dédié** de 128 × 128 px (64 tuiles de 16 × 16 px).
 - **Par matériau** : 4 teintes fixes (palettes dans l'annexe) et 3 tuiles d'orientation (dessus plus
   clair, côté médian, dessous plus sombre) + 1 tuile « biseau » (clair en haut à gauche, foncé en bas
   à droite, liseré sombre) pour les arêtes clés. `NormalMap` optionnelle (64 × 64 px) sur les assets
-  héros (locomotive, Échos épiques et légendaires, coffres), désactivée en qualité Performance.
-- **Répartition** : 4 teintes par défaut pour tout asset vu de près (wagons, créatures, coffres,
-  nœuds de ressources, props ≥ 100 triangles) ; 2 teintes tolérées pour les petits décors ≤ 80
-  triangles (clôtures, cailloux, props de fond) ; 1 couleur réservée aux placeholders.
+  héros (coffres, locomotive, Brio, Échos épiques et légendaires), désactivée en qualité Performance.
+- **Limites de teintes par face (règle chiffrée)** :
+
+  | Niveau | Limite | Tuile | Assets concernés |
+  | --- | --- | --- | --- |
+  | Héros (exception) | **16 maximum**, jamais plus | 4 × 4 (16 × 16 px), atlas héros dédié 128 × 128 px (64 tuiles de 16 × 16 px) | Liste fermée : les 3 coffres (Bois, Verre, Or), la locomotive T0 et ses kits T1–T5, Brio, les 5 Échos légendaires (10 assets max) |
+  | Défaut | **4** | 2 × 2 (8 × 8 px, 4 × 4 px par case) | Tous les autres assets vus de près : wagons, Échos communs, rares et épiques, nœuds, interactifs, props ≥ 100 triangles |
+  | Petit décor | **2** | 2 × 2 (2 teintes utilisées) | Petits décors ≤ 80 triangles (clôtures, cailloux, props de fond) |
+  | Placeholder | **1** (couleur unie) | — | Développement uniquement, à remplacer avant la phase 8 |
+
+- **Liste fermée des assets héros** : 3 coffres + locomotive T0 (kits T1–T5 compris) + Brio +
+  5 Échos légendaires, soit **10 assets**. Leurs 14 matériaux (bois, métal sombre, or, cuivre, et
+  2 par Écho légendaire) occupent 14 × 4 = 56 tuiles sur les 64 de l'atlas héros. Un asset hors
+  liste reste à 4 teintes ; tout ajout à la liste est une décision explicite.
 - **Preuve** : la [démo du coffre](demo/README.md) mesure 144 triangles et 288 zones perçues avec
-  4 teintes par face, contre 576 triangles pour la même finesse réelle en voxels de 2 studs.
-- **Variante 16 teintes (assets héros)** : sur le même maillage, une tuile 4 × 4 (16 quadrants de
-  1 stud perçu, 16 × 16 px dans l'atlas commun) porte le coffre à 1 152 zones perçues pour
-  144 triangles (0,125 triangle par zone), sans triangle en plus. Réservée aux assets vus de près
-  (coffre, locomotive, Échos épiques et légendaires) ; 4 teintes reste la règle par défaut.
+  4 teintes par face, 1 152 zones avec 16 teintes (0,125 triangle par zone), contre 576 triangles
+  pour la même finesse réelle en voxels de 2 studs.
 
 Budgets et palettes complets : [Annexe — Budget de polygones](ANNEXE_BUDGET_POLYGONES.md).
 
