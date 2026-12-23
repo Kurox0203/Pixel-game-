@@ -35,7 +35,11 @@ produire les assets du jeu.
 | --- | --- | --- |
 | `assets/BLOCK_EXPRESS/chest/chest.rhai` | source Rhai du coffre (11 boîtes, 6 couleurs, `join(...).named("chest")`) | oui |
 | `assets/BLOCK_EXPRESS/chest/chest.glb` | GLB généré : 1 mesh `chest`, 1 primitive, 132 triangles, `COLOR_0` | oui |
-| `scripts/build-asset.luau` | rebuild GeoMeshy + copie du GLB à côté de la source | oui |
+| `scripts/build-asset.luau` | rebuild GeoMeshy + copie du GLB à côté de la source + mise à jour du manifeste | oui |
+| `assets/assets-budget.json` | manifeste des assets (catégorie, source, GLB, triangles, MeshParts, teintes, taille) | oui |
+| `scripts/audit-assets.luau` | audit manifeste + GLB contre les budgets de l'annexe (CI) | oui |
+| `scripts/lib/Glb.luau` | lecture GLB (triangles, primitives, attributs) pour l'audit et les tests | oui |
+| `src/shared/Game/AssetBudget.luau` | règles de budgets § 4 et § 6 de l'annexe (Luau pur) | oui |
 | `build/asset-build/chest/` | aperçu PNG, rapport JSON, OBJ, STL, HTML | non (ignoré) |
 
 Règle : la source et le GLB vivent dans `assets/<jeu>/<asset>/`, hors de `src/` (Rojo ne mappe que
@@ -74,13 +78,17 @@ Sortie attendue :
 
 ```text
 Asset built: assets/BLOCK_EXPRESS/chest/chest.glb (15128 bytes) in ~250–360 ms
+  GLB: triangles=132 primitives=1 attributes=COLOR_0+NORMAL+POSITION generator=…
   triangles=132 parts=11 colors=6 open_edges=0 nonmanifold_edges=0
   size=20.40 x 16.01 x 9.39 (W x H x D studs)
+  manifest: assets/assets-budget.json (chest updated)
   work dir: build/asset-build/chest (preview, report, OBJ, STL, HTML; ignored by Git)
 ```
 
 `parts=11` compte les composants connexes : les 11 boîtes restent des volumes fermés dans un seul
-mesh. Après un rebuild réussi : commiter la source et le GLB. Ne pas éditer `chest.glb` à la main.
+mesh. Après un rebuild réussi : commiter la source, le GLB et `assets/assets-budget.json` (le script
+met à jour triangles, MeshParts, couleurs, taille et date du manifeste). Ne pas éditer `chest.glb`
+à la main.
 Ne pas remplacer `join(parts).named("chest")` par `mesh_union_many` : l'union volumétrique donne
 63 200 triangles en 13 s, une seule couleur et des arêtes arrondies (hors budget).
 
@@ -141,3 +149,40 @@ spécification glTF 2.0, et c'est celui que GeoMeshy écrit dans le GLB.
   132 triangles.
 - Les réglages ci-dessus n'ont pas encore été vérifiés dans Roblox Studio : le tableau de contrôle
   est à valider au premier import.
+
+## 5. Manifeste et audit des budgets
+
+`assets/assets-budget.json` est le manifeste suivi des assets. Chaque entrée déclare :
+
+| Champ | Rôle |
+| --- | --- |
+| `id`, `name`, `category` | identifiant (= nom du fichier source), libellé, ligne de budget § 4 de l'annexe (`chest`, `brio`, `locomotive_t0`, `wagon`, `echo_common`…) |
+| `source`, `glb` | chemins de la source Rhai et du GLB |
+| `triangles`, `meshParts`, `colors`, `bytes`, `sizeStuds` | champs mesurés, réécrits par `scripts/build-asset.luau` |
+| `tonesPerFace`, `placeholder` | déclarés à la main : 4 par défaut, 2 pour un petit décor (max ≤ 80 triangles), 1 pour un placeholder, 16 pour la liste fermée des assets héros |
+| `notes` | commentaire libre |
+
+Une nouvelle entrée doit d'abord être déclarée à la main dans le manifeste (catégorie et
+`tonesPerFace`) ; `build-asset` refuse de construire un asset non déclaré.
+
+Audit (même commande que dans la CI) :
+
+```bash
+lune run scripts/audit-assets.luau
+lune run scripts/audit-assets.luau --manifest assets/assets-budget.json
+```
+
+L'audit lit chaque GLB augmenté du manifeste (`scripts/lib/Glb.luau` : triangles, primitives =
+MeshParts, attributs), exige que les valeurs déclarées correspondent au GLB, puis applique
+`src/shared/Game/AssetBudget.luau` :
+
+- triangles > maximum de la catégorie → erreur ; > cible → avertissement ;
+- MeshParts > maximum de la catégorie → erreur ;
+- teintes par face hors règle → erreur ;
+- catégorie inconnue, GLB absent ou invalide, source absente → erreur ;
+- `scenes` déclarées dans le manifeste : somme des `parts[].triangles` + `avatars × 2 000`,
+  plafond mobile dépassé → erreur, cible dépassée → avertissement.
+
+Code de sortie 1 en cas d'erreur, 0 sinon (les avertissements n'échouent pas). Les tests
+`tests/unit/AssetBudget.test.luau` couvrent les règles et le coffre réel du dépôt (132 triangles,
+1 MeshPart, `COLOR_0`, 0 avertissement).

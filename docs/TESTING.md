@@ -4,10 +4,11 @@
 
 | Type | Commande / workflow | Runtime | Ce qui est vérifié | Connexion Roblox réelle |
 | --- | --- | --- | --- | --- |
-| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
+| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `AssetBudget`, `Glb`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
 | Mock de bout en bout | `lune run tests/run-mock.luau` | Lune + serveur HTTP local | CLI complet contre un faux Open Cloud (requêtes, polling, logs, rapports, codes de sortie) | Non |
 | Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset | Non |
 | Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
+| Audit des budgets d'assets | `lune run scripts/audit-assets.luau` | Lune | Manifeste `assets/assets-budget.json`, GLB mesurés (triangles, MeshParts), budgets § 4 et § 6 de l'annexe, règle des teintes | Non |
 | Qualité | `stylua --check .`, `selene .`, `luau-lsp analyze` | binaires Rokit | Format, lint, types stricts + types Roblox | Non |
 | Build | `rojo build ...` (CI) | Rojo | Compilation des lieux `.rbxl` | Non |
 | Intégration cloud | workflow `Cloud tests (Luau Execution)` (facultatif, environnement `test` requis) | Roblox (Luau Execution dans le lieu de test) | DataModel réel du lieu construit : modules, `MapBuilder`, `Instance`, `CFrame`, `SpawnLocation` | **Oui** (secrets de test requis ; sans eux, le workflow s'arrête avec un avis) |
@@ -151,15 +152,26 @@ pas un essai dans Roblox Studio ni les tests cloud (§ 6).
 
 Le fichier lui-même est exclu de l'analyse de secrets (il contient les motifs de détection).
 
-**Contrôles prévus pour BLOCK EXPRESS (pas encore présents).** Quand le code de jeu sera écrit, la
-CI devra aussi exécuter `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau` : ils
-comparent chaque asset et chaque scène aux budgets de triangles, de MeshParts et de textures de
-[`BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md`](BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md) (île
-≤ 25 000 triangles cible / 30 000 max, convoi de 7 voitures ≤ 9 500 / 12 000, Écho ≤ 1 500, scène
-d'exploration ≤ 55 000 / 120 000 mobile) et échouent en cas de dépassement. Aujourd'hui ces fichiers
-n'existent pas : la règle des 4 teintes par face et les budgets sont documentés dans
-[`BLOCK_EXPRESS/`](BLOCK_EXPRESS/README.md) et illustrés par la démo du coffre
-([`BLOCK_EXPRESS/demo/`](BLOCK_EXPRESS/demo/README.md)).
+**Contrôles BLOCK EXPRESS (présents).** La CI exécute `lune run scripts/audit-assets.luau` et les
+tests unitaires `tests/unit/AssetBudget.test.luau` (découverts par `tests/run-unit.luau`).
+
+- `assets/assets-budget.json` (suivi Git) est le manifeste des assets : catégorie, source, GLB,
+triangles, MeshParts, teintes par face, couleurs, taille, notes. `scripts/build-asset.luau` met à
+jour ses champs mesurés après chaque rebuild.
+- `scripts/audit-assets.luau` lit le manifeste, ouvre chaque GLB déclaré (`scripts/lib/Glb.luau`),
+mesure triangles et primitives (= MeshParts), vérifie que le manifeste correspond au GLB, puis
+applique les budgets de l'annexe (`src/shared/Game/AssetBudget.luau`) : dépassement du maximum ou
+du nombre de MeshParts = erreur, dépassement de la cible = avertissement, règle des teintes
+(4 par défaut, 2 pour un petit décor ≤ 80 triangles, 1 pour un placeholder, 16 pour la liste
+fermée des assets héros) = erreur. Il contrôle aussi les scènes déclarées dans `scenes`
+(forfait avatar 2 000 triangles, plafond mobile strict, cible en avertissement). Code de sortie 1
+en cas d'erreur, 0 sinon.
+- Tests couverts : table des budgets conforme à l'annexe, coffre réel du dépôt (132 triangles,
+1 MeshPart, `COLOR_0`) valide sans avertissement, dépassements cible/max/MeshParts, écart
+manifeste/GLB, règles de teintes, budgets de scènes, rejet des GLB invalides.
+- Limite actuelle : le manifeste ne déclare que le coffre (prototype en couleurs par sommet ;
+4 teintes par face déclarées comme cible d'atlas, à venir en phase 8). Aucune scène n'est encore
+déclarée : le contrôle des scènes s'activera avec la génération de carte.
 
 ## 6. Tests cloud via Luau Execution
 

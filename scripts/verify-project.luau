@@ -74,6 +74,11 @@ local REQUIRED_FILES = {
 	"scripts/cloud/Cli.luau",
 	"scripts/verify-project.luau",
 	"scripts/build-asset.luau",
+	"scripts/audit-assets.luau",
+	"scripts/lib/Glb.luau",
+	"src/shared/Game/AssetBudget.luau",
+	"assets/assets-budget.json",
+	"tests/unit/AssetBudget.test.luau",
 	"assets/BLOCK_EXPRESS/chest/chest.rhai",
 	"assets/BLOCK_EXPRESS/chest/chest.glb",
 	".github/actions/setup/action.yml",
@@ -370,6 +375,7 @@ if ci ~= nil then
 			"tests/run-headless.luau",
 			"rojo build",
 			"scripts/make-manifest.luau",
+			"scripts/audit-assets.luau",
 		}
 	do
 		check(string.find(ci, required, 1, true) ~= nil, "ci.yml: missing step containing '" .. required .. "'")

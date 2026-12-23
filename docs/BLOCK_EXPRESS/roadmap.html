@@ -224,6 +224,24 @@
 	.goal p { margin: 0; font-size: 13.5px; line-height: 1.5; color: #f3e6d2; }
 	.sheet-foot { padding: 12px 24px 14px; border-top: 1px solid var(--line); background: rgba(0, 0, 0, 0.22); color: var(--muted); font-size: 12px; line-height: 1.45; }
 
+	.report-card {
+		margin: 2px 0 24px;
+		padding: 14px 18px 15px;
+		border-radius: 14px;
+		background: linear-gradient(180deg, rgba(30, 45, 37, 0.9), rgba(21, 31, 25, 0.92));
+		border: 1px solid rgba(143, 214, 148, 0.28);
+		box-shadow: 0 12px 30px rgba(0, 0, 0, 0.26);
+		font-size: 13px;
+		line-height: 1.5;
+	}
+	.report-card h2 { margin: 0 0 10px; font-size: 12px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--green); display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+	.report-card h2 span { color: var(--muted); font-weight: 600; letter-spacing: 0; text-transform: none; font-size: 12px; }
+	.report-grid { display: grid; grid-template-columns: 1.35fr 1fr 1fr; gap: 12px 20px; }
+	.report-col h3 { margin: 0 0 5px; font-size: 10.5px; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--gold-soft); }
+	.report-col.failed h3 { color: #ffc891; }
+	.report-col ul { margin: 0; padding-left: 18px; color: #e8dcc9; }
+	.report-col li { margin: 0 0 4px; }
+
 	footer { margin-top: 18px; padding: 0 0 46px; color: var(--muted); font-size: 12.5px; line-height: 1.6; }
 	footer p { margin: 0 0 6px; }
 	code { font-family: ui-monospace, "Cascadia Mono", Consolas, monospace; font-size: 0.92em; color: #f0dcb8; background: rgba(0, 0, 0, 0.28); padding: 1px 5px; border-radius: 5px; }
@@ -234,6 +252,7 @@
 		.shelf-row { padding: 0 4px; }
 		.shelf-head { padding: 0; }
 		.shelf-count { margin-left: 0; }
+		.report-grid { grid-template-columns: 1fr; }
 		.sheet-body { padding: 16px 16px 18px; }
 		.sheet-head { padding: 16px 50px 14px 16px; }
 		dl.info { grid-template-columns: 1fr; gap: 2px; }
@@ -270,6 +289,8 @@
 		</div>
 	</div>
 </header>
+
+<section class="wrap report-card" id="report" aria-labelledby="report-title"></section>
 
 <main class="wrap" id="shelves"></main>
 
@@ -328,13 +349,13 @@ const ROADMAP = {
 					tag: "Tâche",
 					title: "PR #12 : pipeline d'assets",
 					color: "#b46a3a",
-					objective: "La PR qui installe GeoMeshy en Rhai : source du coffre, script de rebuild et doc d'import Studio. La CI est verte ; il reste la relecture et la fusion.",
+					objective: "La PR qui installe GeoMeshy en Rhai : source du coffre, script de rebuild et doc d'import Studio. Fusionnée dans main (79050d5) avec la PR #13 (étagère).",
 					tasks: [
 						{ label: "CI verte sur la PR #12 : Quality et Build", done: true },
-						{ label: "Relire et fusionner la PR #12 dans main", done: false }
+						{ label: "Relire et fusionner la PR #12 dans main", done: true }
 					],
 					info: [
-						["Réf.", "PR #12 · branche feat/block-express-assets-pipeline · commit 4c8c7db"],
+						["Réf.", "PR #12 fusionnée dans main (79050d5) · PR #13 fusionnée (682b434)"],
 						["Contenu", "assets/BLOCK_EXPRESS/chest/chest.rhai et chest.glb, scripts/build-asset.luau, docs/BLOCK_EXPRESS/PIPELINE_ASSETS.md"]
 					]
 				},
@@ -382,15 +403,16 @@ const ROADMAP = {
 					tag: "Décision",
 					title: "Valider le game design",
 					color: "#7d6a9c",
-					objective: "Trancher les trois points de cadrage qui restent avant de construire les systèmes.",
+					objective: "Points de cadrage tranchés dans les GDD (validation documentaire ; playtests à confirmer en phases 3–6).",
 					tasks: [
-						{ label: "Modèle du convoi : train du chef + passagers invités (7 max)", done: false },
-						{ label: "Chiffres d'équilibrage : coûts, rendements, rythme des paliers T0–T5", done: false },
-						{ label: "Noms des 25 Échos et de leurs biomes", done: false }
+						{ label: "Modèle du convoi : train du chef + passagers invités (7 max)", done: true },
+						{ label: "Chiffres d'équilibrage : coûts, rendements, rythme des paliers T0–T5", done: true },
+						{ label: "Noms des 25 Échos et de leurs biomes", done: true }
 					],
 					info: [
-						["Réf.", "docs/BLOCK_EXPRESS/README.md § Prochaine étape · GDD partie 2 § 6–8"],
-						["Effet", "Débloque les phases 4 à 6 (objets, recettes, quêtes, Échos)"]
+						["Réf.", "Convoi : GDD 1 § 4.1 · Équilibrage : GDD 1 § 4.3, GDD 2 § 6.3–6.5 · 25 Échos : GDD 1 § 5"],
+						["Effet", "Débloque les phases 4 à 6 (objets, recettes, quêtes, Échos)"],
+						["Limite", "Chiffres et rythme restent à valider par playtest (phase 6)"]
 					]
 				},
 				{
@@ -398,16 +420,17 @@ const ROADMAP = {
 					tag: "Tâche",
 					title: "Manifeste et audit des budgets",
 					color: "#4f7d8c",
-					objective: "Automatiser le contrôle des budgets de polygones : le premier asset (coffre) est prêt, il manque l'outil de contrôle.",
+					objective: "Automatiser le contrôle des budgets de polygones : manifeste, audit Lune, tests et étape CI en place (PR #14).",
 					tasks: [
-						{ label: "Définir le format de assets-budget.json (source, GLB, triangles, MeshParts, budget)", done: false },
-						{ label: "Écrire scripts/audit-assets.luau (seuils de l'annexe : coffre 150 / 350, etc.)", done: false },
-						{ label: "Ajouter tests/unit/AssetBudget.test.luau", done: false },
-						{ label: "Brancher l'audit dans la CI", done: false }
+						{ label: "Définir le format de assets-budget.json (source, GLB, triangles, MeshParts, budget)", done: true },
+						{ label: "Écrire scripts/audit-assets.luau (seuils de l'annexe : coffre 150 / 350, etc.)", done: true },
+						{ label: "Ajouter tests/unit/AssetBudget.test.luau", done: true },
+						{ label: "Brancher l'audit dans la CI", done: true }
 					],
 					info: [
 						["Réf.", "docs/BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md · GDD partie 4 § 11 (phase 3)"],
-						["Faisable ici", "Oui : sans Roblox Studio, en Lune + CI"]
+						["Livrables", "assets/assets-budget.json · scripts/audit-assets.luau · src/shared/Game/AssetBudget.luau · scripts/lib/Glb.luau · tests/unit/AssetBudget.test.luau (10 tests) · étape CI"],
+						["Résultat", "Coffre : 132/150 tris (max 350), 1/2 MeshParts, 0 avertissement ; scènes prêtes à être déclarées"]
 					]
 				},
 				{
@@ -477,7 +500,7 @@ const ROADMAP = {
 						{ label: "Événement Pluie de spores, ambiance lumineuse et sonore", done: false },
 						{ label: "Quêtes 1 à 5", done: false },
 						{ label: "Kit Forêt (~15 modèles) détaillé en 4 teintes par face, dans les budgets", done: false },
-						{ label: "Première version de scripts/audit-assets.luau et tests/unit/AssetBudget.test.luau", done: false },
+						{ label: "Première version de scripts/audit-assets.luau et tests/unit/AssetBudget.test.luau", done: true },
 						{ label: "Tests : LootRules, machine du secret, budget île ≤ 25 000 tris (plafond 30 000), secret résolu sans guide en < 4 min par 3 testeurs, mesure i/s en mobile", done: false }
 					],
 					info: [
@@ -671,6 +694,29 @@ const ROADMAP = {
 	]
 };
 
+// Mini rapport du dernier tour de développement (affiché en tête de page).
+const REPORT = {
+	date: "2026-12-23",
+	title: "23/12/2026 · audit des budgets d'assets",
+	done: [
+		"PR #12 (pipeline d'assets) et PR #13 (étagère) fusionnées dans main.",
+		"Livre « Manifeste et audit des budgets » terminé : assets/assets-budget.json, src/shared/Game/AssetBudget.luau, scripts/lib/Glb.luau, scripts/audit-assets.luau, tests/unit/AssetBudget.test.luau (10 tests), étape CI (PR #14).",
+		"scripts/build-asset.luau met à jour le manifeste à chaque rebuild ; coffre mesuré : 132 triangles, 1 MeshPart, 1 matériau par défaut, COLOR_0, 15 128 octets.",
+		"Audit vert sur le coffre : 132/150 tris (max 350), 1/2 MeshParts, 0 avertissement ; 80 tests unitaires verts ; stylua, selene et luau-lsp propres.",
+		"« Valider le game design » coché : convoi (GDD 1 § 4.1), équilibrage (GDD 1 § 4.3, GDD 2 § 6.3–6.5), 25 Échos nommés (GDD 1 § 5).",
+		"Tâche d'audit de la phase 3 (première version de l'audit et des tests) cochée."
+	],
+	failed: [
+		"Aucune tâche échouée. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
+		"Aucune scène déclarée dans le manifeste : le contrôle des scènes est testé mais pas encore appliqué à une vraie carte (phase 3)."
+	],
+	left: [
+		"Bloqué sans PC : import Studio du coffre et test Studio de la phase 1 (5 cases).",
+		"Phase 2 « Premier train » : sauvegarde v1 (ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService), 4 modèles de voitures, TrainScreen v0, tests.",
+		"Phases 3 à 10 : biome Forêt, ressources, Échos, crafting, multijoueur, interface, optimisation, publication."
+	]
+};
+
 // ---------------------------------------------------------------------------
 // Rendu
 // ---------------------------------------------------------------------------
@@ -713,6 +759,28 @@ function findBook(id) {
 		}
 	}
 	return null;
+}
+
+function renderReport() {
+	const el = document.getElementById("report");
+	if (!el) return;
+	const cols = [
+		["done", "Fait", REPORT.done],
+		["failed", "Échoué", REPORT.failed],
+		["left", "Reste", REPORT.left]
+	];
+	el.innerHTML =
+		'<h2 id="report-title">Mini rapport du tour <span>' + esc(REPORT.title) + '</span></h2>' +
+		'<div class="report-grid">' +
+		cols.map(function (col) {
+			return (
+				'<div class="report-col ' + col[0] + '">' +
+					'<h3>' + esc(col[1]) + '</h3>' +
+					'<ul>' + col[2].map(function (item) { return "<li>" + esc(item) + "</li>"; }).join("") + '</ul>' +
+				'</div>'
+			);
+		}).join("") +
+		'</div>';
 }
 
 function render() {
@@ -785,6 +853,7 @@ function render() {
 	document.getElementById("progress-fill").style.width = pct + "%";
 	document.getElementById("progress-bar").setAttribute("aria-valuenow", String(pct));
 	document.getElementById("updated").textContent = "Mis à jour le " + formatDate(ROADMAP.updated);
+	renderReport();
 }
 
 function openBook(id) {
