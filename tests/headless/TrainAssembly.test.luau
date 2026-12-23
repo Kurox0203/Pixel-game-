@@ -51,8 +51,10 @@ return function(t)
 		loader:mount(replicatedStorage, "src/shared", "Shared")
 		local serverScriptService = host:getService("ServerScriptService")
 		local server = loader:mount(serverScriptService, "src/server", "Server")
-		local assemblerModule = server:FindFirstChild("Train"):FindFirstChild("TrainAssembler")
-		return host, loader:require(assemblerModule)
+		local trainFolder = server:FindFirstChild("Train")
+		local assembler = loader:require(trainFolder:FindFirstChild("TrainAssembler"))
+		local carEffects = loader:require(trainFolder:FindFirstChild("CarEffects"))
+		return host, assembler, carEffects
 	end
 
 	t:test("default build keeps the phase 1 two-car T0 prototype", function()
@@ -175,5 +177,60 @@ return function(t)
 		t:equal(#empty.cars, 1, "never an empty train")
 		t:equal(empty.cars[1]:GetAttribute("WagonId"), "maison")
 		t:isTrue(colorNear(findDescendant(empty.model, "Locomotive").Color, 86, 142, 186))
+	end)
+
+	t:test("CarEffects adds steam, dust and wheels and follows speed/phase/distance", function()
+		local _, assembler, carEffects = setup()
+		t:equal(carEffects.computeState(60, "Travel").steamRate, 9)
+		t:equal(carEffects.computeState(60, "Travel").dustRate, 6)
+		t:isTrue(carEffects.computeState(60, "Travel").wheelsMoving)
+		t:equal(carEffects.computeState(60, "Station").steamRate, 0)
+		t:equal(carEffects.computeState(0, "Travel").dustRate, 0)
+		t:isTrue(carEffects.computeState(-5, "Travel").wheelsMoving == false)
+		t:isTrue(carEffects.computeState(0 / 0, "Travel").wheelsMoving == false)
+		t:equal(carEffects.computeState(5, "Travel").steamRate, 2, "minimum steam rate")
+		t:equal(carEffects.computeState(200, "Returning").steamRate, 12, "steam rate capped")
+		t:equal(carEffects.computeState(200, "Returning").dustRate, 8, "dust rate capped")
+
+		local data = {
+			tier = 5,
+			loadout = FULL_LOADOUT,
+			wagons = allOwned(),
+		}
+		local train = assembler.build(nil, data)
+		local effects = carEffects.new(train)
+		t:equal(effects.model, train.model)
+		t:equal(#effects.wheels, 4 + 4 * 6, "4 loco wheels + 4 wheels per car")
+		t:equal(train.model:GetAttribute("WheelCount"), 28)
+		t:equal(train.model:GetAttribute("CarCount"), 6)
+		local steamEmitter = findDescendant(train.model, "SteamEmitter")
+		local dustEmitter = findDescendant(train.model, "DustEmitter")
+		t:isTrue(steamEmitter ~= nil and dustEmitter ~= nil)
+		local steam = steamEmitter:FindFirstChild("Steam")
+		local dust = dustEmitter:FindFirstChild("Dust")
+		t:isTrue(steam ~= nil and dust ~= nil)
+		t:isTrue(steam.Enabled == false and steam.Rate == 0)
+		t:isTrue(steamEmitter.Anchored == true and dustEmitter.Anchored == true)
+		for _, wheel in effects.wheels do
+			t:isTrue(wheel.Anchored == true and wheel.CanCollide == false)
+		end
+
+		local state = effects:update({ speed = 60, phase = "Travel", distance = 123.5 })
+		t:isTrue(state.wheelsMoving)
+		t:isTrue(steam.Enabled == true and dust.Enabled == true)
+		t:equal(steam.Rate, 9)
+		t:equal(dust.Rate, 6)
+		t:equal(train.model:GetAttribute("WheelDistance"), 123.5)
+		t:equal(train.model:GetAttribute("SteamRate"), 9)
+		t:equal(train.model:GetAttribute("DustRate"), 6)
+
+		-- Train stopped at the island: particles off, distance kept.
+		effects:update({ speed = 0, phase = "Exploring", distance = 600 })
+		t:isTrue(steam.Enabled == false and dust.Enabled == false)
+		t:equal(steam.Rate, 0)
+		t:equal(train.model:GetAttribute("WheelDistance"), 600)
+		effects:stop()
+		t:isTrue(steam.Enabled == false and dust.Enabled == false)
+		t:equal(effects:getState().steamRate, 0)
 	end)
 end

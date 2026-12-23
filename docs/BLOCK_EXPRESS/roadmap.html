@@ -476,15 +476,16 @@ const ROADMAP = {
 						{ label: "Assemblage du train depuis le profil, couleurs et paliers", done: true },
 						{ label: "Quai de la gare", done: false },
 						{ label: "Sauvegarde v1 : ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService", done: true },
-						{ label: "TrainScreen v0 et CarEffects ; TrainRideController pour 7 voitures", done: false },
+						{ label: "TrainScreen v0 et CarEffects ; TrainRideController pour 7 voitures", done: true },
 						{ label: "Tests : aller-retour sauvegarde/chargement, 8 joueurs et 7 voitures, déconnexion du chef en trajet, migration d'un profil, marche dans toutes les voitures", done: false }
 					],
 					info: [
 						["Durée", "2 semaines"],
 						["Objets", "Locomotive T0, 3 wagons, intérieurs, quai, fanions ; 4 teintes par face ; locomotive ≤ 2 500 tris, wagon ≤ 1 600 tris"],
-						["Scripts", "ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService, TrainRules, TrainAssembler (faits), TrainMotion, TrainRideController, TrainScreen v0, CarEffects"],
+						["Scripts", "ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService, TrainRules, TrainAssembler, TrainMotion, CarEffects, TrainRideController, TrainScreen v0 (faits)"],
 						["Sauvegarde v1", "ProfileStore épinglé (lm-loleris/profilestore@1.0.3), 23 tests unitaires + scénario tests/run-save.luau (31 vérifications) ; voir SAVE_V1.md"],
 						["Assemblage", "TrainRules + TrainAssembler depuis le profil du chef au départ (paliers T0–T5, couleurs, chargement, 1 locomotive + 6 voitures max) ; 6 tests unitaires + 3 tests headless ; voir TRAIN_ASSEMBLY.md"],
+						["Client train", "TrainScreen v0 (panneau lecture seule, bouton + touche T), CarEffects (vapeur, poussière, 28 roues, attributs) et TrainRideController 7 véhicules (delta de CFrame, marche dans les 6 voitures) ; 5 tests unitaires + 8 tests headless ; voir TRAIN_CLIENT.md"],
 						["Dépendances", "Phase 1"]
 					],
 					goal: "Le train se reconstruit depuis le profil, roule avec 7 voitures et des joueurs debout dedans ; apparence et chargement persistent ; aucun test en échec."

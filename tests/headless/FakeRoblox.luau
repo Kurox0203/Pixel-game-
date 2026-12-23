@@ -157,6 +157,16 @@ CFrameMT.__index = function(self, key)
 		return self.pz
 	elseif key == "Inverse" then
 		return inverseCFrame
+	elseif key == "PointToObjectSpace" then
+		return function(frame, point)
+			local inverse = inverseCFrame(frame)
+			local x, y, z = matrixVector(inverse.rotation, point.X, point.Y, point.Z)
+			return newVector3(inverse.px + x, inverse.py + y, inverse.pz + z)
+		end
+	elseif key == "ToObjectSpace" then
+		return function(frame, other)
+			return multiplyCFrames(inverseCFrame(frame), other)
+		end
 	end
 	return nil
 end
@@ -189,6 +199,31 @@ function CFrame.Angles(rx, ry, rz)
 	local rotY = { { cy, 0, sy }, { 0, 1, 0 }, { -sy, 0, cy } }
 	local rotZ = { { cz, -sz, 0 }, { sz, cz, 0 }, { 0, 0, 1 } }
 	return newCFrame(0, 0, 0, matrixMultiply(matrixMultiply(rotX, rotY), rotZ))
+end
+
+-- ---------------------------------------------------------------------------
+-- UI math types (v0 client screens only set properties; tests may read them back)
+-- ---------------------------------------------------------------------------
+
+local UDim2 = {}
+function UDim2.new(xScale, xOffset, yScale, yOffset)
+	return { X = { Scale = xScale or 0, Offset = xOffset or 0 }, Y = { Scale = yScale or 0, Offset = yOffset or 0 } }
+end
+function UDim2.fromOffset(x, y)
+	return { X = { Scale = 0, Offset = x or 0 }, Y = { Scale = 0, Offset = y or 0 } }
+end
+function UDim2.fromScale(x, y)
+	return { X = { Scale = x or 0, Offset = 0 }, Y = { Scale = y or 0, Offset = 0 } }
+end
+
+local Vector2 = {}
+function Vector2.new(x, y)
+	return { X = x or 0, Y = y or 0 }
+end
+
+local UDim = {}
+function UDim.new(scale, offset)
+	return { Scale = scale or 0, Offset = offset or 0 }
 end
 
 -- ---------------------------------------------------------------------------
@@ -232,6 +267,14 @@ local CLASS_PARENT = {
 	RunService = "Instance",
 	Players = "Instance",
 	Workspace = "Instance",
+	PlayerGui = "Instance",
+	ScreenGui = "Instance",
+	Frame = "Instance",
+	TextLabel = "Instance",
+	TextButton = "Instance",
+	UICorner = "Instance",
+	UIStroke = "Instance",
+	ParticleEmitter = "Instance",
 }
 
 local PART_CLASSES = { BasePart = true, Part = true, SpawnLocation = true }
@@ -240,7 +283,8 @@ local EVENTS_BY_CLASS = {
 	ProximityPrompt = { "Triggered" },
 	RemoteEvent = { "OnServerEvent" },
 	Players = { "PlayerAdded", "PlayerRemoving" },
-	RunService = { "Heartbeat" },
+	RunService = { "Heartbeat", "RenderStepped" },
+	TextButton = { "Activated", "MouseButton1Click" },
 }
 
 local function classIsA(className, ancestor)
@@ -561,6 +605,7 @@ function Host.new()
 		RunService = self.runService,
 	}
 	self.heartbeat = self.runService.Heartbeat
+	self.renderStepped = self.runService.RenderStepped
 	self.resources = nil
 	return self
 end
@@ -572,8 +617,13 @@ function Host:newInstance(className, parent)
 	local props = {}
 	if className == "IntValue" then
 		props.Value = 0
-	elseif className == "ProximityPrompt" then
+	elseif className == "ProximityPrompt" or className == "ScreenGui" then
 		props.Enabled = true
+	elseif className == "Frame" or className == "TextLabel" or className == "TextButton" then
+		props.Visible = true
+		if className ~= "Frame" then
+			props.Text = ""
+		end
 	end
 	local events = {}
 	local eventNames = EVENTS_BY_CLASS[className]
@@ -648,6 +698,10 @@ function Host:addPlayer(name)
 	character.Parent = self.workspace
 	player.Character = character
 
+	local playerGui = self:newInstance("PlayerGui")
+	playerGui.Name = "PlayerGui"
+	playerGui.Parent = player
+
 	table.insert(self.players, player)
 	self.playersService.PlayerAdded:Fire(player)
 	return player
@@ -673,6 +727,7 @@ end
 function Host:step(dt)
 	self.clock += dt
 	self.heartbeat:Fire(dt)
+	self.renderStepped:Fire(dt)
 end
 
 function Host:moduleEnvironment(scriptInstance, loader)
@@ -688,6 +743,9 @@ function Host:moduleEnvironment(scriptInstance, loader)
 		CFrame = CFrame,
 		Vector3 = Vector3,
 		Color3 = Color3,
+		UDim2 = UDim2,
+		Vector2 = Vector2,
+		UDim = UDim,
 		Enum = Enum,
 		os = {
 			clock = function()

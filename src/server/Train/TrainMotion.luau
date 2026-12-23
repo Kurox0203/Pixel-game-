@@ -13,6 +13,7 @@ export type Motion = {
 	stop: (self: Motion) -> (),
 	step: (self: Motion, dt: number) -> boolean,
 	getDistance: (self: Motion) -> number,
+	getSpeed: (self: Motion) -> number,
 	isMoving: (self: Motion) -> boolean,
 	getCFrame: (self: Motion) -> CFrame,
 }
@@ -85,6 +86,10 @@ function TrainMotion.new(path: RailPath.Path, parts: { PartOffset }): Motion
 
 		getDistance = function(_self: Motion): number
 			return distance
+		end,
+
+		getSpeed = function(_self: Motion): number
+			return if target ~= nil then speed else 0
 		end,
 
 		isMoving = function(_self: Motion): boolean
