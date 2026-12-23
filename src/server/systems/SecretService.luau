@@ -163,6 +163,10 @@ SecretService.init = function(context)
 					guard:notify(other, { text = "La voûte de la Sylve s'est ouverte !", kind = "info" })
 				end
 			end
+			local quest: any = context.quest
+			if quest ~= nil then
+				quest.onSecretSolved(player, SecretRules.REWARD_SECRET)
+			end
 			logger.info("Forêt secret solved", { player = player.Name })
 			return
 		end

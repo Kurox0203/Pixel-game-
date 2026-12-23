@@ -170,6 +170,10 @@ HarvestService.init = function(context)
 		if event ~= nil then
 			event.onHarvest(player, node.resourceId)
 		end
+		local quest: any = context.quest
+		if quest ~= nil then
+			quest.onHarvest(player, node.resourceId, yield)
+		end
 
 		local text =
 			string.format("%s : %d/%d (+1 %s)", node.resourceName, node.maxHits - remaining, node.maxHits, STAT_ECLATS)
@@ -256,6 +260,11 @@ HarvestService.init = function(context)
 			end
 			lootResult = { text = summary, lost = lostTotal }
 		end)
+
+		local quest: any = context.quest
+		if quest ~= nil then
+			quest.onChestOpened(player, chest.id)
+		end
 
 		local text = "Coffre ouvert ! +1 Coffre"
 		if lootResult ~= nil then
