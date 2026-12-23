@@ -4,8 +4,10 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+local BiomeDefs = require(ReplicatedStorage.Shared.Config.BiomeDefs)
 
 local PROTOTYPE = GameConfig.Prototype
+local FOREST = BiomeDefs.Foret
 
 export type NodeHandle = {
 	part: BasePart,
@@ -17,6 +19,10 @@ export type NodeHandle = {
 }
 
 export type ChestHandle = {
+	id: string,
+	kind: string,
+	name: string,
+	hidden: boolean,
 	part: BasePart,
 	prompt: ProximityPrompt,
 }
@@ -33,6 +39,7 @@ export type World = {
 	returnPrompt: ProximityPrompt,
 	nodes: { NodeHandle },
 	chest: ChestHandle,
+	chests: { ChestHandle },
 }
 
 local IslandBuilder = {}
@@ -51,33 +58,15 @@ local COLORS = {
 	quayMetal = Color3.fromRGB(70, 76, 88),
 	lamp = Color3.fromRGB(255, 220, 150),
 	cream = Color3.fromRGB(248, 240, 224),
+	grassHigh = Color3.fromRGB(76, 146, 84),
+	rock = Color3.fromRGB(140, 148, 132),
+	water = Color3.fromRGB(88, 190, 200),
+	chestHidden = Color3.fromRGB(184, 150, 232),
 }
 
-type Placement = { x: number, y: number, z: number }
-
-local NODE_DEFS: { { name: string, resource: string, resourceId: string, color: Color3, position: Placement } } = {
-	{
-		name = "Node_BoisDeSylve",
-		resource = "Bois de Sylve",
-		resourceId = "BoisDeSylve",
-		color = Color3.fromRGB(150, 108, 66),
-		position = { x = 28, y = 7, z = 584 },
-	},
-	{
-		name = "Node_EclatDeQuartz",
-		resource = "Éclat de Quartz",
-		resourceId = "EclatDeQuartz",
-		color = Color3.fromRGB(110, 210, 220),
-		position = { x = 46, y = 7, z = 606 },
-	},
-	{
-		name = "Node_SableDeVerre",
-		resource = "Sable de Verre",
-		resourceId = "SableDeVerre",
-		color = Color3.fromRGB(235, 196, 100),
-		position = { x = 62, y = 7, z = 594 },
-	},
-}
+local function colorFromList(rgb: { number }): Color3
+	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
+end
 
 local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
 	local part = Instance.new("Part")
@@ -170,65 +159,132 @@ local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, 
 	return station, spawn, board, prompt, quay
 end
 
-local function buildIsland(parent: Instance): (Model, BasePart, ProximityPrompt, { NodeHandle }, ChestHandle)
-	local island = Instance.new("Model")
-	island.Name = "Island"
-
-	local voxel = PROTOTYPE.IslandVoxel
-	local grid = PROTOTYPE.IslandGrid
-	local center = PROTOTYPE.IslandCenter
-	local top = center.y
-
-	-- 16 x 16 cubes of 4 studs = 64 x 64 studs island, top surface at center.y.
-	for row = 0, grid - 1 do
-		for column = 0, grid - 1 do
-			local x = center.x - (grid * voxel) / 2 + voxel / 2 + column * voxel
-			local z = center.z - (grid * voxel) / 2 + voxel / 2 + row * voxel
-			local color = if (row + column) % 2 == 0 then COLORS.grassA else COLORS.grassB
+-- Hand-designed Forêt island: 160 x 160 stud voxel terrain from BiomeDefs.Foret.island.
+-- Each grid column is one block whose height comes from the plan level (0, 1 or 2).
+local function buildTerrain(island: Model)
+	local plan = FOREST.island
+	local originX = plan.center.x - plan.width / 2
+	local originZ = plan.center.z - plan.depth / 2
+	local levels: { [string]: number } = { ["."] = 0, ["1"] = 1, ["2"] = 2 }
+	for row = 1, plan.grid do
+		local line = plan.heightPlan[row]
+		for column = 1, plan.grid do
+			local level = levels[string.sub(line, column, column)] or 0
+			local x = originX + (column - 0.5) * plan.cell
+			local z = originZ + (row - 0.5) * plan.cell
+			local top = plan.center.y + level * plan.levelHeight
+			local height = plan.levelHeight * (level + 1)
+			local color: Color3
+			if level == 0 then
+				color = if (row + column) % 2 == 0 then COLORS.grassA else COLORS.grassB
+			elseif level == 1 then
+				color = COLORS.grassHigh
+			else
+				color = COLORS.rock
+			end
 			local cube = newPart(
-				string.format("Ground_%d_%d", column, row),
-				Vector3.new(voxel, voxel, voxel),
-				CFrame.new(x, top - voxel / 2, z),
+				string.format("Ground_%d_%d", column - 1, row - 1),
+				Vector3.new(plan.cell, height, plan.cell),
+				CFrame.new(x, top - height / 2, z),
 				color,
 				island
 			)
 			cube.Locked = true
 		end
 	end
+end
+
+local function buildIsland(
+	parent: Instance
+): (Model, BasePart, ProximityPrompt, { NodeHandle }, ChestHandle, { ChestHandle })
+	local island = Instance.new("Model")
+	island.Name = "Island"
+	island:SetAttribute("BiomeId", FOREST.id)
+	island:SetAttribute("BiomeName", FOREST.name)
+	island:SetAttribute("Width", FOREST.island.width)
+	island:SetAttribute("Depth", FOREST.island.depth)
+	island:SetAttribute("Grid", FOREST.island.grid)
+	island:SetAttribute("Cell", FOREST.island.cell)
+
+	buildTerrain(island)
 
 	-- Dock between the rail end and the island (top at y = 5).
-	newPart("Dock", Vector3.new(8, 4, 60), CFrame.new(8, 3, 580), COLORS.dock, island)
+	newPart("Dock", Vector3.new(8, 4, 60), CFrame.new(FOREST.dock.x, FOREST.dock.y, FOREST.dock.z), COLORS.dock, island)
+
+	-- Luminous stream along the east side of the clearing.
+	local streamFrom = FOREST.stream.from
+	local streamTo = FOREST.stream.to
+	local streamLength = streamTo.z - streamFrom.z
+	local stream = newPart(
+		"Stream",
+		Vector3.new(6, 0.12, streamLength),
+		CFrame.new(streamFrom.x, streamFrom.y + 0.06, (streamFrom.z + streamTo.z) / 2),
+		COLORS.water,
+		island
+	)
+	stream.Transparency = 0.25
+	stream.CanCollide = false
+	stream.Locked = true
 
 	local nodes: { NodeHandle } = {}
-	for _, def in NODE_DEFS do
+	for _, def in FOREST.resources do
+		local color = colorFromList(def.color)
 		local nodePart = newPart(
-			def.name,
+			def.nodeName,
 			Vector3.new(4, 4, 4),
 			CFrame.new(def.position.x, def.position.y, def.position.z),
-			def.color,
+			color,
 			island
 		)
 		nodePart:SetAttribute("HitsLeft", PROTOTYPE.NodeMaxHits)
-		local prompt = newPrompt(nodePart, "Récolter", def.resource, PROTOTYPE.HarvestHoldSeconds, 8)
+		nodePart:SetAttribute("ResourceId", def.id)
+		nodePart:SetAttribute("Rare", def.rare)
+		local prompt = newPrompt(nodePart, "Récolter", def.name, PROTOTYPE.HarvestHoldSeconds, 8)
 		local node: NodeHandle = {
 			part = nodePart,
 			prompt = prompt,
-			resourceName = def.resource,
-			resourceId = def.resourceId,
+			resourceName = def.name,
+			resourceId = def.id,
 			maxHits = PROTOTYPE.NodeMaxHits,
-			color = def.color,
+			color = color,
 		}
 		table.insert(nodes, node)
 	end
 
-	local chestPart = newPart("Chest", Vector3.new(4, 3, 2), CFrame.new(38, 6.5, 592), COLORS.chest, island)
-	local chestPrompt = newPrompt(chestPart, "Ouvrir", "Coffre du chemin", 0.5, 8)
+	local chests: { ChestHandle } = {}
+	for _, def in FOREST.chests do
+		local chestPart = newPart(
+			def.id,
+			Vector3.new(4, 3, 2),
+			CFrame.new(def.position.x, def.position.y, def.position.z),
+			if def.hidden then COLORS.chestHidden else COLORS.chest,
+			island
+		)
+		chestPart:SetAttribute("Kind", def.kind)
+		chestPart:SetAttribute("Hidden", def.hidden)
+		local chestPrompt = newPrompt(chestPart, "Ouvrir", def.name, 0.5, 8)
+		local handle: ChestHandle = {
+			id = def.id,
+			kind = def.kind,
+			name = def.name,
+			hidden = def.hidden,
+			part = chestPart,
+			prompt = chestPrompt,
+		}
+		table.insert(chests, handle)
+	end
 
-	local returnBoard = newPart("ReturnBoard", Vector3.new(3, 4, 0.5), CFrame.new(18, 7, 600), COLORS.board, island)
+	local returnBoard = newPart(
+		"ReturnBoard",
+		Vector3.new(3, 4, 0.5),
+		CFrame.new(FOREST.returnBoard.x, FOREST.returnBoard.y, FOREST.returnBoard.z),
+		COLORS.board,
+		island
+	)
 	local returnPrompt = newPrompt(returnBoard, "Rentrer à la gare", "Tableau de retour", 1, 10)
 
 	island.Parent = parent
-	return island, returnBoard, returnPrompt, nodes, { part = chestPart, prompt = chestPrompt }
+	return island, returnBoard, returnPrompt, nodes, chests[1], chests
 end
 
 function IslandBuilder.build(parent: Instance?): World
@@ -245,7 +301,7 @@ function IslandBuilder.build(parent: Instance?): World
 	model.Parent = container
 
 	local station, spawn, departPart, departPrompt, quay = buildStation(model)
-	local island, returnPart, returnPrompt, nodes, chest = buildIsland(model)
+	local island, returnPart, returnPrompt, nodes, chest, chests = buildIsland(model)
 
 	return {
 		model = model,
@@ -259,6 +315,7 @@ function IslandBuilder.build(parent: Instance?): World
 		returnPrompt = returnPrompt,
 		nodes = nodes,
 		chest = chest,
+		chests = chests,
 	}
 end
 

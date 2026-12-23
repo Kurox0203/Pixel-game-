@@ -6,11 +6,12 @@
 
 local Harness = require("./ServerHarness")
 
-local NODE_NAMES = { "Node_BoisDeSylve", "Node_EclatDeQuartz", "Node_SableDeVerre" }
+local NODE_NAMES = { "Node_BoisDeSylve", "Node_Sporange", "Node_FibreDeMousse", "Node_SeveCristalline" }
 local NODE_COLORS = {
 	{ 150, 108, 66 },
-	{ 110, 210, 220 },
-	{ 235, 196, 100 },
+	{ 235, 140, 72 },
+	{ 104, 160, 96 },
+	{ 110, 220, 210 },
 }
 
 local function near(actual, x, y, z, tolerance)
@@ -127,7 +128,7 @@ return function(t)
 				groundCount += 1
 			end
 		end
-		t:equal(groundCount, 256)
+		t:equal(groundCount, 400)
 
 		local nodes = nodesOf(h)
 		for _, node in nodes do
@@ -138,6 +139,7 @@ return function(t)
 
 		t:isTrue(h.island:FindFirstChild("Dock") ~= nil)
 		t:isTrue(h.island:FindFirstChild("Chest") ~= nil)
+		t:isTrue(h.island:FindFirstChild("ChestHidden") ~= nil)
 		t:isTrue(h.island:FindFirstChild("ReturnBoard") ~= nil)
 		t:isTrue(h.station:FindFirstChild("Spawn"):IsA("SpawnLocation"))
 		t:isTrue(h.station:FindFirstChild("DepartureBoard") ~= nil)
@@ -377,7 +379,7 @@ return function(t)
 		t:equal(nodes[3].part:GetAttribute("HitsLeft"), 0)
 		t:equal(h:stat(bob, "Éclats"), 5)
 		t:isTrue(colorNear(nodes[3].part.Color, 96, 96, 96, 0.001))
-		t:isTrue(hasNotification(h, bob, "Sable de Verre : 3/3 (+1 Éclats)"))
+		t:isTrue(hasNotification(h, bob, "Fibre de Mousse : 3/3 (+1 Éclats)"))
 
 		-- Chest: once per player per expedition, each player gets their own Coffre.
 		h:moveNear(alice, chest)

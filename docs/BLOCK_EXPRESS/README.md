@@ -40,6 +40,8 @@ tout en restant dans les budgets de polygones.
 | [Assemblage du train — Profils (phase 2)](TRAIN_ASSEMBLY.md) | TrainRules, TrainAssembler depuis le profil, paliers, couleurs, plan des voitures, tests |
 | [Client train — TrainScreen v0, CarEffects, 7 véhicules (phase 2)](TRAIN_CLIENT.md) | Panneau train, effets vapeur/poussière/roues, contrôleur de trajet 7 véhicules, déconnexion du chef, tests |
 | [Quai de la gare (phase 2)](STATION_QUAY.md) | Modèle Quay (tablier, bandeau, fanion, panneau, lampadaires, banc), attributs, test headless |
+| [Règles de récolte, soute et trajet](HARVEST_RULES.md) | Rendement par palier, capacité de soute 150–550, surplus perdu, vitesse effective, tests |
+| [Île Forêt — plan, terrain, ressources, coffres (phase 3)](FOREST_ISLAND.md) | BiomeDefs, plan 160 × 160, 4 ressources, 2 coffres, LootRules, budget d'île, tests |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)
