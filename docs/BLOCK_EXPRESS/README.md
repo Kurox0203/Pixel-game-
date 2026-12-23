@@ -8,9 +8,11 @@ ressources, apprivoise des créatures (« Échos »), construit des wagons et am
 prototype jouable gare → trajet → île → récolte → retour existe en cubes colorés unis (voir
 [PHASE_1_PROTOTYPE.md](PHASE_1_PROTOTYPE.md)) ; sa logique serveur est vérifiée par le test
 headless Lune (`lune run tests/run-headless.luau`, 5 tests) ; il reste à le tester dans Roblox
-Studio (boucle visuelle et test « 2 clients dans le train »). Les phases suivantes (assets, Échos,
-crafting, sauvegarde) ne sont pas commencées. Les assets sont détaillés en couleurs (4 teintes par voxel) tout en restant
-dans les budgets de polygones.
+Studio (boucle visuelle et test « 2 clients dans le train »). Côté assets : le coffre est produit
+par GeoMeshy et le manifeste `assets/assets-budget.json` est contrôlé en CI par
+`scripts/audit-assets.luau` (budgets de triangles, MeshParts et teintes de l'annexe). Les phases
+suivantes (Échos, crafting, sauvegarde) ne sont pas commencées. Les assets sont détaillés en
+couleurs (4 teintes par voxel) tout en restant dans les budgets de polygones.
 
 ## Sommaire
 
@@ -63,7 +65,8 @@ CI GitHub Actions, `verify-project`, tests, sauvegardes et publication manuelle 
 [`docs/SETUP.md`](../SETUP.md) et [`docs/TESTING.md`](../TESTING.md). Sculta (modélisation 3D
 headless) est documenté dans [`.agents/skills/sculta/SKILL.md`](../../.agents/skills/sculta/SKILL.md).
 Les assets 3D du jeu passent par **GeoMeshy en Rhai** : source `assets/BLOCK_EXPRESS/chest/chest.rhai`,
-GLB suivi `assets/BLOCK_EXPRESS/chest/chest.glb`, rebuild avec `lune run scripts/build-asset.luau`
+GLB suivi `assets/BLOCK_EXPRESS/chest/chest.glb`, rebuild avec `lune run scripts/build-asset.luau`,
+manifeste `assets/assets-budget.json` et audit `lune run scripts/audit-assets.luau`
 (voir [PIPELINE_ASSETS.md](PIPELINE_ASSETS.md)).
 
 ## Prochaine étape
@@ -72,6 +75,7 @@ GLB suivi `assets/BLOCK_EXPRESS/chest/chest.glb`, rebuild avec `lune run scripts
    « 2 clients dans le train » (voir [PHASE_1_PROTOTYPE.md](PHASE_1_PROTOTYPE.md)).
 2. Valider les points de game design : modèle du convoi (train du chef + passagers), chiffres
    d'équilibrage, noms des Échos.
-3. Mettre en place le manifeste d'assets, `scripts/audit-assets.luau` et
-   `tests/unit/AssetBudget.test.luau` (phases 3–4) pour que la CI contrôle les budgets de polygones.
+3. ~~Manifeste d'assets, `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau`~~ :
+   faits (manifeste `assets/assets-budget.json`, audit en CI, 10 tests unitaires). Il reste à
+   déclarer les scènes dans `scenes` quand la génération de carte existera (phase 3).
 4. Passer aux phases suivantes du GDD (partie 4, §11) une fois la phase 1 validée en jeu.

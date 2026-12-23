@@ -1,0 +1,25 @@
+{
+  "assets": [
+    {
+      "bytes": 15128,
+      "category": "chest",
+      "colors": 6,
+      "glb": "assets/BLOCK_EXPRESS/chest/chest.glb",
+      "id": "chest",
+      "meshParts": 1,
+      "name": "Coffre BLOCK EXPRESS",
+      "notes": "1 mesh, 1 nœud chest, couleurs par sommet (COLOR_0) ; atlas 4 teintes par face à venir (phase 8)",
+      "placeholder": false,
+      "sizeStuds": {
+        "depth": 9.39,
+        "height": 16.01,
+        "width": 20.4
+      },
+      "source": "assets/BLOCK_EXPRESS/chest/chest.rhai",
+      "tonesPerFace": 4,
+      "triangles": 132
+    }
+  ],
+  "schema": 1,
+  "updated": "2026-12-23"
+}

@@ -55,6 +55,8 @@ jobs:
           src
       - name: Verify project structure and guards
         run: lune run scripts/verify-project.luau
+      - name: Audit asset budgets (BLOCK EXPRESS)
+        run: lune run scripts/audit-assets.luau
       - name: Unit tests (Lune)
         run: lune run tests/run-unit.luau
       - name: Cloud CLI mock tests (local fake Open Cloud server)

@@ -48,6 +48,7 @@ Tout nouveau dossier sous `src/` doit être mappé dans les deux projets : `scri
 stylua .                                    # ou stylua --check .
 selene .
 lune run scripts/verify-project.luau
+lune run scripts/audit-assets.luau
 lune run tests/run-unit.luau
 lune run tests/run-mock.luau                # si scripts/cloud ou scripts/lib changent
 lune run tests/run-headless.luau            # boucle serveur BLOCK EXPRESS (faux moteur Lune)
@@ -265,12 +266,16 @@ Références : table des budgets par asset, palettes, budgets par île, par scè
 exemple comparé (coffre : 144 triangles en 1, 2 ou 4 teintes, 288 zones perçues) dans
 [`docs/BLOCK_EXPRESS/demo/README.md`](BLOCK_EXPRESS/demo/README.md).
 
-Contrôle prévu quand le code de jeu arrivera : manifeste `assets-budget.json` généré à l'export
-voxel, `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau` (échec en cas de
-dépassement, intégré à la CI). Le premier asset (coffre) et son pipeline (source Rhai → GLB,
-`scripts/build-asset.luau`, réglages d'import Studio) sont décrits dans
-[`docs/BLOCK_EXPRESS/PIPELINE_ASSETS.md`](BLOCK_EXPRESS/PIPELINE_ASSETS.md) ; l'audit automatique
-des budgets reste à écrire.
+Contrôle automatique : le manifeste suivi `assets/assets-budget.json` est mis à jour par
+`scripts/build-asset.luau` à chaque rebuild réussi et vérifié par `scripts/audit-assets.luau`
+(étape CI) et `tests/unit/AssetBudget.test.luau`. L'audit ouvre chaque GLB déclaré avec
+`scripts/lib/Glb.luau`, mesure triangles et MeshParts, vérifie que le manifeste correspond au GLB
+et applique les budgets § 4 et § 6 de l'annexe via `src/shared/Game/AssetBudget.luau` : échec au-delà
+du maximum ou du nombre de MeshParts, avertissement au-delà de la cible, règle des teintes
+(4 par défaut, 2 pour un petit décor ≤ 80 triangles, 1 pour un placeholder, 16 pour les assets
+héros). Le premier asset (coffre) et son pipeline (source Rhai → GLB, `scripts/build-asset.luau`,
+réglages d'import Studio) sont décrits dans
+[`docs/BLOCK_EXPRESS/PIPELINE_ASSETS.md`](BLOCK_EXPRESS/PIPELINE_ASSETS.md).
 
 ## 13. Prototype BLOCK EXPRESS (phase 1)
 
