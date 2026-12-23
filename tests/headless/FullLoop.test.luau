@@ -466,4 +466,74 @@ return function(t)
 		})
 		assertNoHandlerFailures(t, h)
 	end)
+
+	t:test("8 players board, the chief disconnects during travel and the trip continues", function()
+		local names = { "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8" }
+		local h = Harness.new({ players = names })
+		local players = h.players
+		t:equal(#players, 8)
+
+		depart(h, players)
+		t:equal(h:phase(), "Boarding")
+		-- 8 players occupy the 8 distinct slots of the two-car default train (4 per car).
+		local seen: { [string]: boolean } = {}
+		for _, player in players do
+			local position = h:rootPosition(player)
+			t:isTrue(math.abs(position.X) <= 3.5)
+			t:isTrue(position.Z >= -39 and position.Z <= -13)
+			t:isTrue(math.abs(position.Y - 8.5) < 0.01)
+			local key = string.format("%.1f:%.1f", position.X, position.Z)
+			t:isFalse(seen[key] == true, "slot is unique")
+			seen[key] = true
+		end
+
+		local chief = players[1]
+		h:advanceUntilPhase("Travel", 10)
+		h:advance(1.0)
+		local zBefore = h.train.Root.Position.Z
+		h:wait(0.3) -- stay outside the 0.2 s notification cooldown
+		h.host:removePlayer(chief)
+		t:isTrue(hasNotification(h, players[2], "Le chef de convoi est parti"))
+		t:equal(h:phase(), "Travel")
+
+		-- The convoi keeps moving and reaches the island without the chief.
+		local travelTime = h:advanceUntilPhase("Exploring", 20)
+		t:isTrue(travelTime < 11)
+		t:isTrue(h.train.Root.Position.Z > zBefore)
+		t:equal(h:phase(), "Exploring")
+
+		-- The 7 remaining players still bring the convoi back to the station.
+		requestReturn(h, { players[2], players[3] })
+		t:equal(h:phase(), "Returning")
+		h:advanceUntilPhase("Station", 20)
+		t:equal(h:phase(), "Station")
+		t:isTrue(near(h.train.Root.Position, 0, 5, 0))
+		assertNoHandlerFailures(t, h)
+	end)
+
+	t:test("a character thrown off the moving train is put back into a car slot", function()
+		local h = Harness.new({ players = { "Alice", "Bob" } })
+		local alice, bob = h.players[1], h.players[2]
+		depart(h, { alice, bob })
+		h:advanceUntilPhase("Travel", 10)
+		h:advance(0.5)
+
+		-- Bob is far from the train, Alice falls below the track level.
+		h:movePlayer(bob, 120, 8, 50)
+		h:movePlayer(alice, 0, -10, 30)
+		h:clearNotifications(bob)
+		h:clearNotifications(alice)
+		h:step(1 / 30)
+
+		local frame = h.train.Root.CFrame
+		local bobLocal = frame:PointToObjectSpace(h:rootPosition(bob))
+		local aliceLocal = frame:PointToObjectSpace(h:rootPosition(alice))
+		t:isTrue(near(bobLocal, -1.25, 3.5, -17, 0.05), "Bob is back in slot 2")
+		t:isTrue(near(aliceLocal, -1.25, 3.5, -22, 0.05), "Alice is back in slot 1")
+		t:isTrue(hasNotification(h, bob, "Replacé dans le train"))
+		t:isTrue(hasNotification(h, alice, "Replacé dans le train"))
+		t:equal(h:phase(), "Travel")
+		h:advanceUntilPhase("Exploring", 20)
+		assertNoHandlerFailures(t, h)
+	end)
 end

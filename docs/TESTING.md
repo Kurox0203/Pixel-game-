@@ -4,10 +4,10 @@
 
 | Type | Commande / workflow | Runtime | Ce qui est vérifié | Connexion Roblox réelle |
 | --- | --- | --- | --- | --- |
-| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `AssetBudget`, `Glb`, `ProfileTemplate`, `Migrations`, `ProfileStoreAdapter`, `TrainService`, `TrainRules`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
+| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `AssetBudget`, `Glb`, `ProfileTemplate`, `Migrations`, `ProfileStoreAdapter`, `TrainService`, `TrainRules`, `TrainViewModel`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
 | Scénario sauvegarde v1 | `lune run tests/run-save.luau` | Lune | Aller-retour profil + redémarrage, migration d'un profil partiel, verrou de session, profil corrompu refusé, flush d'arrêt | Non |
 | Mock de bout en bout | `lune run tests/run-mock.luau` | Lune + serveur HTTP local | CLI complet contre un faux Open Cloud (requêtes, polling, logs, rapports, codes de sortie) | Non |
-| Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset ; assemblage du train depuis le profil (paliers, couleurs, 7 véhicules) | Non |
+| Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset ; assemblage du train depuis le profil (paliers, couleurs, 7 véhicules) ; CarEffects, TrainRideController 7 véhicules, TrainScreen v0, 8 joueurs, déconnexion du chef | Non |
 | Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
 | Audit des budgets d'assets | `lune run scripts/audit-assets.luau` | Lune | Manifeste `assets/assets-budget.json`, GLB mesurés (triangles, MeshParts), budgets § 4 et § 6 de l'annexe, règle des teintes | Non |
 | Qualité | `stylua --check .`, `selene .`, `luau-lsp analyze` | binaires Rokit | Format, lint, types stricts + types Roblox | Non |
@@ -65,6 +65,8 @@ Couverture actuelle (109 tests au 23/12/2026) :
 - `TrainRules.test` (6 tests) : paliers T0–T5 (wagons, soute, rendement, trajet, couleurs),
   résolution du chargement (possédés, doublons, limite du palier, repli), soute avec Stockage
   (plafond 550), palettes surchargées et assainies, plan des voitures (7 véhicules max).
+- `TrainViewModel.test` (5 tests) : panneau TrainScreen v0 (repli T0, formatage palier/wagons,
+  statuts par phase, repli des attributs, valeurs invalides).
 - `Manifest.test` : manifeste JSON, format `sha256sum -c`, SHA-256 connu, écriture de fichiers.
 - `Cli.test` : aide, erreurs d'environnement, confirmations `PUBLISH-TEST`/`PUBLISH-PRODUCTION`,
   refus de `run-tests` hors `test`, `configure`, `create-experience`, avertissements `inspect`,
@@ -132,9 +134,16 @@ z = −84,5, remplacement de l'`ActiveTrain` existant), plafond de palier et rep
 possédés. `FullLoop.test.luau` vérifie aussi `TrainTier` / `TrainWagons` au démarrage et que le
 train reconstruit au départ reste suivi par la boucle complète.
 
-Limites : ces tests valident la **logique serveur** exécutée dans un faux moteur (pas de physique
-Humanoid, pas de rendu, pas de réplication, pas de `TrainRideController` ni de HUD). Ils ne
-remplacent pas un essai dans Roblox Studio ni les tests cloud (§ 6).
+`TrainClient.test.luau` (5 tests) exerce le client dans le faux moteur : `TrainRideController`
+(voiture 6 portée pendant que le train roule, marche à travers les 6 voitures, relâchement à
+l'arrivée et hors volume), 8 joueurs placés dans les 24 slots des 7 véhicules, et `TrainScreen`
+v0 (bouton, textes, phase, fermeture, cycle de vie, repli sans train). `TrainAssembly.test.luau`
+couvre aussi `CarEffects` (28 roues, émetteurs, débits, attributs). `FullLoop.test.luau` ajoute
+8 joueurs avec déconnexion du chef en trajet et le replacement d'un joueur expulsé du train.
+
+Limites : ces tests valident la **logique serveur et client simulée** exécutée dans un faux
+moteur (pas de physique Humanoid, pas de rendu, pas de réplication réelle, ni de HUD visuel). Ils
+ne remplacent pas un essai dans Roblox Studio ni les tests cloud (§ 6).
 
 ## 5. Vérification du projet
 
@@ -211,6 +220,17 @@ la phase 2).
 - Limites : coques de voitures génériques (les modèles détaillés restent à faire), statistiques
   exposées mais pas encore branchées sur la récolte, la soute ou le trajet ; pas d'écran d'achat
   de palier.
+
+**TrainScreen v0, CarEffects, TrainRideController 7 véhicules (phase 2).** Voir
+[`BLOCK_EXPRESS/TRAIN_CLIENT.md`](BLOCK_EXPRESS/TRAIN_CLIENT.md).
+
+- `TrainViewModel.test.luau` (5 tests) ; `TrainClient.test.luau` (5 tests headless) ;
+  `TrainAssembly.test.luau` (1 test CarEffects) ; `FullLoop.test.luau` (2 tests : 8 joueurs,
+  déconnexion du chef, joueur replacé dans le train).
+- Le faux moteur gère désormais `RenderStepped`, `PlayerGui`, `LocalPlayer`, `UDim2`, `Vector2`,
+  `UDim`, les classes GUI et `ParticleEmitter`.
+- Limites : pas de test visuel ni multi-clients réel dans Roblox Studio ; TrainScreen v0 en
+  lecture seule ; CarEffects sans sons.
 
 ## 6. Tests cloud via Luau Execution
 

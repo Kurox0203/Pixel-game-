@@ -14,6 +14,7 @@ local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
 local RailBuilder = require(script.Parent.Parent.World.RailBuilder)
 local TrainAssembler = require(script.Parent.Parent.Train.TrainAssembler)
 local TrainMotion = require(script.Parent.Parent.Train.TrainMotion)
+local CarEffects = require(script.Parent.Parent.Train.CarEffects)
 local TrainService = require(script.Parent.TrainService)
 local RemoteGuard = require(script.Parent.Parent.Security.RemoteGuard)
 local Validators = require(script.Parent.Parent.Security.Validators)
@@ -37,6 +38,33 @@ local ExpeditionService: Lifecycle.System = {
 }
 
 local ATTRIBUTE_SYNC_SECONDS = 0.25
+local RESEAT_DISTANCE = 30
+local RAIL_FALL_TOLERANCE = 4
+
+-- A character is supported when it is not below the track and stays within 30 studs of a RideZone.
+local function isSupportedByTrain(trainCFrame: CFrame, train: any, position: Vector3): boolean
+	if position.Y < trainCFrame.Position.Y - RAIL_FALL_TOLERANCE then
+		return false
+	end
+	local zones: { BasePart } = train.zones
+	if #zones == 0 then
+		return true
+	end
+	for _, zone in zones do
+		if zone.Parent ~= nil then
+			local localPosition = zone.CFrame:PointToObjectSpace(position)
+			local half = zone.Size * 0.5
+			if
+				math.abs(localPosition.X) <= half.X + RESEAT_DISTANCE
+				and math.abs(localPosition.Y) <= half.Y + RESEAT_DISTANCE
+				and math.abs(localPosition.Z) <= half.Z + RESEAT_DISTANCE
+			then
+				return true
+			end
+		end
+	end
+	return false
+end
 
 local function boardAllPlayers(trainCFrame: CFrame, slots: { CFrame })
 	local players = Players:GetPlayers()
@@ -61,6 +89,7 @@ ExpeditionService.init = function(context)
 	local railPath = RailPath.new({ PROTOTYPE.RailStart, PROTOTYPE.RailEnd })
 	RailBuilder.build(railPath, { parent = world.model })
 	local train = TrainAssembler.build()
+	local effects = CarEffects.new(train)
 	local motion = TrainMotion.new(railPath, train.parts)
 	local guard = RemoteGuard.new()
 	local railLength = railPath:getLength()
@@ -84,12 +113,14 @@ ExpeditionService.init = function(context)
 	context.world = world
 	context.railPath = railPath
 	context.train = train
+	context.effects = effects
 	context.motion = motion
 	context.guard = guard
 	context.stateFolder = stateFolder
 
 	local phase: Phase = "Station"
 	local countdown = 0
+	local chiefKey: string? = nil
 	local connections: { RBXScriptConnection } = {}
 
 	local api: ExpeditionApi = {
@@ -116,9 +147,12 @@ ExpeditionService.init = function(context)
 			return
 		end
 		local nextTrain = TrainAssembler.build(nil, data)
+		local nextEffects = CarEffects.new(nextTrain)
 		train = nextTrain
+		effects = nextEffects
 		motion = TrainMotion.new(railPath, nextTrain.parts)
 		context.train = nextTrain
+		context.effects = nextEffects
 		context.motion = motion
 		stateFolder:SetAttribute("TrainTier", nextTrain.stats.tier)
 		stateFolder:SetAttribute("TrainWagons", #nextTrain.cars)
@@ -152,6 +186,7 @@ ExpeditionService.init = function(context)
 			motion:moveTo(0, PROTOTYPE.TrainSpeed)
 		elseif nextPhase == "Station" then
 			stateFolder:SetAttribute("Countdown", 0)
+			chiefKey = nil
 			broadcast("Retour à la gare. Prêt pour un nouveau départ.", "gain")
 		end
 	end
@@ -165,6 +200,7 @@ ExpeditionService.init = function(context)
 			logger.warn("Rejected depart trigger: player too far", { player = player.Name })
 			return
 		end
+		chiefKey = TrainService.playerKey(player)
 		rebuildTrainFor(player)
 		setPhase("Boarding")
 	end
@@ -183,6 +219,19 @@ ExpeditionService.init = function(context)
 
 	table.insert(connections, world.departPrompt.Triggered:Connect(onDepartTriggered))
 	table.insert(connections, world.returnPrompt.Triggered:Connect(onReturnTriggered))
+	table.insert(
+		connections,
+		Players.PlayerRemoving:Connect(function(player: Player)
+			if chiefKey == nil or TrainService.playerKey(player) ~= chiefKey then
+				return
+			end
+			chiefKey = nil
+			if phase ~= "Station" then
+				logger.warn("Chief left during expedition", { phase = phase })
+				broadcast("Le chef de convoi est parti. Le voyage continue pour les passagers.", "warn")
+			end
+		end)
+	)
 
 	context.expeditionConnections = connections
 	context.setPhase = setPhase
@@ -237,6 +286,37 @@ ExpeditionService.start = function(context)
 			end
 		end
 
+		-- Server safety net: during a trip, a character under the track or more than 30 studs from
+		-- every RideZone is put back into a car slot (GDD part 1 § 4.4).
+		local livePhase: Phase = (context.expedition :: ExpeditionApi):getPhase()
+		local train: any = context.train
+		if (livePhase == "Travel" or livePhase == "Returning") and train ~= nil and #train.slots > 0 then
+			local trainCFrame = motion:getCFrame()
+			for index, player in Players:GetPlayers() do
+				local character = player.Character
+				local root = Validators.getRoot(player)
+				if character ~= nil and root ~= nil and not isSupportedByTrain(trainCFrame, train, root.Position) then
+					local slot = train.slots[(index - 1) % #train.slots + 1]
+					character:PivotTo(trainCFrame * slot)
+					root.AssemblyLinearVelocity = Vector3.zero
+					root.AssemblyAngularVelocity = Vector3.zero
+					local guard: any = context.guard
+					if guard ~= nil then
+						guard:notify(player, { text = "Replacé dans le train.", kind = "warn" })
+					end
+				end
+			end
+		end
+
+		local effects: any = context.effects
+		if effects ~= nil then
+			effects:update({
+				speed = motion:getSpeed(),
+				phase = livePhase,
+				distance = motion:getDistance(),
+			})
+		end
+
 		syncElapsed += stepDt
 		if syncElapsed >= ATTRIBUTE_SYNC_SECONDS then
 			syncElapsed = 0
@@ -268,6 +348,10 @@ ExpeditionService.stop = function(context)
 	local motion: any = context.motion
 	if motion ~= nil then
 		motion:stop()
+	end
+	local effects: any = context.effects
+	if effects ~= nil then
+		effects:stop()
 	end
 	context.logger.child("Expedition").info("Expedition system stopped")
 end

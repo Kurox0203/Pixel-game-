@@ -1,7 +1,8 @@
 --!strict
--- Client-only train ride: while the train moves, the local character inside a RideZone is
--- locked to the train frame (so nobody falls through or lags off the train). The server owns the
--- train position and all rules; this controller only changes the local character presentation.
+-- Client-only train ride (7 vehicles): while the train moves, every character inside a RideZone
+-- is carried by the train's frame delta, so players can walk freely inside and between the up to
+-- 6 cars (locomotive + 6 cars = 24 ride slots). The server owns the train position and rules;
+-- this controller only changes the local character presentation.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -13,14 +14,21 @@ export type Controller = {
 	start: (self: Controller) -> (),
 	stop: (self: Controller) -> (),
 	isLocked: (self: Controller) -> boolean,
+	getLockedZoneName: (self: Controller) -> string?,
 }
 
 local TrainRideController = {}
 
 local STOP_SECONDS_TO_RELEASE = 0.25
-local MAX_DISTANCE_FROM_TRAIN = 45
 local MOVE_EPSILON = 0.002
 local ZONE_TOLERANCE = 0.5
+
+-- Bounds of the full 7-vehicle train in train-local space (root at z = 0, 6 cars down to z = -91).
+local TRAIN_MIN_Z = -96
+local TRAIN_MAX_Z = 6
+local TRAIN_HALF_WIDTH = 12
+local TRAIN_MIN_Y = -8
+local TRAIN_MAX_Y = 30
 
 local function findCharacterRoot(): BasePart?
 	local character = player.Character
@@ -32,14 +40,6 @@ local function findCharacterRoot(): BasePart?
 		return root
 	end
 	return nil
-end
-
-local function findHumanoid(): Humanoid?
-	local character = player.Character
-	if character == nil then
-		return nil
-	end
-	return character:FindFirstChildOfClass("Humanoid")
 end
 
 -- The server mirrors the expedition phase; while it says Travel or Returning the train is moving
@@ -71,11 +71,21 @@ local function isInsideZone(zone: BasePart, position: Vector3): boolean
 		and math.abs(localPosition.Z) <= half.Z + ZONE_TOLERANCE
 end
 
+-- True when the position is still within the train volume (any car), not just near the front root.
+local function isInsideTrain(trainCFrame: CFrame, position: Vector3): boolean
+	local localPosition = trainCFrame:PointToObjectSpace(position)
+	return math.abs(localPosition.X) <= TRAIN_HALF_WIDTH
+		and localPosition.Z >= TRAIN_MIN_Z
+		and localPosition.Z <= TRAIN_MAX_Z
+		and localPosition.Y >= TRAIN_MIN_Y
+		and localPosition.Y <= TRAIN_MAX_Y
+end
+
 function TrainRideController.new(): Controller
 	local connection: RBXScriptConnection? = nil
 	local locked = false
 	local lockedCharacter: Model? = nil
-	local offset = CFrame.identity
+	local lockedZoneName: string? = nil
 	local stopSeconds = 0
 	local lastTrainCFrame: CFrame? = nil
 	local trackedTrain: Instance? = nil
@@ -87,10 +97,7 @@ function TrainRideController.new(): Controller
 		end
 		locked = false
 		lockedCharacter = nil
-		local humanoid = findHumanoid()
-		if humanoid ~= nil then
-			humanoid.PlatformStand = false
-		end
+		lockedZoneName = nil
 	end
 
 	local function step(dt: number)
@@ -117,6 +124,10 @@ function TrainRideController.new(): Controller
 		local trainCFrame = rootPart.CFrame
 		local previousCFrame = lastTrainCFrame
 		local moved = previousCFrame == nil or (trainCFrame.Position - previousCFrame.Position).Magnitude > MOVE_EPSILON
+		local delta: CFrame? = nil
+		if previousCFrame ~= nil and moved then
+			delta = trainCFrame * previousCFrame:Inverse()
+		end
 		lastTrainCFrame = trainCFrame
 
 		if moved then
@@ -132,20 +143,18 @@ function TrainRideController.new(): Controller
 		end
 
 		if locked then
-			-- Release when the train has stopped (arrival) or when the character was teleported away.
-			local tooFar = (characterRoot.Position - trainCFrame.Position).Magnitude > MAX_DISTANCE_FROM_TRAIN
+			-- Release when the train has stopped (arrival), the character left the train volume, or
+			-- the character respawned.
+			local tooFar = not isInsideTrain(trainCFrame, characterRoot.Position)
 			local characterChanged = player.Character ~= lockedCharacter
 			local arrived = stopSeconds >= STOP_SECONDS_TO_RELEASE and not isTrainTraveling()
 			if arrived or tooFar or characterChanged then
 				release()
 				return
 			end
-			characterRoot.CFrame = trainCFrame * offset
-			characterRoot.AssemblyLinearVelocity = Vector3.zero
-			characterRoot.AssemblyAngularVelocity = Vector3.zero
-			local humanoid = findHumanoid()
-			if humanoid ~= nil and not humanoid.PlatformStand then
-				humanoid.PlatformStand = true
+			-- Delta carry: characters keep walking freely inside and between the 7 vehicles.
+			if delta ~= nil then
+				characterRoot.CFrame = delta * characterRoot.CFrame
 			end
 			return
 		end
@@ -156,14 +165,10 @@ function TrainRideController.new(): Controller
 
 		for _, zone in zones do
 			if zone.Parent ~= nil and isInsideZone(zone, characterRoot.Position) then
-				offset = trainCFrame:ToObjectSpace(characterRoot.CFrame)
 				locked = true
 				lockedCharacter = player.Character
+				lockedZoneName = zone.Name
 				stopSeconds = 0
-				local humanoid = findHumanoid()
-				if humanoid ~= nil then
-					humanoid.PlatformStand = true
-				end
 				break
 			end
 		end
@@ -190,6 +195,10 @@ function TrainRideController.new(): Controller
 
 		isLocked = function(_self: Controller): boolean
 			return locked
+		end,
+
+		getLockedZoneName = function(_self: Controller): string?
+			return lockedZoneName
 		end,
 	}
 
