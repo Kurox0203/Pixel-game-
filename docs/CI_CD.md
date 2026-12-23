@@ -103,10 +103,12 @@ secret d'environnement `secrets.ROBLOX_API_KEY` résolu dans l'environnement `te
 jamais `secrets.API_KEYS`. Le CLI refuse en plus de poursuivre si `ROBLOX_ENVIRONMENT` n'est pas
 `test`, si la confirmation est absente, ou si une valeur est vide.
 
-Vérifié le 23/12/2026 sur `main` sans configuration `test` (run `51352427013`, avant le renommage
-des variables ; chemin « non configuré » re-vérifié après renommage, voir `README.md`) : CI verte,
-jobs `guard` et `test-config` verts, job `cloud-tests` ignoré (`skipped`), avis
-`Cloud tests skipped` dans le résumé, aucune publication Roblox.
+Vérifié le 23/12/2026 sur `main` sans configuration `test` : run `51352427013` avant le renommage
+des variables, puis run `51358237050` après renommage (variables `ROBLOX_TEST_*` et secret
+`ROBLOX_API_KEY` de `test` absents). Dans les deux cas : CI verte, jobs `Verify (CI)`,
+`Check dispatch guards` et `Check optional test configuration` verts, job `Cloud tests (environment
+test)` ignoré (`skipped`), avis `Cloud tests skipped` (manquant : `ROBLOX_TEST_UNIVERSE_ID`,
+`ROBLOX_TEST_PLACE_ID`, `ROBLOX_API_KEY`), aucune requête Roblox.
 
 ## 5. `prepare-release.yml`
 
@@ -139,8 +141,9 @@ Le workflow ne lit aucune variable ni aucun secret Roblox (`verify-project.luau`
 n'appelle jamais `scripts/cloud/main.luau`. `main` reste protégée : seul ce workflow possède
 `contents: write` pour cette branche de déploiement.
 
-Vérifié le 23/12/2026 sur `main` (numéro de run dans `README.md`) : CI verte, branche
-`deploy/production` créée sur le commit de `main`, aucun appel Roblox.
+Vérifié le 23/12/2026 sur `main` (run `51358237124`) : jobs `Verify (CI)` et
+`Update deploy/production branch` verts, `sha256sum -c` OK, branche `deploy/production` créée sur le
+commit `c39347a` (= `main`), aucun appel Roblox, `main` inchangée.
 
 ## 7. `publish-production.yml`
 

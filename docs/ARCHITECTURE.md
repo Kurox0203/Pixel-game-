@@ -308,11 +308,12 @@ est documenté.
 - CI GitHub Actions verte sur `main` et `develop` (jobs `Quality` et `Build (Rojo)`), branche
   `main` protégée par PR obligatoire et checks requis, sauvegarde `backup.yml` vérifiée par
   exécution manuelle (release préliminaire).
-- `cloud-tests.yml` vérifié sur GitHub Actions sans configuration `test` (run `51352427013`, puis
-  revérifié après renommage des variables) : CI verte, job `cloud-tests` ignoré (`skipped`), avis
-  « Cloud tests skipped », aucune requête Roblox.
-- `prepare-deployment.yml` vérifié sur GitHub Actions : branche `deploy/production` créée sur le
-  commit de `main` vérifié par la CI, aucun appel Roblox, `main` inchangée.
+- `cloud-tests.yml` vérifié sur GitHub Actions sans configuration `test` (runs `51352427013` puis
+  `51358237050` après renommage des variables) : CI verte, job `cloud-tests` ignoré (`skipped`),
+  avis « Cloud tests skipped », aucune requête Roblox.
+- `prepare-deployment.yml` vérifié sur GitHub Actions (run `51358237124`) : branche
+  `deploy/production` créée sur le commit de `main` vérifié par la CI, aucun appel Roblox, `main`
+  inchangée.
 - Non vérifié en conditions réelles : appels Open Cloud (aucune clé API ni ID de test fournis),
   exécution Luau Execution, exécution réelle de `cloud-tests.yml` avec un lieu de test, publication
   réelle via `publish-production.yml` (et `prepare-release.yml`). Voir `docs/TESTING.md` et
