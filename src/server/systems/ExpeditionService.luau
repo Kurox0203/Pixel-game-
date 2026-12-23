@@ -184,6 +184,12 @@ ExpeditionService.init = function(context)
 				event.reset()
 			end
 			broadcast(string.format("Embarquement ! Départ dans %d s.", PROTOTYPE.BoardingSeconds), "info")
+			local quest: any = context.quest
+			if quest ~= nil then
+				for _, player in Players:GetPlayers() do
+					quest.onBoarded(player)
+				end
+			end
 		elseif nextPhase == "Travel" then
 			stateFolder:SetAttribute("Countdown", 0)
 			motion:moveTo(railLength, TrainRules.effectiveSpeed(PROTOTYPE.TrainSpeed, train.stats.travelFactor))
@@ -202,6 +208,12 @@ ExpeditionService.init = function(context)
 			stateFolder:SetAttribute("Countdown", 0)
 			chiefKey = nil
 			broadcast("Retour à la gare. Prêt pour un nouveau départ.", "gain")
+			local quest: any = context.quest
+			if quest ~= nil then
+				for _, player in Players:GetPlayers() do
+					quest.onExpeditionCompleted(player)
+				end
+			end
 		end
 	end
 
