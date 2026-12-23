@@ -6,11 +6,13 @@
 | --- | --- | --- |
 | `main` | Version stable, base des publications et sauvegardes | Protégée : PR obligatoire, checks CI verts, pas de force-push |
 | `develop` | Intégration continue | CI à chaque push |
+| `deploy/production` | Déploiement préparé : pointeur vers un commit vérifié de `main` | Mise à jour uniquement par `prepare-deployment.yml` ; jamais fusionnée dans `main` |
 | `feat/<sujet>`, `fix/<sujet>`, `chore/<sujet>` | Travail en cours | Fusion par PR vers `develop` |
 
 Cycle : branche de fonctionnalité → PR vers `develop` (CI) → PR `develop` → `main` (CI) → version
 stable. Après chaque étape structurante de l'infrastructure, un commit stable est conservé sur
-`develop`, puis fusionné sur `main`.
+`develop`, puis fusionné sur `main`. Avant une publication, `prepare-deployment.yml` exécuté sur
+`main` pointe `deploy/production` sur le commit vérifié par la CI.
 
 Messages de commit : impératif court, orienté intention (par exemple « Add Open Cloud Luau Execution
 client » ou « Harden production publish guards »). Chaque commit sur `main` correspond à un état
@@ -56,7 +58,8 @@ sha256sum -c SHA256SUMS
 Chaque sauvegarde contient le lieu compilé, le lieu de test, les sommes SHA-256 et le commit exact.
 La source est archivée par GitHub sous forme des archives du tag. Pour restaurer une sauvegarde :
 télécharger les fichiers de la release, vérifier `SHA256SUMS`, et si besoin republier via le
-workflow de production avec `release_ref` = tag de sauvegarde.
+workflow de production avec `release_ref` = tag de sauvegarde (ou lancer `prepare-deployment.yml`
+sur le commit voulu puis publier avec `release_ref` vide, qui utilise `deploy/production`).
 
 Note : GitHub peut désactiver un workflow planifié après 60 jours sans activité dans le dépôt.
 Relancer `backup.yml` manuellement (ou pousser un commit) réactive la planification.
@@ -74,7 +77,8 @@ Vérifié le 23/12/2026 par exécution manuelle sur `main` (run `51347609421`) :
 
 ### 5.2 Publication Roblox (mauvaise version publiée)
 
-Utiliser `publish-production.yml` avec `release_ref` :
+Utiliser `publish-production.yml` avec `release_ref` (si `release_ref` est vide, le workflow publie
+`deploy/production` ; pour un retour arrière, renseignez le tag de sauvegarde) :
 
 1. identifier un tag de sauvegarde `backup-...` antérieur (ou un tag `vX.Y.Z` / commit sain) ;
 2. Actions → **Publish production** → *Run workflow* sur `main` avec :
@@ -111,7 +115,10 @@ la documentation ne garantit pas son effet sur la version en ligne : elle n'est 
   `scripts/verify-project.luau`).
 - Environnement de test : publication du lieu de test uniquement via `cloud-tests.yml`, manuel,
   confirmation `PUBLISH-TEST`.
+- Déploiement préparé : `prepare-deployment.yml` manuel sur `main` ; met à jour la branche
+  `deploy/production` après CI complète, sans aucune publication Roblox et sans modifier `main`.
 - Production : `publish-production.yml` uniquement, manuel, environnement `production` avec
-  approbateurs requis, confirmation `PUBLISH-PRODUCTION`, CI complète sur la référence publiée,
-  vérification des sommes SHA-256.
+  approbateurs requis, confirmation `PUBLISH-PRODUCTION`, contrôle de la configuration
+  (`ROBLOX_PRODUCTION_*` et `ROBLOX_API_KEY`), CI complète sur la référence publiée
+  (`deploy/production` par défaut, ou `release_ref`), vérification des sommes SHA-256.
 - Une Release GitHub brouillon n'est jamais publiée automatiquement.

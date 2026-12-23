@@ -41,7 +41,7 @@ Assertions disponibles (`tests/framework/Test.luau`) : `test`, `equal`, `notEqua
 `isFalse`, `isNil`, `deepEqual` (compare récursivement tables et clés, avec détection de cycles),
 `throws` (retourne le message d'erreur). Un échec capture la trace (`debug.traceback`).
 
-Couverture actuelle (61 tests au 23/12/2026) :
+Couverture actuelle (62 tests au 23/12/2026) :
 
 - `Logger.test` : filtrage par niveau, scopes enfants, format déterministe, cycles.
 - `Signal.test` : ordre, `Disconnect`, `Once`, déconnexion pendant `Fire`, `DisconnectAll`.
@@ -54,7 +54,8 @@ Couverture actuelle (61 tests au 23/12/2026) :
   fuite de clé, validation des chemins.
 - `Manifest.test` : manifeste JSON, format `sha256sum -c`, SHA-256 connu, écriture de fichiers.
 - `Cli.test` : aide, erreurs d'environnement, confirmations `PUBLISH-TEST`/`PUBLISH-PRODUCTION`,
-  refus de `run-tests` hors `test`, `configure`, `create-experience`, avertissements `inspect`.
+  refus de `run-tests` hors `test`, `configure`, `create-experience`, avertissements `inspect`,
+  rapport d'erreur (`state: ERROR` + logs) écrit quand la publication de `run-tests` échoue.
 
 Ajouter un test : copier `templates/test-unit.test.luau` vers `tests/unit/<Nom>.test.luau` et adapter
 le `require`. Pour tester du code qui appelle le réseau, injecter un transport factice comme dans
@@ -85,7 +86,7 @@ Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le dé
 
 ## 4. Vérification du projet
 
-`scripts/verify-project.luau` (142 contrôles) échoue si :
+`scripts/verify-project.luau` (160 contrôles) échoue si :
 
 - un fichier requis manque (`rokit.toml`, workflows, projets Rojo, points d'entrée…) ;
 - `VERSION` n'est pas au format `x.y.z` ou diverge de `wally.toml` ;
@@ -100,9 +101,13 @@ Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le dé
   d'appel CI préalable, de vérification `sha256sum`, ou appel du CLI Open Cloud depuis `backup.yml`
   ou `prepare-release.yml` ;
 - la séparation test/production est affaiblie : `ci.yml` ne doit dépendre d'aucune variable ni
-  secret Roblox ; `cloud-tests.yml` doit lire uniquement `ROBLOX_TEST_*`, ne jamais lire les noms
-  de production ni `secrets.API_KEYS`, et ignorer le job cloud quand la configuration manque ;
-  `publish-production.yml` ne doit jamais lire de configuration `ROBLOX_TEST_*` ; `backup.yml` et
+  secret Roblox ; `cloud-tests.yml` doit lire uniquement `vars.ROBLOX_TEST_*` et
+  `secrets.ROBLOX_API_KEY`, ne jamais lire de variable `ROBLOX_PRODUCTION_*` ni
+  `secrets.API_KEYS`, et ignorer le job cloud quand la configuration manque ;
+  `publish-production.yml` doit lire `vars.ROBLOX_PRODUCTION_*` et `secrets.ROBLOX_API_KEY`,
+  utiliser `deploy/production` par défaut, ne jamais lire de configuration `ROBLOX_TEST_*` ni
+  `secrets.API_KEYS` ; `prepare-deployment.yml` doit être manuel, appeler `ci.yml`, mettre à jour
+  `deploy/production` et ne lire aucune variable ni secret Roblox ; `backup.yml` et
   `prepare-release.yml` ne doivent lire aucune variable ni secret Roblox.
 
 Le fichier lui-même est exclu de l'analyse de secrets (il contient les motifs de détection).
@@ -112,10 +117,11 @@ Le fichier lui-même est exclu de l'analyse de secrets (il contient les motifs d
 ### Prérequis facultatif
 
 Sans expérience de test séparée, `cloud-tests.yml` reste utilisable : il exécute la CI, constate
-que `vars.ROBLOX_TEST_UNIVERSE_ID`, `vars.ROBLOX_TEST_PLACE_ID` ou `secrets.ROBLOX_TEST_API_KEY`
-manquent, affiche « Cloud tests skipped » dans le résumé et s'arrête sans aucune requête Roblox ni
-identifiant inventé. Pour activer les tests cloud plus tard : créer une expérience de test
-séparée, puis ajouter ces trois valeurs dans l'environnement GitHub `test` (`docs/SETUP.md` § 4-5).
+que `vars.ROBLOX_TEST_UNIVERSE_ID`, `vars.ROBLOX_TEST_PLACE_ID` ou le secret d'environnement
+`secrets.ROBLOX_API_KEY` manquent, affiche « Cloud tests skipped » dans le résumé et s'arrête sans
+aucune requête Roblox ni identifiant inventé. Pour activer les tests cloud plus tard : créer une
+expérience de test séparée, puis ajouter ces trois valeurs dans l'environnement GitHub `test`
+(secret `ROBLOX_API_KEY` défini dans `test`, jamais au niveau du dépôt ; `docs/SETUP.md` § 4-5).
 
 ### Fonctionnement
 
@@ -152,8 +158,12 @@ séparée, puis ajouter ces trois valeurs dans l'environnement GitHub `test` (`d
    - `cloud-tests.log` : métadonnées + logs de la tâche ;
    - `cloud-test-report.json` : environnement, IDs, version du lieu, `taskPath`, `state`, `error`,
      `summary`, `logs`, date de génération.
+   - Si la publication ou la création de tâche échoue avant la fin, le CLI écrit quand même ces deux
+     fichiers avec `state: "ERROR"`, `error.code: "CLI_ERROR"` et le message ; `cloud-tests.log`
+     contient la ligne `error=...`.
 
-6. Le job téléverse `build/reports` en artefact `cloud-test-report` avec `if: always()`.
+6. Le job écrit un résumé dans `GITHUB_STEP_SUMMARY` (état, version, tests passés/échoués, erreur)
+   puis téléverse `build/reports` en artefact `cloud-test-report` avec `if: always()`.
 7. Code de sortie : 0 seulement si `state == "COMPLETE"`, résumé présent et `failed == 0`.
 
 ### Suites fournies
@@ -192,7 +202,8 @@ suites ne sont **pas** dans le lieu de production (`default.project.json`).
 - Les modifications du DataModel faites par la tâche ne persistent pas ; les valeurs non JSON
   reviennent à `null`.
 - Les tests cloud publient le lieu de **test** : ne les lancez jamais avec des secrets de production
-  (le CLI refuserait, mais vérifiez aussi les valeurs `ROBLOX_TEST_*` de l'environnement `test`).
+  (le CLI refuserait, mais vérifiez aussi les valeurs `ROBLOX_TEST_*` et le secret `ROBLOX_API_KEY`
+  définis dans l'environnement `test`, jamais au niveau du dépôt).
 
 ### Déboguer un échec cloud
 

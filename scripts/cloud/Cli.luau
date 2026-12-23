@@ -343,8 +343,22 @@ local function writeReports(reportDir, report, logs)
 			.. tostring(report.taskPath)
 			.. " state="
 			.. tostring(report.state),
-		"",
 	}
+	if type(report.error) == "table" and (report.error.code ~= nil or report.error.message ~= nil) then
+		table.insert(logLines, "error=" .. tostring(report.error.code) .. " message=" .. tostring(report.error.message))
+	end
+	if type(report.summary) == "table" then
+		table.insert(
+			logLines,
+			string.format(
+				"summary=passed:%s failed:%s total:%s",
+				tostring(report.summary.passed),
+				tostring(report.summary.failed),
+				tostring(report.summary.total)
+			)
+		)
+	end
+	table.insert(logLines, "")
 	for _, line in logs do
 		table.insert(logLines, line)
 	end
@@ -373,77 +387,102 @@ local function commandRunTests(flags, env, options)
 		error("Refusing to update the test place without explicit confirmation. Pass --confirm PUBLISH-TEST", 0)
 	end
 
-	local client = buildClient(env, options)
-	local contents = Files.readBytes(file)
-
-	options.stdout(string.format("Publishing test build to test place %s (universe %s)...", placeId, universeId))
-	local published = client:publishPlace(universeId, placeId, contents, {
-		versionType = "Published",
-		fileName = file,
-	})
-	options.stdout(string.format("Test place version: %d", published.versionNumber))
-
-	local taskResult = client:runLuauTask({
-		universeId = universeId,
-		placeId = placeId,
-		versionId = tostring(published.versionNumber),
-		script = Cli.CLOUD_TEST_TASK_SCRIPT,
-		timeout = timeout,
-		pollInterval = pollInterval,
-		maxWaitSeconds = timeoutSeconds + 60,
-	})
-
-	local logs = taskResult.logs or {}
-	for _, line in logs do
-		options.stdout(line)
-	end
-
-	local summary = taskResult.result
 	local report = {
 		environment = environment,
 		universeId = tonumber(universeId),
 		placeId = tonumber(placeId),
-		placeVersion = published.versionNumber,
-		taskPath = taskResult.path,
-		state = taskResult.state,
-		error = taskResult.error,
-		summary = summary,
-		logs = logs,
+		placeVersion = nil,
+		taskPath = nil,
+		state = "ERROR",
+		error = nil,
+		summary = nil,
+		logs = {},
 		generatedAt = Files.isoNow(),
 	}
-	writeReports(reportDir, report, logs)
+	local persisted = false
+	local function persistReport()
+		report.generatedAt = Files.isoNow()
+		writeReports(reportDir, report, report.logs or {})
+		persisted = true
+	end
 
-	if taskResult.state ~= "COMPLETE" then
-		local errorInfo = taskResult.error or {}
-		error(
-			string.format(
-				"Luau execution task finished with state %s (%s: %s). Logs were written to %s/cloud-tests.log",
-				tostring(taskResult.state),
-				tostring(errorInfo.code),
-				tostring(errorInfo.message),
-				reportDir
-			),
-			0
-		)
+	local ok, failure = pcall(function()
+		local client = buildClient(env, options)
+		local contents = Files.readBytes(file)
+
+		options.stdout(string.format("Publishing test build to test place %s (universe %s)...", placeId, universeId))
+		local published = client:publishPlace(universeId, placeId, contents, {
+			versionType = "Published",
+			fileName = file,
+		})
+		report.placeVersion = published.versionNumber
+		options.stdout(string.format("Test place version: %d", published.versionNumber))
+
+		local taskResult = client:runLuauTask({
+			universeId = universeId,
+			placeId = placeId,
+			versionId = tostring(published.versionNumber),
+			script = Cli.CLOUD_TEST_TASK_SCRIPT,
+			timeout = timeout,
+			pollInterval = pollInterval,
+			maxWaitSeconds = timeoutSeconds + 60,
+		})
+
+		local logs = taskResult.logs or {}
+		for _, line in logs do
+			options.stdout(line)
+		end
+
+		report.taskPath = taskResult.path
+		report.state = taskResult.state
+		report.error = taskResult.error
+		report.summary = taskResult.result
+		report.logs = logs
+		persistReport()
+
+		if taskResult.state ~= "COMPLETE" then
+			local errorInfo = taskResult.error or {}
+			error(
+				string.format(
+					"Luau execution task finished with state %s (%s: %s). Logs were written to %s/cloud-tests.log",
+					tostring(taskResult.state),
+					tostring(errorInfo.code),
+					tostring(errorInfo.message),
+					reportDir
+				),
+				0
+			)
+		end
+		local summary = report.summary
+		if type(summary) ~= "table" or type(summary.failed) ~= "number" or type(summary.passed) ~= "number" then
+			error(
+				"Luau execution task completed but returned no test summary. Check the return value of CloudTests.Run and the logs in "
+					.. reportDir,
+				0
+			)
+		end
+		if summary.failed > 0 then
+			error(
+				string.format(
+					"Cloud tests failed: %d passed, %d failed. Report: %s/cloud-test-report.json",
+					summary.passed,
+					summary.failed,
+					reportDir
+				),
+				0
+			)
+		end
+	end)
+
+	if not ok then
+		if not persisted then
+			report.error = { code = "CLI_ERROR", message = tostring(failure) }
+			persistReport()
+		end
+		error(failure, 0)
 	end
-	if type(summary) ~= "table" or type(summary.failed) ~= "number" or type(summary.passed) ~= "number" then
-		error(
-			"Luau execution task completed but returned no test summary. Check the return value of CloudTests.Run and the logs in "
-				.. reportDir,
-			0
-		)
-	end
-	if summary.failed > 0 then
-		error(
-			string.format(
-				"Cloud tests failed: %d passed, %d failed. Report: %s/cloud-test-report.json",
-				summary.passed,
-				summary.failed,
-				reportDir
-			),
-			0
-		)
-	end
+
+	local summary = report.summary
 	options.stdout(
 		string.format(
 			"Cloud tests passed: %d passed, %d failed (%d suites). Report: %s/cloud-test-report.json",

@@ -1,9 +1,9 @@
 name: Cloud tests (Luau Execution)
 
 # Optional workflow: it only talks to Roblox when the GitHub environment "test" has its own
-# test configuration (ROBLOX_TEST_UNIVERSE_ID, ROBLOX_TEST_PLACE_ID, ROBLOX_TEST_API_KEY).
-# While no separate test experience exists, the dispatch still runs CI and then skips cloud
-# tests with a notice. It never reads production variables or secrets.
+# test configuration (vars.ROBLOX_TEST_UNIVERSE_ID, vars.ROBLOX_TEST_PLACE_ID and the
+# environment secret ROBLOX_API_KEY). While no separate test experience exists, the dispatch
+# still runs CI and then skips cloud tests with a notice. It never reads production variables.
 
 on:
   workflow_dispatch:
@@ -60,12 +60,12 @@ jobs:
         env:
           TEST_UNIVERSE_ID: ${{ vars.ROBLOX_TEST_UNIVERSE_ID }}
           TEST_PLACE_ID: ${{ vars.ROBLOX_TEST_PLACE_ID }}
-          TEST_API_KEY: ${{ secrets.ROBLOX_TEST_API_KEY }}
+          TEST_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
         run: |
           missing=""
           if [ -z "$TEST_UNIVERSE_ID" ]; then missing="$missing ROBLOX_TEST_UNIVERSE_ID"; fi
           if [ -z "$TEST_PLACE_ID" ]; then missing="$missing ROBLOX_TEST_PLACE_ID"; fi
-          if [ -z "$TEST_API_KEY" ]; then missing="$missing ROBLOX_TEST_API_KEY"; fi
+          if [ -z "$TEST_API_KEY" ]; then missing="$missing ROBLOX_API_KEY"; fi
           if [ -n "$missing" ]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Cloud tests skipped: the test environment is not configured. Missing:${missing}. Nothing was sent to Roblox."
@@ -105,7 +105,7 @@ jobs:
         run: sha256sum -c SHA256SUMS
       - name: Publish test build and run Luau Execution tests
         env:
-          ROBLOX_API_KEY: ${{ secrets.ROBLOX_TEST_API_KEY }}
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
           ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_TEST_UNIVERSE_ID }}
           ROBLOX_PLACE_ID: ${{ vars.ROBLOX_TEST_PLACE_ID }}
           ROBLOX_ENVIRONMENT: test
@@ -116,6 +116,20 @@ jobs:
             --timeout 240s \
             --poll-interval 3 \
             --report-dir build/reports
+      - name: Write cloud test summary
+        if: always()
+        run: |
+          {
+            echo "### Cloud tests (environment test)"
+            echo ""
+            if [ -f build/reports/cloud-test-report.json ]; then
+              python3 -c 'import json,sys; r=json.load(open(sys.argv[1], encoding="utf-8")); s=r.get("summary") or {}; e=r.get("error") or {}; print("- State: `%s`" % r.get("state")); print("- Test place version: `%s`" % r.get("placeVersion")); print("- Tests: %s passed, %s failed" % (s.get("passed", 0), s.get("failed", 0)) if s else "- Tests: no summary"); print("- Error: `%s` - %s" % (e.get("code"), e.get("message"))) if e else None' build/reports/cloud-test-report.json
+              echo ""
+              echo "Logs and JSON report are kept in the \`cloud-test-report\` artifact of this run."
+            else
+              echo "No report file was produced. Check the log of the previous step."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
       - name: Upload cloud test report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

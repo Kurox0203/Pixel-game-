@@ -73,17 +73,19 @@ N'utilisez jamais l'expérience de production comme cible de test.
 3. Mettez l'expérience de test en **privé** : onglet **Settings / Basic Info** de l'expérience,
    section de visibilité (« Private » / « Playability »). Vérifiez ensuite avec `inspect` (le CLI
    avertit si la visibilité du univers de test n'est pas `PRIVATE`).
-4. Ajoutez ensuite les variables et le secret `ROBLOX_TEST_*` dans l'environnement GitHub `test`
-   (§ 5) et créez une clé API limitée à cette seule expérience (§ 6).
+4. Ajoutez ensuite les variables `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` et le secret
+   `ROBLOX_API_KEY` dans l'environnement GitHub `test` (§ 5), puis créez une clé API limitée à
+   cette seule expérience (§ 6).
 
 Note : le build `test-place.rbxl` du lieu de test n'est jamais envoyé à l'expérience de production ;
-les secrets sont séparés par environnement GitHub et les noms de variables du test sont préfixés
-`ROBLOX_TEST_`.
+les variables du test sont préfixées `ROBLOX_TEST_` et le secret `ROBLOX_API_KEY` est défini
+séparément dans chaque environnement GitHub (`test` et `production`).
 
-### Option CLI — créer une expérience (endpoint expérimental)
+### Option CLI — créer une expérience
 
-L'API officielle documente `POST /universes/v1/universes/create` comme **expérimentale**. Le CLI
-l'utilise avec `isPublish: false` (expérience non publiée).
+La documentation Open Cloud (page Universes, vérifiée le 23/12/2026) documente
+`POST /universes/v1/universes/create` ; l'OpenAPI le classait **expérimental** et le comportement
+réel n'a pas été testé ici. Le CLI l'utilise avec `isPublish: false` (expérience non publiée).
 
 1. Créez une clé API utilisateur (pas groupe) avec le scope `universe:write` et l'accès à la
    création d'expériences.
@@ -95,9 +97,10 @@ l'utilise avec `isPublish: false` (expérience non publiée).
    unset ROBLOX_API_KEY
    ```
 
-3. Le CLI affiche `ROBLOX_UNIVERSE_ID=...` et `ROBLOX_PLACE_ID=...`. Vérifiez dans le Creator
-   Dashboard que l'expérience créée est privée. En cas d'échec de l'endpoint expérimental, créez
-   l'expérience dans le Creator Dashboard.
+3. Le CLI affiche l'Universe ID et le Place ID créés. Reportez-les dans
+   `ROBLOX_TEST_UNIVERSE_ID` et `ROBLOX_TEST_PLACE_ID`. Vérifiez dans le Creator Dashboard que
+   l'expérience créée est privée. En cas d'échec de l'endpoint, créez l'expérience dans le
+   Creator Dashboard.
 
 ## 5. Environnements GitHub et secrets
 
@@ -123,15 +126,20 @@ Settings → Environments → **New environment** → nom `test` :
   - `ROBLOX_TEST_UNIVERSE_ID` — Universe ID de l'expérience de test séparée ;
   - `ROBLOX_TEST_PLACE_ID` — Place ID du lieu de test.
 - **Environment secrets** :
-  - `ROBLOX_TEST_API_KEY` — clé API dédiée au test (voir § 6).
+  - `ROBLOX_API_KEY` — clé API dédiée au test (voir § 6), valeur distincte de celle de
+    `production`.
 - Pas d'approbateur requis nécessaire : le workflow `cloud-tests` est déjà manuel et exige la
   confirmation `PUBLISH-TEST`.
 
 Cet environnement est **facultatif**. Tant que ces trois valeurs manquent, `cloud-tests.yml`
 exécute la CI puis affiche « Cloud tests skipped » et s'arrête sans aucun appel Roblox. Les noms
-sont préfixés `ROBLOX_TEST_` pour que le workflow de test ne puisse jamais reprendre, par repli,
-des variables de production (`ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID`) ou le secret
-`ROBLOX_API_KEY`. Ne mettez jamais les IDs de production dans les variables `ROBLOX_TEST_*`.
+des variables sont préfixés `ROBLOX_TEST_` pour que le workflow de test ne puisse jamais
+reprendre des variables de production (`ROBLOX_PRODUCTION_*`). Ne mettez jamais les IDs de
+production dans les variables `ROBLOX_TEST_*`.
+
+Le secret s'appelle `ROBLOX_API_KEY` dans les deux environnements : GitHub le résout dans
+l'environnement du job (`test` ou `production`). Ne créez jamais de secret **de dépôt** nommé
+`ROBLOX_API_KEY` : GitHub l'utiliserait par repli dans un environnement qui n'en définit pas.
 
 ### Environnement `production`
 
@@ -141,16 +149,19 @@ Settings → Environments → **New environment** → nom `production` :
 - **Required reviewers** : ajoutez votre compte (un seul approbateur suffit ; « Prevent self-review »
   est optionnel et n'a de sens qu'avec plusieurs personnes).
 - **Environment variables** (les IDs ne sont pas secrets) :
-  - `ROBLOX_UNIVERSE_ID` — Universe ID de l'expérience de production ;
-  - `ROBLOX_PLACE_ID` — Place ID du lieu de production.
+  - `ROBLOX_PRODUCTION_UNIVERSE_ID` — Universe ID de l'expérience de production ;
+  - `ROBLOX_PRODUCTION_PLACE_ID` — Place ID du lieu de production.
 - **Environment secrets** :
   - `ROBLOX_API_KEY` — clé API dédiée à la production (voir § 6).
 
-`publish-production.yml` lit `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` et
-`secrets.ROBLOX_API_KEY` dans l'environnement `production`. En attendant la création du secret
-d'environnement de production, il accepte le secret de dépôt `API_KEYS` comme repli temporaire. Le
-workflow de test ne lit que `ROBLOX_TEST_*` et n'utilise jamais ce repli. Supprimez `API_KEYS` dès
-que les secrets d'environnement sont en place.
+`publish-production.yml` lit uniquement `vars.ROBLOX_PRODUCTION_UNIVERSE_ID`,
+`vars.ROBLOX_PRODUCTION_PLACE_ID` et `secrets.ROBLOX_API_KEY` dans l'environnement `production`.
+Une étape « Check production configuration » refuse de continuer si l'un des trois manque (sans
+afficher les valeurs) ; rien n'est publié dans ce cas.
+
+L'ancien secret de dépôt `API_KEYS` n'est plus lu par aucun workflow. Si vous l'utilisiez,
+copiez sa valeur dans le secret d'environnement `ROBLOX_API_KEY` de `production`, vérifiez, puis
+supprimez `API_KEYS` (il est visible par tous les workflows du dépôt).
 
 Ne créez pas les clés API au niveau du dépôt : elles seraient accessibles à tous les workflows.
 
@@ -159,11 +170,16 @@ Ne créez pas les clés API au niveau du dépôt : elles seraient accessibles à
 Sur un dépôt privé sans environnements, le job qui référence `environment: production` ne
 fonctionne pas. Pour un usage privé :
 
-1. créez les variables de dépôt `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` (production) et le secret
-   de dépôt `ROBLOX_API_KEY` ; pour les tests cloud, créez aussi `ROBLOX_TEST_UNIVERSE_ID`,
-   `ROBLOX_TEST_PLACE_ID` et le secret `ROBLOX_TEST_API_KEY` (mêmes noms préfixés) ;
+1. créez les variables de dépôt `ROBLOX_PRODUCTION_UNIVERSE_ID`, `ROBLOX_PRODUCTION_PLACE_ID`
+   (et `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` pour les tests cloud) ainsi que le
+   secret de dépôt `ROBLOX_API_KEY` ;
 2. retirez les lignes `environment: test` et `environment: production` des workflows
    `cloud-tests.yml` et `publish-production.yml`.
+
+Sans environnements, les deux workflows lisent le même secret de dépôt `ROBLOX_API_KEY` : la
+séparation des clés entre test et production n'est alors plus assurée (une clé de production
+limitée à l'univers de production ne fonctionnera pas sur le lieu de test). Ce repli n'est
+acceptable que si vous acceptez ce partage ou si vous n'utilisez pas `cloud-tests`.
 
 Il reste : déclenchement manuel uniquement, CI complète obligatoire, confirmation typée
 `PUBLISH-PRODUCTION` ou `PUBLISH-TEST`, refus de l'environnement `test` pour la production.
@@ -177,7 +193,7 @@ Créez les clés dans le Creator Dashboard → **API Keys** (documentation :
 de groupe ne peuvent pas recevoir la permission de publication utilisée par les guides Roblox).
 Une clé n'est affichée qu'une fois : copiez-la directement dans le secret GitHub correspondant.
 
-### Clé `test-ci` (secret `ROBLOX_TEST_API_KEY` de l'environnement `test`, facultatif)
+### Clé `test-ci` (secret `ROBLOX_API_KEY` de l'environnement `test`, facultatif)
 
 Accès limité à l'**expérience de test** uniquement. Scopes :
 
@@ -213,7 +229,10 @@ portée par univers et par scopes.
 
 1. **CI** : poussez une modification sur `develop` (ou lancez `CI` manuellement). Les jobs
    `Quality` et `Build` doivent passer.
-2. **Inspection Open Cloud** (facultatif, local ou via un job manuel) : exportez les variables de
+2. **Déploiement préparé** : Actions → **Prepare deployment (separate branch)** → *Run workflow*
+   sur `main`. La CI complète tourne, puis la branche `deploy/production` pointe sur le commit
+   vérifié. Rien n'est publié sur Roblox et `main` n'est pas modifiée.
+3. **Inspection Open Cloud** (facultatif, local ou via un job manuel) : exportez les variables de
    l'environnement de test et lancez :
 
    ```bash
@@ -222,18 +241,21 @@ portée par univers et par scopes.
 
    Attendu : `Environment: test`, `visibility=PRIVATE` (sinon avertissement), noms du univers et du
    lieu. Une erreur HTTP 401/403 indique une clé ou des scopes incorrects ; 404 indique un ID erroné.
-3. **Tests cloud (facultatifs, après création de l'expérience de test)** : Actions → **Cloud tests
+4. **Tests cloud (facultatifs, après création de l'expérience de test)** : Actions → **Cloud tests
    (Luau Execution)** → *Run workflow* sur `main` → confirmation `PUBLISH-TEST`. Sans configuration
    `test`, le run vérifie la CI puis affiche « Cloud tests skipped » sans appel Roblox. Avec la
    configuration, le workflow publie `test-place.rbxl` dans le lieu de test, lance Luau Execution,
    puis archive `cloud-test-report` (logs + rapport JSON).
-4. **Sauvegarde** : Actions → **Automatic backup** → *Run workflow* sur `main`. Vérifiez la
+5. **Sauvegarde** : Actions → **Automatic backup** → *Run workflow* sur `main`. Vérifiez la
    prérelease `backup-AAAAMMJJ-HHMMSS` dans Releases.
-5. **Release brouillon** : Actions → **Prepare release (draft only)**. Un brouillon `v0.1.0` est créé
+6. **Release brouillon** : Actions → **Prepare release (draft only)**. Un brouillon `v0.1.0` est créé
    avec les artefacts. Ne le publiez pas encore.
-6. **Publication production** : après avoir vérifié le lieu de test et le brouillon de release,
-   Actions → **Publish production** → confirmation `PUBLISH-PRODUCTION` → approuvez le job dans
+7. **Publication production** : après avoir vérifié le lieu de test et le brouillon de release,
+   Actions → **Publish production** → *Run workflow* sur `main`, `confirmation` =
+   `PUBLISH-PRODUCTION`, `release_ref` vide (utilise `deploy/production`) → approuvez le job dans
    l'environnement `production`. Le log indique la version publiée (`version N`).
+
+Depuis un téléphone, voir `docs/CI_CD.md` § 11 (« Lancer les workflows depuis GitHub mobile »).
 
 ## 8. Rotation et hygiène des secrets
 

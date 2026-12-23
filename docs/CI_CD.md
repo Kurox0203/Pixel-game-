@@ -7,12 +7,13 @@
 | `ci.yml` | `push` (`main`, `develop`), `pull_request`, `workflow_dispatch`, `workflow_call` | `quality`, `build` | `contents: read` | Non |
 | `cloud-tests.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml`), `guard`, `test-config` (environnement `test`), `cloud-tests` (environnement `test`, seulement si configuré) | `contents: read` | Lieu de **test** uniquement, et seulement si l'environnement `test` est configuré, avec confirmation `PUBLISH-TEST` |
 | `prepare-release.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml`), `draft-release` | job `draft-release` : `contents: write` | Non (Release GitHub **brouillon**) |
-| `publish-production.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml` avec `release_ref`), `publish` (environnement `production`) | `contents: read` | Oui, après CI, approbation et confirmation `PUBLISH-PRODUCTION` |
+| `prepare-deployment.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml`), `prepare-branch` | job `prepare-branch` : `contents: write` | Non (met à jour la branche `deploy/production`) |
+| `publish-production.yml` | `workflow_dispatch` uniquement | `verify` (appelle `ci.yml` avec `release_ref` ou `deploy/production`), `publish` (environnement `production`) | `contents: read` | Oui, après CI, approbation, contrôle de configuration et confirmation `PUBLISH-PRODUCTION` |
 | `backup.yml` | `schedule` (03:17 UTC chaque jour) + `workflow_dispatch` | `backup` | job `backup` : `contents: write` | Non |
 
-Les workflows de publication, release et sauvegarde vérifient que `GITHUB_REF` vaut `refs/heads/main`
-(la sauvegarde et les releases doivent partir de `main` ; `publish-production` accepte une autre
-référence via l'entrée `release_ref`).
+Les workflows de publication, release, déploiement préparé et sauvegarde vérifient que `GITHUB_REF`
+vaut `refs/heads/main` (la sauvegarde et les releases doivent partir de `main` ;
+`publish-production` accepte une autre référence via l'entrée `release_ref`).
 
 ## 2. Action composite `.github/actions/setup`
 
@@ -73,7 +74,7 @@ l'environnement GitHub `test` possède sa propre configuration.
    tests mock, builds et artefact `build`. C'est vrai même sans configuration de test.
 2. `guard` vérifie `GITHUB_REF == refs/heads/main` puis `confirmation == PUBLISH-TEST`.
 3. `test-config` (environnement `test`) vérifie la présence de `vars.ROBLOX_TEST_UNIVERSE_ID`,
-   `vars.ROBLOX_TEST_PLACE_ID` et `secrets.ROBLOX_TEST_API_KEY`. S'il en manque un, le job écrit
+   `vars.ROBLOX_TEST_PLACE_ID` et `secrets.ROBLOX_API_KEY`. S'il en manque un, le job écrit
    l'avis `Cloud tests skipped` dans le résumé et le job `cloud-tests` est ignoré : le run réussit,
    aucun fichier n'est publié et aucune requête Roblox n'est envoyée. Aucun identifiant n'est
    inventé ou repris d'un autre environnement.
@@ -91,17 +92,21 @@ l'environnement GitHub `test` possède sa propre configuration.
      --report-dir build/reports
    ```
 
-5. téléverse `build/reports` (artefact `cloud-test-report`, 14 jours) même en cas d'échec.
+5. écrit un résumé dans `GITHUB_STEP_SUMMARY` (état, version publiée, tests passés/échoués, erreur
+   éventuelle) à partir de `build/reports/cloud-test-report.json`, puis téléverse `build/reports`
+   (artefact `cloud-test-report`, 14 jours) même en cas d'échec. Si la publication ou la tâche
+   échoue, le CLI écrit quand même le rapport JSON (`state: "ERROR"`, `error.code`,
+   `error.message`) et `cloud-tests.log`.
 
-Le workflow ne lit que des noms préfixés `ROBLOX_TEST_*` : il ne peut pas reprendre les variables
-`ROBLOX_UNIVERSE_ID` / `ROBLOX_PLACE_ID` ni le secret `ROBLOX_API_KEY` de la production (même par
-repli au niveau du dépôt), et il n'utilise jamais `secrets.API_KEYS`. Le CLI refuse en plus de
-poursuivre si `ROBLOX_ENVIRONMENT` n'est pas `test`, si la confirmation est absente, ou si une
-valeur est vide.
+Le workflow lit les variables préfixées `vars.ROBLOX_TEST_*` (jamais un nom de production) et le
+secret d'environnement `secrets.ROBLOX_API_KEY` résolu dans l'environnement `test`. Il n'utilise
+jamais `secrets.API_KEYS`. Le CLI refuse en plus de poursuivre si `ROBLOX_ENVIRONMENT` n'est pas
+`test`, si la confirmation est absente, ou si une valeur est vide.
 
-Vérifié le 23/12/2026 sur `main` sans configuration `test` (run `51352427013`) : CI verte, jobs
-`guard` et `test-config` verts, job `cloud-tests` ignoré (`skipped`), avis `Cloud tests skipped`
-dans le résumé, aucune publication Roblox.
+Vérifié le 23/12/2026 sur `main` sans configuration `test` (run `51352427013`, avant le renommage
+des variables ; chemin « non configuré » re-vérifié après renommage, voir `README.md`) : CI verte,
+jobs `guard` et `test-config` verts, job `cloud-tests` ignoré (`skipped`), avis
+`Cloud tests skipped` dans le résumé, aucune publication Roblox.
 
 ## 5. `prepare-release.yml`
 
@@ -116,24 +121,52 @@ Une Release brouillon n'est pas publique et ne déploie rien sur Roblox. Publier
 reste une décision manuelle séparée. Pour préparer une nouvelle version : mettez à jour `VERSION`
 et `wally.toml` (même numéro), committez sur `main` via PR, puis relancez le workflow.
 
-## 6. `publish-production.yml`
+## 6. `prepare-deployment.yml`
+
+Workflow manuel (aucune entrée) qui prépare un déploiement sur une branche séparée, sans jamais
+publier sur Roblox ni modifier `main`.
+
+1. `verify` exécute toute la CI (`ci.yml`) sur le commit de `main` : format, lint, types,
+   vérification, tests unitaires, tests mock, builds et artefact `build`.
+2. `prepare-branch` vérifie `GITHUB_REF == refs/heads/main`, checkout `main`, télécharge
+   l'artefact `build` et vérifie `sha256sum -c SHA256SUMS`.
+3. Il force la branche **`deploy/production`** sur le commit vérifié
+   (`git push --force origin "HEAD:refs/heads/deploy/production"`). Aucun commit, aucun binaire et
+   aucun tag ne sont créés ; la branche n'est qu'un pointeur vers un commit déjà présent sur `main`.
+4. Le résumé indique le commit, la version et rappelle qu'aucune publication n'a eu lieu.
+
+Le workflow ne lit aucune variable ni aucun secret Roblox (`verify-project.luau` le vérifie) et
+n'appelle jamais `scripts/cloud/main.luau`. `main` reste protégée : seul ce workflow possède
+`contents: write` pour cette branche de déploiement.
+
+Vérifié le 23/12/2026 sur `main` (numéro de run dans `README.md`) : CI verte, branche
+`deploy/production` créée sur le commit de `main`, aucun appel Roblox.
+
+## 7. `publish-production.yml`
 
 Entrées :
 
 - `confirmation` (obligatoire) : doit valoir exactement `PUBLISH-PRODUCTION` ;
-- `release_ref` (optionnel) : commit, tag ou branche à vérifier et construire ; vide = `main`.
-  Pour un retour arrière, indiquez un tag `backup-*`, un tag `v*` ou un ancien commit.
+- `release_ref` (optionnel) : commit, tag ou branche à vérifier et construire ; vide =
+  `deploy/production` (branche préparée par `prepare-deployment.yml`). Pour un retour arrière,
+  indiquez un tag `backup-*`, un tag `v*` ou un ancien commit.
 
 Déroulement :
 
-1. `verify` appelle `ci.yml` avec `ref: release_ref` : la référence choisie passe format, lint,
-   types, tests, vérification et build. Aucune publication n'a lieu.
+1. `verify` appelle `ci.yml` avec `ref: release_ref || 'deploy/production'` : la référence choisie
+   passe format, lint, types, tests, vérification et build. Aucune publication n'a lieu. Si la
+   branche `deploy/production` n'existe pas encore, le run échoue ici : lancez d'abord
+   `prepare-deployment.yml`.
 2. `publish` référence l'environnement `production` : le job attend l'approbation des relecteurs
    requis avant d'exécuter la moindre étape.
 3. Vérifie `GITHUB_REF == refs/heads/main`, puis `confirmation == PUBLISH-PRODUCTION`.
-4. Checkout de `main` (scripts et manifeste d'outils), installe la chaîne d'outils, télécharge
+4. « Check production configuration » vérifie la présence de `vars.ROBLOX_PRODUCTION_UNIVERSE_ID`,
+   `vars.ROBLOX_PRODUCTION_PLACE_ID` et `secrets.ROBLOX_API_KEY` dans l'environnement
+   `production`, sans afficher leurs valeurs. S'il en manque un, le job s'arrête sans rien
+   publier.
+5. Checkout de `main` (scripts et manifeste d'outils), installe la chaîne d'outils, télécharge
    l'artefact `build` **produit par `verify`**, vérifie `sha256sum -c SHA256SUMS`.
-5. Publie via le CLI :
+6. Publie via le CLI :
 
    ```bash
    lune run scripts/cloud/main.luau publish \
@@ -141,13 +174,14 @@ Déroulement :
    ```
 
    avec `ROBLOX_ENVIRONMENT=production` et les secrets de l'environnement `production`.
-6. Le numéro de version publié apparaît dans le log (`Published place ... version N`).
+7. Le numéro de version publié apparaît dans le log (`Published place ... version N`).
 
 Garde-fous cumulés : déclenchement manuel uniquement, branche `main`, CI complète sur la référence
-publiée, approbation humaine de l'environnement, confirmation typée, vérification SHA-256, CLI qui
-refuse l'absence de confirmation. Aucun workflow `push`/`pull_request`/`schedule` ne peut publier.
+publiée, approbation humaine de l'environnement, contrôle de configuration, confirmation typée,
+vérification SHA-256, CLI qui refuse l'absence de confirmation. Aucun workflow
+`push`/`pull_request`/`schedule` ne peut publier.
 
-## 7. `backup.yml`
+## 8. `backup.yml`
 
 - Planifié chaque jour à 03:17 UTC (`cron: "17 3 * * *"`) et lançable manuellement depuis `main`.
 - Construit les deux lieux et le manifeste, puis crée une **Release préliminaire** (prerelease)
@@ -161,24 +195,31 @@ refuse l'absence de confirmation. Aucun workflow `push`/`pull_request`/`schedule
 - Vérifié le 23/12/2026 par exécution manuelle sur `main` (run `51347609421`) : release préliminaire
   `backup-20261223-134706` créée avec les 4 fichiers, `sha256sum -c` OK.
 
-## 8. Variables et secrets par job
+## 9. Variables et secrets par job
 
 | Workflow / job | Environnement | Variables (IDs) | Secret (clé API) |
 | --- | --- | --- | --- |
-| `cloud-tests` (facultatif) | `test` | `vars.ROBLOX_TEST_UNIVERSE_ID`, `vars.ROBLOX_TEST_PLACE_ID` | `secrets.ROBLOX_TEST_API_KEY` |
-| `publish-production` / `publish` | `production` | `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` | `secrets.ROBLOX_API_KEY` (repli temporaire : `secrets.API_KEYS`) |
+| `cloud-tests` (facultatif) | `test` | `vars.ROBLOX_TEST_UNIVERSE_ID`, `vars.ROBLOX_TEST_PLACE_ID` | `secrets.ROBLOX_API_KEY` |
+| `publish-production` / `publish` | `production` | `vars.ROBLOX_PRODUCTION_UNIVERSE_ID`, `vars.ROBLOX_PRODUCTION_PLACE_ID` | `secrets.ROBLOX_API_KEY` |
+| `prepare-deployment`, `ci`, `backup`, `prepare-release` | — | aucune | aucun |
 
-GitHub résout `vars.*` et `secrets.*` dans l'environnement du job avant le dépôt. Les noms du test
-sont volontairement distincts de ceux de la production : si la configuration `test` manque, le
-workflow de test s'arrête proprement au lieu de reprendre une variable de dépôt ou de production.
-Le repli `API_KEYS` (secret de dépôt) n'existe que pour la production et doit être supprimé dès que
-le secret `ROBLOX_API_KEY` est créé dans l'environnement `production`. `ci.yml`, `backup.yml` et
-`prepare-release.yml` ne lisent aucune variable ni aucun secret Roblox (`verify-project.luau` le
-vérifie). `ROBLOX_API_BASE_URL` n'est jamais défini dans les workflows.
+GitHub résout `vars.*` et `secrets.*` dans l'environnement du job avant le dépôt.
+
+- Le secret porte le même nom `ROBLOX_API_KEY` dans les environnements `test` et `production` :
+  chaque environnement doit définir sa propre valeur. Ne créez jamais de secret **de dépôt** nommé
+  `ROBLOX_API_KEY` : GitHub l'utiliserait par repli dans un environnement qui n'en définit pas
+  (par exemple `test`).
+- Les variables de test restent préfixées `ROBLOX_TEST_*` et celles de production
+  `ROBLOX_PRODUCTION_*` : si la configuration `test` manque, le workflow de test s'arrête
+  proprement au lieu de reprendre une variable de production ou de dépôt.
+- `secrets.API_KEYS` (ancien secret de dépôt) n'est plus lu par aucun workflow ; supprimez-le une
+  fois sa valeur copiée dans le secret d'environnement `ROBLOX_API_KEY` de `production`.
+- `ROBLOX_API_BASE_URL` n'est jamais défini dans les workflows.
+
 Les entrées utilisateur passent par `env:` (`CONFIRMATION`, `NOTES`, `GH_TOKEN`) et ne sont jamais
 interpolées directement dans un script shell.
 
-## 9. Reproduire la CI localement
+## 10. Reproduire la CI localement
 
 ```bash
 export PATH="$HOME/.rokit/bin:$PATH"
@@ -195,7 +236,36 @@ rojo build test.project.json --output build/test-place.rbxl
 
 Pour valider la syntaxe des workflows : `actionlint` (outil externe, non requis par la CI).
 
-## 10. Mise à jour des outils
+## 11. Lancer les workflows depuis GitHub mobile
+
+Application GitHub pour iOS/Android (ou site mobile) → dépôt `Kurox0203/Pixel-game-` → onglet
+**Actions** → choisir le workflow dans la liste → bouton **Run workflow** en haut à droite.
+
+| Workflow (nom affiché) | Branche à choisir | Champs à remplir | Étape suivante |
+| --- | --- | --- | --- |
+| **CI** (`ci.yml`) | `main` ou `develop` (ou automatique sur push/PR) | aucun | Lire les jobs `Quality` et `Build (Rojo)` |
+| **Prepare deployment (separate branch)** (`prepare-deployment.yml`) | `main` | aucun | Attendre la fin : la branche `deploy/production` est mise à jour, rien n'est publié |
+| **Cloud tests (Luau Execution)** (`cloud-tests.yml`) | `main` | `confirmation` = `PUBLISH-TEST` | Si `test` n'est pas configuré : avis « Cloud tests skipped ». Sinon ouvrir l'artefact `cloud-test-report` |
+| **Prepare release (draft only)** (`prepare-release.yml`) | `main` | `notes` (optionnel) | La Release brouillon apparaît dans l'onglet Releases |
+| **Publish production (manual, approval required)** (`publish-production.yml`) | `main` | `confirmation` = `PUBLISH-PRODUCTION` ; `release_ref` vide (ou tag `backup-*` pour un retour arrière) | Ouvrir le run → **Review deployments** → cocher `production` → **Approve and deploy** |
+| **Automatic backup** (`backup.yml`) | `main` | aucun | Vérifier la nouvelle prérelease dans Releases |
+
+Détails utiles sur mobile :
+
+- Les champs `confirmation`, `release_ref` et `notes` sont des zones de texte du formulaire
+  **Run workflow** ; respectez la casse exacte (`PUBLISH-PRODUCTION`, `PUBLISH-TEST`).
+- Pour l'approbation de `production` : ouvrir le run en attente (icône jaune), descendre jusqu'à
+  la carte du job `Publish production (environment production)`, toucher **Review deployments**,
+  sélectionner l'environnement `production`, puis **Approve and deploy**. Refuser avec **Reject**.
+- Pour lire les résultats : dans le run, toucher un job pour voir ses logs ; le résumé est en haut
+  du run (onglet **Summary** sur le site mobile).
+- Pour télécharger le rapport de tests cloud : page du run → section **Artifacts** → `cloud-test-report`
+  (ZIP contenant `cloud-test-report.json` et `cloud-tests.log`, conservé 14 jours).
+- Sur mobile, l'onglet **Actions** peut être masqué dans le menu « Plus »/« … » selon la version de
+  l'application ; vous pouvez aussi ouvrir `github.com/Kurox0203/Pixel-game-/actions` dans le
+  navigateur du téléphone.
+
+## 12. Mise à jour des outils
 
 1. Modifier les versions dans `rokit.toml`.
 2. Pour luau-lsp, mettre à jour aussi l'URL `globalTypes.d.luau` dans `ci.yml` (le tag doit

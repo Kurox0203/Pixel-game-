@@ -229,6 +229,34 @@ return function(t)
 		t:isTrue(string.find(sent[1].url, "http://127.0.0.1:9999/universes/v1/111", 1, true) ~= nil)
 	end)
 
+	t:test("run-tests writes an error report when publishing fails", function()
+		local reportDir = "build/tmp-unit/reports-error"
+		pcall(fs.removeDir, reportDir)
+		local transport = function()
+			return {
+				ok = false,
+				status = 403,
+				body = '{"code":"UNAUTHORIZED","message":"Publish not allowed on place"}',
+			}
+		end
+		local code, _, stderr = runCli({
+			"run-tests",
+			"--file",
+			PLACE_FILE,
+			"--confirm",
+			"PUBLISH-TEST",
+			"--report-dir",
+			reportDir,
+		}, testEnv(), transport)
+		t:equal(code, 1)
+		t:isTrue(string.find(stderr, "HTTP 403", 1, true) ~= nil)
+		local report = serde.decode("json", fs.readFile(reportDir .. "/cloud-test-report.json"))
+		t:equal(report.state, "ERROR")
+		t:isTrue(string.find(report.error.message, "HTTP 403", 1, true) ~= nil)
+		local logs = fs.readFile(reportDir .. "/cloud-tests.log")
+		t:isTrue(string.find(logs, "Publish not allowed on place", 1, true) ~= nil)
+	end)
+
 	t:test("Files helper used by the CLI reads the fixture", function()
 		t:equal(Files.readText(PLACE_FILE), "fake-place-bytes")
 	end)
