@@ -17,6 +17,7 @@ des modèles prêts à copier.
 | `tests/` | Framework de test, tests unitaires (Lune), tests cloud (Luau Execution), test mock Open Cloud. |
 | `scripts/` | CLI Open Cloud, générateur de carte, manifeste, vérification du projet. |
 | `templates/` | Modèles : système serveur/client, composant UI, module partagé, test unitaire. |
+| `.agents/skills/sculta` | Guide d'utilisation de Sculta (modélisation 3D headless) pour les agents. |
 | `.github/workflows` | CI, tests cloud, release brouillon, publication production, sauvegarde. |
 | `docs/` | Architecture, installation, Open Cloud, développement, tests, CI/CD, versioning, dépannage. |
 
@@ -87,6 +88,8 @@ décrite pas à pas dans [`docs/SETUP.md`](docs/SETUP.md).
 - [`docs/CI_CD.md`](docs/CI_CD.md) — workflows, déclencheurs, artefacts, garde-fous.
 - [`docs/VERSIONING.md`](docs/VERSIONING.md) — branches, sauvegardes, releases, retour arrière.
 - [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — erreurs fréquentes et corrections.
+- [`.agents/skills/sculta/SKILL.md`](.agents/skills/sculta/SKILL.md) — guide d'utilisation de Sculta
+  (modélisation 3D headless) pour les agents, copie du guide officiel `wrong-nebula/sculta`.
 
 ## Statut de vérification
 
