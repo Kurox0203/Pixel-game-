@@ -71,9 +71,11 @@ librés.
   seuls la locomotive et les 3 voitures Maison/Atelier/Stockage ont un modèle procédural.
 - Les modèles sont faits de blocs unis (pas de mesh, texture, décalcomanie ni siège assis) et le
   rendu n'a pas été vérifié dans Roblox Studio (pas de PC) ; les pièces sont testées en headless.
-- Les statistiques sont exposées en attributs et via `TrainRules` ; elles ne pilotent pas encore la
-  récolte (rendement), la soute ou la durée de trajet. Aucune interface d'achat de palier ni de
-  personnalisation n'existe encore.
+- Les statistiques de `TrainRules` pilotent la boucle de jeu : rendement (`yieldBonusPercent` ×
+  rendement de base 10 par coup, via `HarvestRules.computeYield`), soute (`cargoCapacity` plafonne
+  les ressources du profil, 150 à 550, surplus perdu avec alerte) et trajet (`travelFactor` divise
+  la vitesse de base : T5 = 100 studs/s, 6 s pour 600 studs). Voir `HARVEST_RULES.md`. Aucune
+  interface d'achat de palier ni de personnalisation n'existe encore.
 - L'assemblage se fait au départ de l'expédition par le chef qui déclenche le départ ; le train
   affiché en gare avant le départ reste le train par défaut.
 

@@ -6,8 +6,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+local HarvestRules = require(ReplicatedStorage.Shared.Game.HarvestRules)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
 local Validators = require(script.Parent.Parent.Security.Validators)
+local TrainService = require(script.Parent.TrainService)
 
 local PROTOTYPE = GameConfig.Prototype
 local STAT_ECLATS = "Éclats"
@@ -98,6 +100,24 @@ HarvestService.init = function(context)
 		table.clear(chestOpenedBy)
 	end
 
+	-- Train stats of the active convoy (the chief's train): yield bonus and cargo capacity.
+	local function activeTrainStats(): any
+		local train: any = context.train
+		if train ~= nil and type(train.stats) == "table" then
+			return train.stats
+		end
+		return { cargoCapacity = 150, yieldBonusPercent = 0, travelFactor = 1 }
+	end
+
+	local function mutateProfile(player: Player, mutate: (any) -> ())
+		local runtime: any = context.trainRuntime
+		if runtime == nil then
+			return false
+		end
+		local ok = runtime:updateProfile(TrainService.playerKey(player), mutate)
+		return ok == true
+	end
+
 	local function onNodeTriggered(index: number, player: Player)
 		local node = world.nodes[index]
 		if node == nil then
@@ -124,15 +144,32 @@ HarvestService.init = function(context)
 			node.prompt.Enabled = false
 		end
 		addStat(player, STAT_ECLATS, 1)
+
+		-- Yield scales with the train tier bonus; the resource goes into the profile cargo
+		-- (soute) up to the active train capacity, and the surplus is lost with a warning.
+		local stats = activeTrainStats()
+		local yield = HarvestRules.computeYield(HarvestRules.BASE_RESOURCE_YIELD, stats.yieldBonusPercent, 1)
+		local cargoResult: any = { added = 0, lost = 0, total = 0, full = false }
+		mutateProfile(player, function(profile)
+			cargoResult = HarvestRules.addToCargo(profile, node.resourceId, yield, stats.cargoCapacity)
+			profile.stats.harvests = (tonumber(profile.stats.harvests) or 0) + 1
+		end)
+
+		local text =
+			string.format("%s : %d/%d (+1 %s)", node.resourceName, node.maxHits - remaining, node.maxHits, STAT_ECLATS)
+		if cargoResult.added > 0 then
+			text ..= string.format(" — +%d %s", cargoResult.added, node.resourceName)
+		end
+		if cargoResult.lost > 0 then
+			text ..= string.format(
+				" — Soute pleine, %d perdu%s",
+				cargoResult.lost,
+				if cargoResult.lost > 1 then "s" else ""
+			)
+		end
 		guard:notify(player, {
-			text = string.format(
-				"%s : %d/%d (+1 %s)",
-				node.resourceName,
-				node.maxHits - remaining,
-				node.maxHits,
-				STAT_ECLATS
-			),
-			kind = "gain",
+			text = text,
+			kind = if cargoResult.lost > 0 then "warn" else "gain",
 		})
 	end
 
@@ -152,6 +189,9 @@ HarvestService.init = function(context)
 		end
 		chestOpenedBy[player] = true
 		addStat(player, STAT_COFFRES, 1)
+		mutateProfile(player, function(profile)
+			profile.stats.chests = (tonumber(profile.stats.chests) or 0) + 1
+		end)
 		guard:notify(player, { text = "Coffre ouvert ! +1 Coffre", kind = "gain" })
 		logger.info("Chest opened", { player = player.Name })
 	end

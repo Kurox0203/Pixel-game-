@@ -34,3 +34,6 @@ if not ok then
 end
 
 logger.info("Server bootstrap complete", { systems = #lifecycle:getSystems() })
+
+-- Returned for the headless harness (a Roblox Script ignores its return value).
+return lifecycle.context
