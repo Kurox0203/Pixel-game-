@@ -13,6 +13,7 @@ phase 1** : boucle gare → trajet → île → récolte → retour en cubes col
 | Dossier | Rôle |
 | --- | --- |
 | `src/server`, `src/client`, `src/shared`, `src/assets` | Code Luau structuré et mappé par Rojo (`default.project.json`). |
+| `assets/` | Sources Rhai et GLB générés des assets BLOCK EXPRESS (GeoMeshy), hors Rojo : `assets/BLOCK_EXPRESS/chest/`. |
 | `src/shared/Core` | `Logger`, `Signal`, `Lifecycle` — Luau pur, testable sous Lune. |
 | `src/shared/MapGen` | Génération procédurale déterministe de cartes (salles, couloirs, spawns). |
 | `src/shared/Game`, `src/shared/Config` | `RailPath` (courbe échantillonnée par longueur d'arc, testée sous Lune) et `GameConfig` (constantes du prototype). |
@@ -21,12 +22,12 @@ phase 1** : boucle gare → trajet → île → récolte → retour en cubes col
 | `src/server/systems` | `Diagnostics`, `ExpeditionService` (machine à états gare → trajet → île → retour), `HarvestService` (nœuds, coffre, leaderstats). |
 | `src/client` | `TrainRideController` (personnage maintenu dans le train) et HUD `BlockExpressHud`. |
 | `tests/` | Framework de test, tests unitaires (Lune), test headless serveur (faux moteur Lune), tests cloud (Luau Execution), test mock Open Cloud. |
-| `scripts/` | CLI Open Cloud, générateur de carte, manifeste, vérification du projet. |
+| `scripts/` | CLI Open Cloud, générateur de carte, manifeste, build d'assets (GeoMeshy), vérification du projet. |
 | `templates/` | Modèles : système serveur/client, composant UI, module partagé, test unitaire. |
 | `.agents/skills/sculta` | Guide d'utilisation de Sculta (modélisation 3D headless) pour les agents. |
 | `.github/workflows` | CI, tests cloud, release brouillon, publication production, sauvegarde. |
 | `docs/` | Architecture, installation, Open Cloud, développement, tests, CI/CD, versioning, dépannage. |
-| `docs/BLOCK_EXPRESS` | Conception complète du jeu BLOCK EXPRESS : GDD en 4 parties, annexe budget de polygones, démo comparative du coffre. |
+| `docs/BLOCK_EXPRESS` | Conception complète du jeu BLOCK EXPRESS : GDD en 4 parties, annexe budget de polygones, démo comparative du coffre, pipeline d'assets GeoMeshy. |
 
 ## Ce qui est automatisé
 

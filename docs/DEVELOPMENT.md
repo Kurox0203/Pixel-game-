@@ -207,7 +207,7 @@ Guide des erreurs courantes : `docs/TROUBLESHOOTING.md`.
 5. Exécuter les vérifications (section 3) et ne jamais annoncer un test réussi sans l'avoir lancé.
 6. Aucun secret dans le code, les logs, les tests ou la documentation.
 7. Ne pas ajouter de publication automatique ; la production reste un acte manuel approuvé.
-8. Pour toute modélisation 3D, lire d'abord `.agents/skills/sculta/SKILL.md` (section 11).
+8. Pour toute modélisation 3D, lire d'abord `.agents/skills/sculta/SKILL.md` (section 11) ; pour un asset BLOCK EXPRESS, suivre le pipeline GeoMeshy ([PIPELINE_ASSETS.md](BLOCK_EXPRESS/PIPELINE_ASSETS.md)).
 9. Pour tout asset voxel de BLOCK EXPRESS, détailler en couleurs sans ajouter de triangles
    (4 teintes par face via une tuile 2 × 2 ; 2 teintes admises pour les petits décors ≤ 80 triangles ;
    1 couleur = placeholder) et rester dans les budgets de triangles, de MeshParts et de textures de
@@ -267,8 +267,10 @@ exemple comparé (coffre : 144 triangles en 1, 2 ou 4 teintes, 288 zones perçue
 
 Contrôle prévu quand le code de jeu arrivera : manifeste `assets-budget.json` généré à l'export
 voxel, `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau` (échec en cas de
-dépassement, intégré à la CI). Aujourd'hui la règle est documentaire : aucun script d'audit ni
-asset de jeu n'est encore dans le dépôt.
+dépassement, intégré à la CI). Le premier asset (coffre) et son pipeline (source Rhai → GLB,
+`scripts/build-asset.luau`, réglages d'import Studio) sont décrits dans
+[`docs/BLOCK_EXPRESS/PIPELINE_ASSETS.md`](BLOCK_EXPRESS/PIPELINE_ASSETS.md) ; l'audit automatique
+des budgets reste à écrire.
 
 ## 13. Prototype BLOCK EXPRESS (phase 1)
 
