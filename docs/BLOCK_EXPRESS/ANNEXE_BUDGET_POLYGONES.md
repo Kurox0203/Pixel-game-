@@ -9,7 +9,8 @@ Cette annexe complète le § 9.6 de la [partie 3](GDD_3_ARCHITECTURE_TECHNIQUE.m
 règles obligatoires pour tout asset voxel de BLOCK EXPRESS :
 
 1. **Détail par la couleur** : les assets sont détaillés en couleurs, sans ajouter de géométrie
-   (4 teintes par face de voxel, 0 triangle en plus ; variante 16 teintes pour les assets héros).
+   (4 teintes par face de voxel par défaut, 16 teintes au maximum pour la liste fermée des assets
+   héros, 0 triangle en plus ; limites chiffrées au § 2).
 2. **Budget** : chaque asset et chaque scène reste dans les budgets de triangles ci-dessous.
 
 La [démo comparative du coffre](demo/README.md) vérifie la règle sur un asset réel de la liste :
@@ -38,14 +39,16 @@ Un voxel mesure 4 studs. Une face = 1 quad = 2 triangles = **4 teintes** grâce 
 - **Tuile 2 × 2** : chaque tuile fait 8 × 8 px, avec 4 quadrants de 4 × 4 px (clair, base, foncé,
   très foncé). Appliquée sur une face de 4 studs, elle montre 4 sous-blocs de 2 studs.
 - **Variante 16 teintes (assets héros)** : même principe avec une tuile **4 × 4** (16 quadrants,
-  face perçue en 16 cases de 1 stud). La tuile fait 16 × 16 px dans l'atlas commun 128 × 128 px
-  (64 tuiles). Les 16 teintes sont interpolées entre les 4 teintes du matériau. 0 triangle en plus.
-  Démo : 1 152 zones perçues pour 144 triangles (0,125 triangle par zone).
+  face perçue en 16 cases de 1 stud). La tuile fait 16 × 16 px dans l'atlas **héros dédié**
+  128 × 128 px (64 tuiles de 16 × 16 px). Les 16 teintes sont interpolées entre les 4 teintes du
+  matériau. 0 triangle en plus. Démo : 1 152 zones perçues pour 144 triangles (0,125 triangle par
+  zone).
 - **Résultat** : le cerveau lit 4 voxels au lieu d'un. La densité perçue est multipliée par 4, avec
   0 triangle ajouté.
 - **Atlas** : 64 × 64 px par biome (64 tuiles de 8 × 8 px) et 128 × 128 px pour les trains, Échos et
-  props communs (256 tuiles de 8 × 8 px, ou 64 tuiles de 16 × 16 px pour la variante 16 teintes).
-  `SurfaceAppearance.ColorMap`, `ResamplerMode = Pixelated`, roughness 0,9, metallic 0.
+  props communs (256 tuiles de 8 × 8 px). Les assets héros à 16 teintes ont leur **atlas héros
+  dédié** : 128 × 128 px, 64 tuiles de 16 × 16 px. `SurfaceAppearance.ColorMap`,
+  `ResamplerMode = Pixelated`, roughness 0,9, metallic 0.
 - **Par matériau** : 3 tuiles (dessus plus clair, côté médian, dessous plus sombre) + 1 tuile
   « biseau » (clair en haut à gauche, foncé en bas à droite, liseré sombre) pour les arêtes clés. Un
   matériau = 4 teintes fixes.
@@ -56,14 +59,22 @@ Un voxel mesure 4 studs. Une face = 1 quad = 2 triangles = **4 teintes** grâce 
   matériaux d'un biome vivent dans le même atlas : un seul `SurfaceAppearance` par MeshPart.
 - **Lave, cristaux lumineux et néons** : MeshParts/Parts en matériau `Neon` (couleur ou 2–3 teintes
   par petits blocs). Budget compté à part, très faible.
-- **Nombre de teintes admis** :
+- **Limites de teintes par face (règle chiffrée)** :
 
-  | Type d'asset | Teintes par face | Raison |
-  | --- | --- | --- |
-  | Assets héros vus de près (coffre, locomotive, Échos épiques et légendaires) | **16** (tuile 4 × 4, si l'atlas commun suit) | Maximum de détail perçu, 0 triangle en plus (démo : 1 152 zones, 0,125 tri/zone) |
-  | Assets vus de près (wagons, créatures, coffres, nœuds, props ≥ 100 tris) | **4** | Règle par défaut, meilleur rapport détail / triangle sans surcoût d'atlas |
-  | Petits décors ≤ 80 tris (clôtures, cailloux, props de fond) | 2 admis (4 si le budget suit) | Contraste haut/bas suffisant à petite taille |
-  | Placeholders de développement | 1 (couleur unie) | Remplacé avant la phase 8 |
+  | Niveau | Limite (teintes / face) | Tuile | Atlas | Assets concernés |
+  | --- | --- | --- | --- | --- |
+  | Héros (exception) | **16 maximum**, jamais plus | 4 × 4 (16 × 16 px, 4 × 4 px par case) | **Atlas héros dédié** : 128 × 128 px, 64 tuiles de 16 × 16 px | Liste fermée : les 3 coffres (Bois, Verre, Or), la locomotive T0 et ses kits T1–T5, Brio, les 5 Échos légendaires (10 assets max) |
+  | Défaut | **4** | 2 × 2 (8 × 8 px, 4 × 4 px par case) | Atlas biome 64 × 64 px (64 tuiles) ou atlas commun 128 × 128 px (256 tuiles) | Tous les autres assets vus de près : wagons, Échos communs, rares et épiques, nœuds, interactifs, props ≥ 100 tris |
+  | Petit décor | **2** | 2 × 2 (2 teintes utilisées, 8 × 8 px) | Atlas biome ou atlas commun | Petits décors ≤ 80 triangles (clôtures, cailloux, props de fond) |
+  | Placeholder | **1** (couleur unie) | — | — | Développement uniquement, à remplacer avant la phase 8 |
+
+- **Liste fermée des assets héros (V1)** : 3 coffres + locomotive T0 (kits T1–T5 compris) + Brio +
+  5 Échos légendaires = **10 assets**. Leurs matériaux partagés (bois, métal sombre, or, cuivre, et
+  2 matériaux par Écho légendaire, soit 14 matériaux) tiennent dans l'atlas héros : 14 × 4 tuiles
+  (3 orientations + biseau) = 56 tuiles sur 64. Tout nouvel asset héros passe par une mise à jour
+  de cette liste ; un asset hors liste reste à 4 teintes.
+- **Maximum absolu : 16 teintes par face.** Au-delà (8 × 8 = 64 cases), les cases feraient 0,5 stud :
+  illisibles en jeu et effacées par le filtrage. Aucun asset ne dépasse 16.
 
 - **Repli temporaire** pendant le développement, si les textures ne sont pas encore téléversées :
   4 quads colorés par face (8 triangles) ou 4 voxels séparés. À remplacer avant la phase 8.
@@ -121,12 +132,12 @@ Règle : 4 teintes par matériau, jamais plus ; les teintes suivent l'orientatio
 | Nœud de ressource commun | 60 | 150 | 1 | 4 teintes |
 | Nœud rare | 150 | 300 | 1 | 4 teintes + halo `Neon` |
 | Grande veine co-op | 300 | 500 | 1 | 4 teintes + `Neon` |
-| Coffre | 150 | 350 | 2 | 4 teintes par défaut, 16 possibles (tuile 4 × 4) + NormalMap 64 px (démo : 144 tris ; 288 ou 1 152 zones perçues) |
+| Coffre (asset héros) | 150 | 350 | 2 | 16 teintes (atlas héros) + NormalMap 64 px (démo : 144 tris ; 288 zones à 4 teintes, 1 152 à 16) |
 | Interactif (totem, cloche, socle, vanne, autel, girouette) | 100 | 300 | 2 | 4 teintes (+ `Neon` si actif) |
 | Gare : bâtiment principal | 4 000 | 6 000 | 4 | 4 teintes, 1 atlas commun |
 | Gare : module (quai, tableau, horloge, lampadaire, banc, panneau, clôture) | 150 | 400 | 1–2 | 4 teintes |
-| Brio (PNJ) | 800 | 1 500 | 4 | 4 teintes |
-| Locomotive (T0) | 1 800 | 2 500 | 6 | 4 teintes + NormalMap ; modules T1–T5 : ≤ 300 tris chacun |
+| Brio (PNJ, asset héros) | 800 | 1 500 | 4 | 16 teintes (atlas héros) |
+| Locomotive T0 (asset héros) | 1 800 | 2 500 | 6 | 16 teintes (atlas héros) + NormalMap ; modules T1–T5 : ≤ 300 tris chacun |
 | Wagon (coque + intérieur fixe) | 1 100 | 1 600 | 5 | 4 teintes + NormalMap coque ; 6 types |
 | Objet d'intérieur interactif (établi, lit, coffre, cheminée, parcelle, socle, siège) | 60 | 250 | 1–2 | 4 teintes |
 | Topper / décoration de wagon | 40 | 150 | 1 | 2–4 teintes |
@@ -134,7 +145,7 @@ Règle : 4 teintes par matériau, jamais plus ; les teintes suivent l'orientatio
 | Écho commun | 300 | 450 | ≤ 4 | 4 teintes, ≤ 25 parties |
 | Écho rare | 500 | 650 | ≤ 4 | 4 teintes + particules |
 | Écho épique | 750 | 1 000 | ≤ 4 | 4 teintes + NormalMap |
-| Écho légendaire | 1 100 | 1 500 | ≤ 4 | 4 teintes + NormalMap + aura |
+| Écho légendaire (asset héros) | 1 100 | 1 500 | ≤ 4 | 16 teintes (atlas héros) + NormalMap + aura |
 | Variante chroma | +0 | +0 | 0 | Même maillage, autre tuile + particules |
 | VFX (mesh d'émetteur) | 0–20 | 60 | — | Pool de 24, ≤ 6 émetteurs actifs par île |
 | UI (icônes, illustrations) | 0 | 0 | — | 45 icônes 48 × 48 px, 3 illustrations 512 × 512 px |
@@ -172,12 +183,14 @@ pas de nos assets. On garde ainsi 60 à 70 % de marge sous le repère Roblox de 
 | Ressource | Format | Poids décompressé | Quantité | Total |
 | --- | --- | --- | --- | --- |
 | Atlas de biome (ColorMap) | 64 × 64 PNG, 64 tuiles de 8 × 8 px | 16 Ko | 5 | 80 Ko |
-| Atlas commun (trains, Échos, props) | 128 × 128 PNG, 256 tuiles de 8 × 8 px ou 64 tuiles de 16 × 16 px | 64 Ko | 1 | 64 Ko |
+| Atlas commun (trains, Échos, props) | 128 × 128 PNG, 256 tuiles de 8 × 8 px | 64 Ko | 1 | 64 Ko |
+| Atlas héros dédié (16 teintes) | 128 × 128 PNG, 64 tuiles de 16 × 16 px | 64 Ko | 1 | 64 Ko |
 | NormalMap héros (option) | 64 × 64 PNG | 16 Ko | 4 | 64 Ko |
 | Atlas d'icônes UI | 512 × 512 PNG | 1 Mo | 1 | 1 Mo |
 
 Règles : aucune texture 3D au-dessus de 128 × 128 px en V1, `Pixelated` obligatoire, pas de jeux de
-textures multiples par mesh. Téléversement des PNG via Studio (Asset Manager) ou Open Cloud Assets
+textures multiples par mesh. Les deux atlas 128 × 128 px sont distincts : atlas commun (4 teintes) et
+atlas héros (16 teintes, réservé à la liste fermée). Téléversement des PNG via Studio (Asset Manager) ou Open Cloud Assets
 une fois la clé disponible ; les fichiers sources restent dans le dépôt (`src/assets/textures/`).
 
 ## 8. Démo comparative : un coffre voxel en 1, 2, 4 ou 16 teintes par face
@@ -194,9 +207,9 @@ une fois la clé disponible ; les fichiers sources restent dans le dépôt (`src
   4 × moins de triangles que **D** pour le même nombre de zones ; **0,5 triangle par zone perçue**.
 - Variante **E** (16 teintes par face, tuile 4 × 4) : même maillage, **144 triangles**, 16 zones
   par face = **1 152 zones perçues** (0,125 triangle par zone), 4 × plus que D pour 4 × moins de
-  triangles. Variante réservée aux assets héros vus de près.
+  triangles. Variante réservée à la liste fermée des assets héros (atlas héros dédié).
 - Conclusion : 4 teintes par face = règle par défaut (coffre : 144 tris, sous la cible de 150) ;
-  16 teintes = maximum de détail perçu pour 0 triangle en plus sur les assets héros ; 2 teintes =
+  16 teintes = maximum de détail perçu (0 triangle en plus) réservé à la liste fermée des assets héros ; 2 teintes =
   repli acceptable pour les petits décors ; 1 couleur = réservée aux placeholders.
 
 Détail complet, images séparées et script reproductible : [`demo/README.md`](demo/README.md).
@@ -205,9 +218,10 @@ Détail complet, images séparées et script reproductible : [`demo/README.md`](
 
 - **Manifeste** : chaque mesh exporté déclare son nombre de triangles (`assets-budget.json` généré
   par le script voxel).
-- **Script** : `scripts/audit-assets.luau` vérifie chaque asset contre la table du § 4 et chaque
-  scène contre les plafonds du § 6 (les budgets de scène additionnent les assets et les avatars
-  forfaitaires).
+- **Script** : `scripts/audit-assets.luau` vérifie chaque asset contre la table du § 4, les limites
+  de teintes (4 par défaut, 16 au plus pour la liste fermée héros avec l'atlas héros dédié, 2 pour
+  les décors ≤ 80 tris, 1 pour les placeholders) et chaque scène contre les plafonds du § 6 (les
+  budgets de scène additionnent les assets et les avatars forfaitaires).
 - **Test** : `tests/unit/AssetBudget.test.luau` échoue si un budget est dépassé ; intégré à la CI
   existante (`verify-project` + tests unitaires).
 - **Export voxel** : grille → suppression des faces internes → UV vers les tuiles de l'atlas → `.glb`
