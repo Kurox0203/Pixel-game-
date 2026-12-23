@@ -49,6 +49,7 @@ Actions tierces épinglées par SHA de commit :
 6. `lune run scripts/verify-project.luau`
 7. `lune run tests/run-unit.luau`
 8. `lune run tests/run-mock.luau`
+9. `lune run tests/run-headless.luau` (faux moteur Lune : boucle serveur BLOCK EXPRESS)
 
 ### Job `build`
 
@@ -233,6 +234,7 @@ luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=.cac
 lune run scripts/verify-project.luau
 lune run tests/run-unit.luau
 lune run tests/run-mock.luau
+lune run tests/run-headless.luau
 rojo build default.project.json --output build/place.rbxl
 rojo build test.project.json --output build/test-place.rbxl
 ```

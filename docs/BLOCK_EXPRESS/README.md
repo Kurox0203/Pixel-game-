@@ -6,9 +6,10 @@ ressources, apprivoise des créatures (« Échos »), construit des wagons et am
 
 **Statut (23/12/2026)** : conception terminée, documentée et versionnée. **Phase 1 codée** : le
 prototype jouable gare → trajet → île → récolte → retour existe en cubes colorés unis (voir
-[PHASE_1_PROTOTYPE.md](PHASE_1_PROTOTYPE.md)) ; il reste à le tester dans Roblox Studio (boucle et
-test « 2 clients dans le train »). Les phases suivantes (assets, Échos, crafting, sauvegarde) ne
-sont pas commencées. Les assets sont détaillés en couleurs (4 teintes par voxel) tout en restant
+[PHASE_1_PROTOTYPE.md](PHASE_1_PROTOTYPE.md)) ; sa logique serveur est vérifiée par le test
+headless Lune (`lune run tests/run-headless.luau`, 5 tests) ; il reste à le tester dans Roblox
+Studio (boucle visuelle et test « 2 clients dans le train »). Les phases suivantes (assets, Échos,
+crafting, sauvegarde) ne sont pas commencées. Les assets sont détaillés en couleurs (4 teintes par voxel) tout en restant
 dans les budgets de polygones.
 
 ## Sommaire
