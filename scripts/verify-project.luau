@@ -1,0 +1,454 @@
+-- Project verification: structure, Rojo project consistency, version consistency, secret scan
+-- and workflow safety invariants. Run from the repository root:
+--   lune run scripts/verify-project.luau
+
+local fs = require("@lune/fs")
+local serde = require("@lune/serde")
+local process = require("@lune/process")
+
+local errors = {}
+local checkCount = 0
+
+local function check(condition, message)
+	checkCount += 1
+	if not condition then
+		table.insert(errors, message)
+	end
+	return condition
+end
+
+local function exists(path)
+	return fs.isFile(path) or fs.isDir(path)
+end
+
+local function readText(path)
+	return fs.readFile(path)
+end
+
+local function normalize(path)
+	return (string.gsub(path, "/+$", ""))
+end
+
+-- ---------------------------------------------------------------------------
+-- 1. Required files
+-- ---------------------------------------------------------------------------
+
+local REQUIRED_FILES = {
+	".gitignore",
+	".editorconfig",
+	".luaurc",
+	"VERSION",
+	"rokit.toml",
+	"wally.toml",
+	"wally.lock",
+	"stylua.toml",
+	"selene.toml",
+	"default.project.json",
+	"test.project.json",
+	"src/server/init.server.luau",
+	"src/client/init.client.luau",
+	"src/shared/init.luau",
+	"tests/run-unit.luau",
+	"tests/run-mock.luau",
+	"tests/framework/Test.luau",
+	"tests/cloud/Run.luau",
+	"scripts/cloud/main.luau",
+	"scripts/cloud/Cli.luau",
+	"scripts/verify-project.luau",
+	".github/actions/setup/action.yml",
+	".github/workflows/ci.yml",
+	".github/workflows/cloud-tests.yml",
+	".github/workflows/prepare-release.yml",
+	".github/workflows/publish-production.yml",
+	".github/workflows/backup.yml",
+}
+
+for _, path in REQUIRED_FILES do
+	check(exists(path), "missing required file: " .. path)
+end
+
+-- ---------------------------------------------------------------------------
+-- 2. Version consistency
+-- ---------------------------------------------------------------------------
+
+local version = normalize(string.gsub(readText("VERSION"), "%s+", ""))
+check(string.match(version, "^%d+%.%d+%.%d+$") ~= nil, "VERSION must use x.y.z (got '" .. version .. "')")
+local wallyVersion = string.match(readText("wally.toml"), 'version%s*=%s*"([^"]+)"')
+check(
+	wallyVersion == version,
+	string.format("wally.toml version (%s) must match VERSION (%s)", tostring(wallyVersion), version)
+)
+
+-- ---------------------------------------------------------------------------
+-- 3. Rojo project consistency
+-- ---------------------------------------------------------------------------
+
+local function collectProjectPaths(projectFile)
+	local ok, decoded = pcall(serde.decode, "json", readText(projectFile))
+	if not ok or type(decoded) ~= "table" or type(decoded.tree) ~= "table" then
+		check(false, projectFile .. ": invalid JSON or missing tree")
+		return {}
+	end
+	local paths = {}
+	local function walk(node)
+		if type(node) ~= "table" then
+			return
+		end
+		local pathValue = node["$path"]
+		if type(pathValue) == "string" then
+			table.insert(paths, { path = normalize(pathValue), optional = false })
+		elseif type(pathValue) == "table" then
+			if type(pathValue.optional) == "string" then
+				table.insert(paths, { path = normalize(pathValue.optional), optional = true })
+			elseif type(pathValue.path) == "string" then
+				table.insert(paths, { path = normalize(pathValue.path), optional = pathValue.optional == true })
+			end
+		end
+		for key, child in node do
+			if key ~= "$path" and type(child) == "table" then
+				walk(child)
+			end
+		end
+	end
+	walk(decoded.tree)
+	return paths
+end
+
+local defaultPaths = collectProjectPaths("default.project.json")
+local testPaths = collectProjectPaths("test.project.json")
+
+local defaultPathSet = {}
+for _, entry in defaultPaths do
+	defaultPathSet[entry.path] = true
+	if not entry.optional then
+		check(exists(entry.path), "default.project.json: required $path does not exist: " .. entry.path)
+	end
+end
+
+local testPathSet = {}
+for _, entry in testPaths do
+	testPathSet[entry.path] = true
+	if not entry.optional then
+		check(exists(entry.path), "test.project.json: required $path does not exist: " .. entry.path)
+	end
+end
+
+-- Every src/<folder> must be mapped by the Rojo projects so new code ships automatically.
+for _, name in fs.readDir("src") do
+	local path = "src/" .. name
+	if fs.isDir(path) then
+		check(defaultPathSet[path] == true, "src folder is not mapped in default.project.json: " .. path)
+		check(testPathSet[path] == true, "src folder is not mapped in test.project.json: " .. path)
+	end
+end
+
+-- The test place must contain everything the game place contains, plus the test modules.
+for _, entry in defaultPaths do
+	if not entry.optional then
+		check(testPathSet[entry.path] == true, "test.project.json is missing a game path: " .. entry.path)
+	end
+end
+check(testPathSet["tests/cloud"] == true, "test.project.json must map tests/cloud (ServerStorage.CloudTests)")
+check(
+	testPathSet["tests/framework"] == true,
+	"test.project.json must map tests/framework (ServerStorage.TestFramework)"
+)
+
+-- ---------------------------------------------------------------------------
+-- 4. Secret scan and .env files
+-- ---------------------------------------------------------------------------
+
+local SECRET_PATTERNS = {
+	{ "Roblox session cookie prefix", "_|WARNING%-DO%-NOT%-SHARE" },
+	{ "GitHub personal access token", "ghp_[%w]+" },
+	{ "GitHub fine-grained token", "github_pat_[%w_]+" },
+	{ "GitHub OAuth token", "gho_[%w]+" },
+	{ "GitHub App token", "ghs_[%w]+" },
+	{ "AWS access key id", "AKIA[%u%d]+" },
+	{ "private key block", "BEGIN [%u ]*PRIVATE KEY" },
+}
+
+local SKIP_DIRS = {
+	[".git"] = true,
+	[".cache"] = true,
+	build = true,
+	Packages = true,
+	DevPackages = true,
+	ServerPackages = true,
+	node_modules = true,
+}
+
+local SCAN_EXTENSIONS = {
+	luau = true,
+	lua = true,
+	json = true,
+	toml = true,
+	yml = true,
+	yaml = true,
+	md = true,
+	txt = true,
+	sh = true,
+	cfg = true,
+	ini = true,
+}
+
+local function lineOfOffset(content, offset)
+	local _, count = string.gsub(string.sub(content, 1, offset), "\n", "")
+	return count + 1
+end
+
+local function scanFile(path, name)
+	local extension = string.lower(string.match(name, "%.([%w]+)$") or "")
+	local isDotfile = string.sub(name, 1, 1) == "."
+	if not isDotfile and not SCAN_EXTENSIONS[extension] then
+		return
+	end
+	local content = fs.readFile(path)
+	if #content > 500000 then
+		return
+	end
+	for _, secret in SECRET_PATTERNS do
+		local foundAt = string.find(content, secret[2])
+		if foundAt ~= nil then
+			check(
+				false,
+				string.format("possible secret (%s) in %s:%d", secret[1], path, lineOfOffset(content, foundAt))
+			)
+		end
+	end
+	-- Hardcoded header values such as `x-api-key: abc123` (placeholders like <your-key> are allowed).
+	local lineNumber = 0
+	for line in string.gmatch(content .. "\n", "([^\n]*)\n") do
+		lineNumber += 1
+		local lowered = string.lower(line)
+		local searchFrom = 1
+		while true do
+			local startAt = string.find(lowered, "x%-api%-key", searchFrom)
+			if startAt == nil then
+				break
+			end
+			local rest = string.sub(line, startAt + #"x-api-key")
+			local value = string.match(rest, "^[\"']?%s*[:=]%s*[\"']?([%w_%-]+)")
+			if value ~= nil then
+				check(false, string.format("possible hardcoded x-api-key value in %s:%d", path, lineNumber))
+				break
+			end
+			searchFrom = startAt + 1
+		end
+	end
+end
+
+local function walk(dir, callback)
+	for _, name in fs.readDir(dir) do
+		local path = if dir == "." then name else dir .. "/" .. name
+		if fs.isDir(path) then
+			if not SKIP_DIRS[name] then
+				walk(path, callback)
+			end
+		elseif fs.isFile(path) then
+			callback(path, name)
+		end
+	end
+end
+
+walk(".", function(path, name)
+	if path == "scripts/verify-project.luau" then
+		return
+	end
+	scanFile(path, name)
+end)
+
+for _, name in fs.readDir(".") do
+	if name == ".env" or string.match(name, "^%.env%.") ~= nil then
+		check(false, "environment file must not exist in the repository: " .. name)
+	end
+end
+
+-- ---------------------------------------------------------------------------
+-- 5. Workflow safety invariants
+-- ---------------------------------------------------------------------------
+
+local function triggerBlock(text)
+	local lines = {}
+	local inBlock = false
+	for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		if not inBlock then
+			if string.match(line, "^on:") ~= nil then
+				inBlock = true
+			end
+		else
+			if string.match(line, "^%S") ~= nil then
+				break
+			end
+			table.insert(lines, line)
+		end
+	end
+	return table.concat(lines, "\n")
+end
+
+local function readWorkflow(path)
+	if not fs.isFile(path) then
+		return nil
+	end
+	return readText(path)
+end
+
+local function checkPinnedActions(path, text)
+	if text == nil then
+		return
+	end
+	for line in string.gmatch(text .. "\n", "([^\n]*)\n") do
+		local used = string.match(line, "^%s*%-?%s*uses:%s*([^%s#]+)")
+		if used ~= nil and string.sub(used, 1, 2) ~= "./" then
+			local sha = string.match(used, "@([0-9a-f]+)$")
+			check(
+				sha ~= nil and #sha == 40,
+				string.format("%s: action '%s' must be pinned to a 40-character commit SHA", path, used)
+			)
+		end
+	end
+	check(string.find(text, "pull_request_target", 1, true) == nil, path .. ": pull_request_target is forbidden")
+end
+
+local ci = readWorkflow(".github/workflows/ci.yml")
+local cloudTests = readWorkflow(".github/workflows/cloud-tests.yml")
+local prepareRelease = readWorkflow(".github/workflows/prepare-release.yml")
+local publishProduction = readWorkflow(".github/workflows/publish-production.yml")
+local backup = readWorkflow(".github/workflows/backup.yml")
+local setupAction = readWorkflow(".github/actions/setup/action.yml")
+
+for path, text in pairs({
+	[".github/workflows/ci.yml"] = ci,
+	[".github/workflows/cloud-tests.yml"] = cloudTests,
+	[".github/workflows/prepare-release.yml"] = prepareRelease,
+	[".github/workflows/publish-production.yml"] = publishProduction,
+	[".github/workflows/backup.yml"] = backup,
+	[".github/actions/setup/action.yml"] = setupAction,
+}) do
+	check(text ~= nil, "missing workflow file: " .. path)
+	checkPinnedActions(path, text)
+end
+
+if ci ~= nil then
+	local triggers = triggerBlock(ci)
+	check(string.find(triggers, "push:", 1, true) ~= nil, "ci.yml: must run on push")
+	check(string.find(triggers, "pull_request:", 1, true) ~= nil, "ci.yml: must run on pull_request")
+	check(string.find(triggers, "workflow_call:", 1, true) ~= nil, "ci.yml: must be reusable (workflow_call)")
+	check(string.find(triggers, "workflow_dispatch:", 1, true) ~= nil, "ci.yml: must allow workflow_dispatch")
+	for _, required in
+		{
+			"stylua --check",
+			"selene",
+			"luau-lsp analyze",
+			"scripts/verify-project.luau",
+			"tests/run-unit.luau",
+			"tests/run-mock.luau",
+			"rojo build",
+			"scripts/make-manifest.luau",
+		}
+	do
+		check(string.find(ci, required, 1, true) ~= nil, "ci.yml: missing step containing '" .. required .. "'")
+	end
+end
+
+if cloudTests ~= nil then
+	local triggers = triggerBlock(cloudTests)
+	check(string.find(triggers, "workflow_dispatch:", 1, true) ~= nil, "cloud-tests.yml: must be manual")
+	check(string.find(triggers, "push:", 1, true) == nil, "cloud-tests.yml: must not run on push")
+	check(string.find(triggers, "pull_request", 1, true) == nil, "cloud-tests.yml: must not run on pull_request")
+	check(string.find(triggers, "schedule:", 1, true) == nil, "cloud-tests.yml: must not run on schedule")
+	check(
+		string.find(cloudTests, "environment: test", 1, true) ~= nil,
+		"cloud-tests.yml: must use the test environment"
+	)
+	check(
+		string.find(cloudTests, "PUBLISH-TEST", 1, true) ~= nil,
+		"cloud-tests.yml: must require PUBLISH-TEST confirmation"
+	)
+	check(string.find(cloudTests, "run-tests", 1, true) ~= nil, "cloud-tests.yml: must run the run-tests command")
+	check(
+		string.find(cloudTests, "if: always()", 1, true) ~= nil,
+		"cloud-tests.yml: must upload reports even on failure"
+	)
+end
+
+if prepareRelease ~= nil then
+	local triggers = triggerBlock(prepareRelease)
+	check(string.find(triggers, "workflow_dispatch:", 1, true) ~= nil, "prepare-release.yml: must be manual")
+	check(string.find(triggers, "push:", 1, true) == nil, "prepare-release.yml: must not run on push")
+	check(string.find(triggers, "pull_request", 1, true) == nil, "prepare-release.yml: must not run on pull_request")
+	check(string.find(triggers, "schedule:", 1, true) == nil, "prepare-release.yml: must not run on schedule")
+	check(string.find(prepareRelease, "--draft", 1, true) ~= nil, "prepare-release.yml: release must be a draft")
+	check(
+		string.find(prepareRelease, "uses: ./.github/workflows/ci.yml", 1, true) ~= nil,
+		"prepare-release.yml: must run CI first"
+	)
+	check(
+		string.find(prepareRelease, "scripts/cloud/main.luau", 1, true) == nil,
+		"prepare-release.yml: must never publish to Roblox"
+	)
+end
+
+if publishProduction ~= nil then
+	local triggers = triggerBlock(publishProduction)
+	check(string.find(triggers, "workflow_dispatch:", 1, true) ~= nil, "publish-production.yml: must be manual")
+	check(string.find(triggers, "push:", 1, true) == nil, "publish-production.yml: must not run on push")
+	check(string.find(triggers, "pull_request", 1, true) == nil, "publish-production.yml: must not run on pull_request")
+	check(string.find(triggers, "schedule:", 1, true) == nil, "publish-production.yml: must not run on schedule")
+	check(
+		string.find(publishProduction, "environment: production", 1, true) ~= nil,
+		"publish-production.yml: must use the production environment"
+	)
+	check(
+		string.find(publishProduction, "PUBLISH-PRODUCTION", 1, true) ~= nil,
+		"publish-production.yml: must require the PUBLISH-PRODUCTION confirmation"
+	)
+	check(
+		string.find(publishProduction, "scripts/cloud/main.luau publish", 1, true) ~= nil,
+		"publish-production.yml: must publish through scripts/cloud/main.luau"
+	)
+	check(
+		string.find(publishProduction, "--mode published", 1, true) ~= nil,
+		"publish-production.yml: must pass --mode published"
+	)
+	check(
+		string.find(publishProduction, "uses: ./.github/workflows/ci.yml", 1, true) ~= nil,
+		"publish-production.yml: must run CI before publishing"
+	)
+	check(
+		string.find(publishProduction, "sha256sum -c SHA256SUMS", 1, true) ~= nil,
+		"publish-production.yml: must verify artifact checksums before publishing"
+	)
+end
+
+if backup ~= nil then
+	local triggers = triggerBlock(backup)
+	check(string.find(triggers, "schedule:", 1, true) ~= nil, "backup.yml: must run on a schedule")
+	check(string.find(triggers, "workflow_dispatch:", 1, true) ~= nil, "backup.yml: must be manually runnable")
+	check(string.find(triggers, "push:", 1, true) == nil, "backup.yml: must not run on push")
+	check(
+		string.find(backup, "scripts/cloud/main.luau", 1, true) == nil,
+		"backup.yml: must never call the Open Cloud CLI"
+	)
+	check(string.find(backup, "environment: production", 1, true) == nil, "backup.yml: must not use production secrets")
+	check(string.find(backup, "--prerelease", 1, true) ~= nil, "backup.yml: backups must be prereleases")
+end
+
+if setupAction ~= nil then
+	check(string.find(setupAction, "rokit", 1, true) ~= nil, ".github/actions/setup: must install Rokit")
+	check(string.find(setupAction, "wally install", 1, true) ~= nil, ".github/actions/setup: must run wally install")
+end
+
+-- ---------------------------------------------------------------------------
+-- Result
+-- ---------------------------------------------------------------------------
+
+if #errors > 0 then
+	print(string.format("Project verification failed (%d checks, %d errors):", checkCount, #errors))
+	for _, message in errors do
+		print("  - " .. message)
+	end
+	process.exit(1)
+end
+
+print(string.format("Project verification passed (%d checks)", checkCount))
