@@ -18,8 +18,11 @@ autres fichiers de `docs/`.
 | Aucun secret dans le code | Secrets uniquement dans les environnements GitHub. Le code ne lit que des variables d'environnement. |
 | Aucune publication publique automatique | La publication en production exige : déclenchement manuel, vérification CI complète, environnement protégé, confirmation typée. |
 
-Hors périmètre de cette première version : le contenu de jeu (gameplay, interfaces finales,
-assets artistiques). L'infrastructure fournit des briques réutilisables et des modèles.
+Hors périmètre de cette première version : le code de jeu (gameplay, interfaces finales, assets
+artistiques). L'infrastructure fournit des briques réutilisables et des modèles. La **conception**
+du premier jeu, BLOCK EXPRESS (GDD sections 1 à 12, annexe budget de polygones, démo comparative
+d'assets), est documentée dans [`BLOCK_EXPRESS/README.md`](BLOCK_EXPRESS/README.md) ; aucun script
+de jeu n'est encore écrit.
 
 ## 2. Vue d'ensemble
 

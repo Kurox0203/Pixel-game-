@@ -1,0 +1,65 @@
+# BLOCK EXPRESS — Conception complète (GDD, architecture, roadmap)
+
+BLOCK EXPRESS est un jeu Roblox multijoueur cosy dans un univers entièrement voxel : chaque joueur
+possède un train personnalisable qui voyage entre cinq mondes, explore des îles, récolte des
+ressources, apprivoise des créatures (« Échos »), construit des wagons et améliore sa locomotive.
+
+**Statut (23/12/2026)** : conception terminée, documentée et versionnée. **Aucun code de jeu n'est
+encore écrit** ; l'implémentation commence par la phase 1 (prototype jouable). Les assets sont
+détaillés en couleurs (4 teintes par voxel) tout en restant dans les budgets de polygones.
+
+## Sommaire
+
+| Document | Contenu |
+| --- | --- |
+| [Partie 1 — Monde, train et Échos](GDD_1_MONDE_TRAIN_ECHOS.md) | §1 Concept, §2 Direction artistique et audio, §3 Les cinq biomes, §4 Le train, §5 Les Échos |
+| [Partie 2 — Gameplay, multijoueur, monétisation](GDD_2_GAMEPLAY_MULTIJOUEUR_MONETISATION.md) | §6 Gameplay (récolte, inventaire, crafting, progression, quêtes, coffres, événements, quotidien, social, sauvegarde), §7 Multijoueur, §8 Monétisation |
+| [Partie 3 — Architecture technique](GDD_3_ARCHITECTURE_TECHNIQUE.md) | §9 Organisation Studio, serveur/client, remotes, DataStore, sécurité, budgets, streaming, scripts, modèles |
+| [Partie 4 — Interface, phases, publication](GDD_4_UI_PHASES_PUBLICATION.md) | §10 Interface, §11 Plan de développement en 10 phases, §12 Livrables et plan de publication |
+| [Annexe — Budget de polygones](ANNEXE_BUDGET_POLYGONES.md) | Triangles par asset et par scène, technique des 4 teintes par voxel, palettes, atlas, contrôle |
+| [Démo — Coffre voxel 1 / 2 / 4 teintes](demo/README.md) | Comparaison rendue : 1 couleur, 2 teintes, 4 teintes par face, référence haute densité |
+
+## Décisions de cadrage (V1)
+
+| Sujet | Choix | Raison |
+| --- | --- | --- |
+| Plateforme | 1 expérience Roblox, PC / mobile / console | Roblox gère les trois entrées ; l'UI s'adapte |
+| Serveur | 8 joueurs maximum en V1 | Performance des îles et du train ; 12 joueurs en V1.1 après mesures |
+| Monde | 1 place unique avec `StreamingEnabled` : gare centrale + 5 zones-biomes éloignées | Voyage sans téléportation, les joueurs restent ensemble |
+| Train | Chaque joueur possède son train ; il invite jusqu'à 7 passagers | Simple à sauvegarder et à équilibrer ; le train du chef sert à tous |
+| Ton | Aventure cosy, sans combat, sans énergie, sans pay-to-win | Adapté à tous publics, solo possible, co-op valorisé |
+| V1 | 5 biomes (1 île chacun), 25 Échos, 6 wagons, 6 paliers de locomotive, 20 ressources, 12 quêtes de ligne, 5 événements, 5 secrets majeurs | Contenu complet mais maîtrisé |
+| Assets | Voxels de 4 studs ; **4 teintes par face** (0 triangle en plus) ; budgets de triangles par asset | Beaucoup de détail perçu pour peu de polygones |
+| Après V1 | 2e île par biome, Échos supplémentaires, décoration libre, échanges | Mises à jour mensuelles |
+
+## Budgets et couleurs : l'essentiel
+
+- **Détail par la couleur** : chaque face de voxel (1 quad = 2 triangles) reçoit une tuile 2 × 2 de
+  4 teintes (clair, base, foncé, très foncé) prise dans un atlas (`SurfaceAppearance`, `ColorMap`,
+  `ResamplerMode = Pixelated`). Une face montre ainsi 4 sous-blocs de 2 studs : ×4 de détail perçu,
+  0 triangle ajouté. 4 teintes par défaut ; 2 teintes tolérées pour les petits décors ≤ 80 triangles ;
+  1 couleur réservée aux placeholders.
+- **Budgets triangles (extraits)** : île 25 000 triangles visés (plafond 30 000) ; convoi de
+  7 voitures 9 500 (plafond 12 000) ; Écho 300 à 1 500 selon la rareté ; coffre 150 (plafond 350) ;
+  scène d'exploration 55 000 visés, plafond 120 000 sur mobile. Détail complet dans
+  [l'annexe](ANNEXE_BUDGET_POLYGONES.md).
+- **Preuve par la démo** : le coffre tient en 144 triangles dans les trois variantes ; avec 4 teintes
+  par face il affiche 288 zones perçues, contre 576 triangles pour la même finesse réelle avec des
+  voxels de 2 studs ([démo](demo/README.md)).
+
+## Outillage du dépôt
+
+Le dépôt fournit déjà l'infrastructure Roblox cloud (Rojo, Lune, Selene, StyLua, luau-lsp, Wally,
+CI GitHub Actions, `verify-project`, tests, sauvegardes et publication manuelle approuvée). Voir
+[`docs/DEVELOPMENT.md`](../DEVELOPMENT.md), [`docs/CI_CD.md`](../CI_CD.md),
+[`docs/SETUP.md`](../SETUP.md) et [`docs/TESTING.md`](../TESTING.md). Sculta (modélisation 3D
+headless) est documenté dans [`.agents/skills/sculta/SKILL.md`](../../.agents/skills/sculta/SKILL.md).
+
+## Prochaine étape
+
+1. Valider les points de game design : modèle du convoi (train du chef + passagers), chiffres
+   d'équilibrage, noms des Échos.
+2. Lancer la phase 1 : prototype gare → train → île → récolte → retour, avec le test prioritaire du
+   transport des joueurs dans le train.
+3. Mettre en place le manifeste d'assets, `scripts/audit-assets.luau` et
+   `tests/unit/AssetBudget.test.luau` (phases 3–4) pour que la CI contrôle les budgets de polygones.
