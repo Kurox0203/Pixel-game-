@@ -1,0 +1,100 @@
+local Signal = require("../../src/shared/Core/Signal")
+
+return function(t)
+	t:test("delivers arguments to listeners in connection order", function()
+		local signal = Signal.new()
+		local calls = {}
+		signal:Connect(function(a, b)
+			table.insert(calls, "first:" .. tostring(a) .. ":" .. tostring(b))
+		end)
+		signal:Connect(function(a)
+			table.insert(calls, "second:" .. tostring(a))
+		end)
+		signal:Fire("x", 7)
+		t:deepEqual(calls, { "first:x:7", "second:x" })
+		t:equal(signal:ListenerCount(), 2)
+	end)
+
+	t:test("disconnect stops delivery", function()
+		local signal = Signal.new()
+		local calls = 0
+		local connection = signal:Connect(function()
+			calls += 1
+		end)
+		signal:Fire()
+		connection:Disconnect()
+		connection:Disconnect()
+		signal:Fire()
+		t:equal(calls, 1)
+		t:isFalse(connection.Connected)
+		t:equal(signal:ListenerCount(), 0)
+	end)
+
+	t:test("Once listeners fire exactly once", function()
+		local signal = Signal.new()
+		local calls = 0
+		local connection = signal:Once(function()
+			calls += 1
+		end)
+		signal:Fire()
+		signal:Fire()
+		t:equal(calls, 1)
+		t:isFalse(connection.Connected)
+		t:equal(signal:ListenerCount(), 0)
+	end)
+
+	t:test("disconnect during Fire affects only later listeners", function()
+		local signal = Signal.new()
+		local calls = {}
+		local second
+		signal:Connect(function()
+			table.insert(calls, "first")
+			second:Disconnect()
+		end)
+		second = signal:Connect(function()
+			table.insert(calls, "second")
+		end)
+		signal:Connect(function()
+			table.insert(calls, "third")
+		end)
+		signal:Fire()
+		t:deepEqual(calls, { "first", "third" })
+	end)
+
+	t:test("listeners connected during Fire run on the next Fire", function()
+		local signal = Signal.new()
+		local calls = {}
+		signal:Connect(function()
+			table.insert(calls, "first")
+			signal:Connect(function()
+				table.insert(calls, "late")
+			end)
+		end)
+		signal:Fire()
+		t:deepEqual(calls, { "first" })
+		signal:Fire()
+		t:deepEqual(calls, { "first", "first", "late" })
+	end)
+
+	t:test("DisconnectAll removes every listener", function()
+		local signal = Signal.new()
+		local calls = 0
+		signal:Connect(function()
+			calls += 1
+		end)
+		signal:Once(function()
+			calls += 1
+		end)
+		signal:DisconnectAll()
+		signal:Fire()
+		t:equal(calls, 0)
+		t:equal(signal:ListenerCount(), 0)
+	end)
+
+	t:test("rejects non-function listeners", function()
+		local signal = Signal.new()
+		t:throws(function()
+			signal:Connect("not a function")
+		end, "callback must be a function")
+	end)
+end
