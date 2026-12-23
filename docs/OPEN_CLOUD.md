@@ -109,6 +109,12 @@ Variables d'environnement lues (jamais de valeur par défaut secrète) :
 | `ROBLOX_ENVIRONMENT` | `test` ou `production` |
 | `ROBLOX_API_BASE_URL` | **Tests mock uniquement** : remplace `https://apis.roblox.com`. Un avertissement est affiché. Jamais défini dans les workflows. |
 
+Dans les workflows GitHub, le job de test mappe les noms préfixés vers les variables génériques
+du CLI : `vars.ROBLOX_TEST_UNIVERSE_ID` → `ROBLOX_UNIVERSE_ID`,
+`vars.ROBLOX_TEST_PLACE_ID` → `ROBLOX_PLACE_ID`, `secrets.ROBLOX_TEST_API_KEY` →
+`ROBLOX_API_KEY`. En local, utilisez les noms génériques ci-dessus avec les identifiants de
+l'expérience de test.
+
 ### Commandes
 
 | Commande | Options | Effet |
@@ -122,6 +128,8 @@ Variables d'environnement lues (jamais de valeur par défaut secrète) :
 ### Garde-fous
 
 - `run-tests` exige `ROBLOX_ENVIRONMENT=test` **avant** toute requête réseau.
+- Le workflow `cloud-tests.yml` ne lit que la configuration `ROBLOX_TEST_*` ; si elle manque, il
+  affiche « Cloud tests skipped » et n'envoie aucune requête à Roblox.
 - `publish --mode published` exige la confirmation exacte `PUBLISH-<ENVIRONNEMENT>` en majuscules.
 - `publish` en mode `saved` n'exige pas de confirmation et ne publie rien.
 - Les IDs doivent être numériques ; les valeurs manquantes produisent un message explicite sans

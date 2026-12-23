@@ -27,7 +27,8 @@
 | Workflow en échec : environnement introuvable / secrets vides | Dépôt privé sur GitHub Free (environnements indisponibles) ou environnement non créé. | Dépôt public (recommandé) ou repli décrit dans `docs/SETUP.md` § 5. |
 | `ERROR: Confirmation must be exactly PUBLISH-PRODUCTION` | Entrée `confirmation` incorrecte (casse, espaces). | Relancer avec exactement `PUBLISH-PRODUCTION` (ou `PUBLISH-TEST`). |
 | `Refusing to publish to ... without explicit confirmation` | CLI lancé sans `--confirm` ou avec la mauvaise valeur. | Passer `--confirm PUBLISH-TEST` en test, `--confirm PUBLISH-PRODUCTION` en production. |
-| `This command only targets the 'test' environment` | `run-tests` avec `ROBLOX_ENVIRONMENT=production` ou secrets inversés. | Vérifier l'environnement du job et les secrets de l'environnement `test`. |
+| `This command only targets the 'test' environment` | `run-tests` avec `ROBLOX_ENVIRONMENT=production` ou secrets inversés. | Vérifier l'environnement du job et les valeurs `ROBLOX_TEST_*` de l'environnement `test`. |
+| `Cloud tests skipped` dans le résumé du run | Environnement `test` sans variables ni secret : normal tant qu'il n'existe pas d'expérience de test séparée. | Aucune action : la CI a tourné et rien n'a été envoyé à Roblox. Ajouter plus tard `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` et `ROBLOX_TEST_API_KEY` (`docs/SETUP.md` § 4-5). |
 | `Main branch` check en échec | Workflow lancé depuis une autre branche. | Relancer depuis `main` ; pour un ancien état, utiliser `release_ref`. |
 | `download-artifact` : artefact `build` introuvable | Le job `verify`/CI n'a pas produit l'artefact ou porte un autre nom. | Vérifier que le job `build` de `ci.yml` a réussi ; l'artefact s'appelle `build`. |
 | `gh release create` : tag ou release existe déjà | `VERSION` non incrémentée ou sauvegarde lancée deux fois dans la même seconde. | Incrémenter `VERSION` + `wally.toml` ; relancer la sauvegarde. |

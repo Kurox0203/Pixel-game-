@@ -349,6 +349,9 @@ if ci ~= nil then
 	do
 		check(string.find(ci, required, 1, true) ~= nil, "ci.yml: missing step containing '" .. required .. "'")
 	end
+	check(string.find(ci, "ROBLOX_", 1, true) == nil, "ci.yml: must not depend on Roblox variables or secrets")
+	check(string.find(ci, "secrets.", 1, true) == nil, "ci.yml: must not use secrets")
+	check(string.find(ci, "vars.", 1, true) == nil, "ci.yml: must not use repository or environment variables")
 end
 
 if cloudTests ~= nil then
@@ -370,6 +373,46 @@ if cloudTests ~= nil then
 		string.find(cloudTests, "if: always()", 1, true) ~= nil,
 		"cloud-tests.yml: must upload reports even on failure"
 	)
+	check(
+		string.find(cloudTests, "vars.ROBLOX_TEST_UNIVERSE_ID", 1, true) ~= nil,
+		"cloud-tests.yml: must read the separate test universe variable"
+	)
+	check(
+		string.find(cloudTests, "vars.ROBLOX_TEST_PLACE_ID", 1, true) ~= nil,
+		"cloud-tests.yml: must read the separate test place variable"
+	)
+	check(
+		string.find(cloudTests, "secrets.ROBLOX_TEST_API_KEY", 1, true) ~= nil,
+		"cloud-tests.yml: must read the separate test API key secret"
+	)
+	check(
+		string.find(cloudTests, "vars.ROBLOX_UNIVERSE_ID", 1, true) == nil,
+		"cloud-tests.yml: must never read production universe variable names"
+	)
+	check(
+		string.find(cloudTests, "vars.ROBLOX_PLACE_ID", 1, true) == nil,
+		"cloud-tests.yml: must never read production place variable names"
+	)
+	check(
+		string.find(cloudTests, "secrets.ROBLOX_API_KEY", 1, true) == nil,
+		"cloud-tests.yml: must never read the production API key secret"
+	)
+	check(
+		string.find(cloudTests, "secrets.API_KEYS", 1, true) == nil,
+		"cloud-tests.yml: must never use the repository API_KEYS secret"
+	)
+	check(
+		string.find(cloudTests, "environment: production", 1, true) == nil,
+		"cloud-tests.yml: must never use the production environment"
+	)
+	check(
+		string.find(cloudTests, "if: needs.test-config.outputs.configured == 'true'", 1, true) ~= nil,
+		"cloud-tests.yml: must skip cloud tests when the test environment is not configured"
+	)
+	check(
+		string.find(cloudTests, "Cloud tests skipped", 1, true) ~= nil,
+		"cloud-tests.yml: must report clearly when cloud tests are skipped"
+	)
 end
 
 if prepareRelease ~= nil then
@@ -386,6 +429,14 @@ if prepareRelease ~= nil then
 	check(
 		string.find(prepareRelease, "scripts/cloud/main.luau", 1, true) == nil,
 		"prepare-release.yml: must never publish to Roblox"
+	)
+	check(
+		string.find(prepareRelease, "ROBLOX_", 1, true) == nil,
+		"prepare-release.yml: must not use Roblox variables or secrets"
+	)
+	check(
+		string.find(prepareRelease, "environment: production", 1, true) == nil,
+		"prepare-release.yml: must not use the production environment"
 	)
 end
 
@@ -419,6 +470,22 @@ if publishProduction ~= nil then
 		string.find(publishProduction, "sha256sum -c SHA256SUMS", 1, true) ~= nil,
 		"publish-production.yml: must verify artifact checksums before publishing"
 	)
+	check(
+		string.find(publishProduction, "vars.ROBLOX_UNIVERSE_ID", 1, true) ~= nil,
+		"publish-production.yml: must read the production universe variable"
+	)
+	check(
+		string.find(publishProduction, "vars.ROBLOX_PLACE_ID", 1, true) ~= nil,
+		"publish-production.yml: must read the production place variable"
+	)
+	check(
+		string.find(publishProduction, "ROBLOX_TEST_", 1, true) == nil,
+		"publish-production.yml: must never read test configuration"
+	)
+	check(
+		string.find(publishProduction, "environment: test", 1, true) == nil,
+		"publish-production.yml: must never use the test environment"
+	)
 end
 
 if backup ~= nil then
@@ -431,6 +498,7 @@ if backup ~= nil then
 		"backup.yml: must never call the Open Cloud CLI"
 	)
 	check(string.find(backup, "environment: production", 1, true) == nil, "backup.yml: must not use production secrets")
+	check(string.find(backup, "ROBLOX_", 1, true) == nil, "backup.yml: must not use Roblox variables or secrets")
 	check(string.find(backup, "--prerelease", 1, true) ~= nil, "backup.yml: backups must be prereleases")
 end
 

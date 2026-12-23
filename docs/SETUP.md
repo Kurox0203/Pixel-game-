@@ -43,26 +43,44 @@ wally install                    # gère Packages/ (aucune dépendance pour l'in
 
 En CI, l'action composite `.github/actions/setup` fait exactement ces deux étapes.
 
-## 4. Créer les expériences Roblox (test et production)
+## 4. Créer les expériences Roblox
 
-Il faut **deux expériences séparées** : une pour les tests, une pour la production. Chacune a son
-propre couple `Universe ID` / `Place ID`.
+Deux expériences séparées sont possibles : une pour la production (nécessaire pour publier) et une
+pour les tests (facultative). Chacune a son propre couple `Universe ID` / `Place ID`.
 
-### Option A — Creator Dashboard (recommandée pour démarrer)
+**Sans expérience de test séparée, tout le reste fonctionne** : CI statique, builds Rojo,
+sauvegardes, releases brouillon et publication production manuelle. Le workflow `cloud-tests.yml`
+vérifie alors la CI puis s'arrête avec un avis « Cloud tests skipped », sans aucune requête Roblox
+et sans identifiant inventé. Ajoutez l'expérience de test quand vous le souhaitez, sans modifier le
+code.
 
-1. Creator Dashboard → **Creations** → créer une expérience (par exemple « MonJeu (test) »).
+N'utilisez jamais l'expérience de production comme cible de test.
+
+### Expérience de production (requise pour publier)
+
+1. Creator Dashboard → **Creations** → créer une expérience (par exemple « MonJeu »).
 2. Dans l'URL de configuration `.../experiences/<UNIVERSE_ID>/places/<PLACE_ID>/configure`, relevez
    l'**Universe ID** et le **Place ID**. L'Universe ID est aussi visible dans l'URL de l'expérience.
 3. Onglet **Places** : cliquez sur le lieu racine pour obtenir son Place ID.
-4. Mettez l'expérience de test en **privé** : onglet **Settings / Basic Info** de l'expérience,
+4. Reportez ces IDs dans l'environnement GitHub `production` (§ 5). Elle sera publiée uniquement
+   par le workflow manuel `publish-production.yml`.
+
+### Expérience de test séparée (facultative, ajoutable plus tard)
+
+1. Creator Dashboard → **Creations** → créer une **nouvelle** expérience distincte (par exemple
+   « MonJeu (test) »). Ne réutilisez pas l'expérience de production.
+2. Relevez son **Universe ID** et son **Place ID** comme ci-dessus.
+3. Mettez l'expérience de test en **privé** : onglet **Settings / Basic Info** de l'expérience,
    section de visibilité (« Private » / « Playability »). Vérifiez ensuite avec `inspect` (le CLI
    avertit si la visibilité du univers de test n'est pas `PRIVATE`).
-5. Répétez pour l'expérience de production (elle sera publiée uniquement par le workflow manuel).
+4. Ajoutez ensuite les variables et le secret `ROBLOX_TEST_*` dans l'environnement GitHub `test`
+   (§ 5) et créez une clé API limitée à cette seule expérience (§ 6).
 
 Note : le build `test-place.rbxl` du lieu de test n'est jamais envoyé à l'expérience de production ;
-les secrets sont séparés par environnement GitHub.
+les secrets sont séparés par environnement GitHub et les noms de variables du test sont préfixés
+`ROBLOX_TEST_`.
 
-### Option B — CLI (endpoint expérimental)
+### Option CLI — créer une expérience (endpoint expérimental)
 
 L'API officielle documente `POST /universes/v1/universes/create` comme **expérimentale**. Le CLI
 l'utilise avec `isPublish: false` (expérience non publiée).
@@ -78,8 +96,8 @@ l'utilise avec `isPublish: false` (expérience non publiée).
    ```
 
 3. Le CLI affiche `ROBLOX_UNIVERSE_ID=...` et `ROBLOX_PLACE_ID=...`. Vérifiez dans le Creator
-   Dashboard que l'expérience créée est privée. En cas d'échec de l'endpoint expérimental, utilisez
-   l'option A.
+   Dashboard que l'expérience créée est privée. En cas d'échec de l'endpoint expérimental, créez
+   l'expérience dans le Creator Dashboard.
 
 ## 5. Environnements GitHub et secrets
 
@@ -96,18 +114,24 @@ D'après la documentation GitHub (décembre 2026) :
 Le dépôt ne contient aucun secret : il peut être public sans risque. Si vous devez absolument
 garder un dépôt privé sans plan Enterprise, voir le repli en fin de section.
 
-### Environnement `test`
+### Environnement `test` (facultatif)
 
 Settings → Environments → **New environment** → nom `test` :
 
 - **Deployment branches** : `main` uniquement.
 - **Environment variables** (les IDs ne sont pas secrets) :
-  - `ROBLOX_UNIVERSE_ID` — Universe ID de l'expérience de test ;
-  - `ROBLOX_PLACE_ID` — Place ID du lieu de test.
+  - `ROBLOX_TEST_UNIVERSE_ID` — Universe ID de l'expérience de test séparée ;
+  - `ROBLOX_TEST_PLACE_ID` — Place ID du lieu de test.
 - **Environment secrets** :
-  - `ROBLOX_API_KEY` — clé API dédiée au test (voir § 6).
+  - `ROBLOX_TEST_API_KEY` — clé API dédiée au test (voir § 6).
 - Pas d'approbateur requis nécessaire : le workflow `cloud-tests` est déjà manuel et exige la
   confirmation `PUBLISH-TEST`.
+
+Cet environnement est **facultatif**. Tant que ces trois valeurs manquent, `cloud-tests.yml`
+exécute la CI puis affiche « Cloud tests skipped » et s'arrête sans aucun appel Roblox. Les noms
+sont préfixés `ROBLOX_TEST_` pour que le workflow de test ne puisse jamais reprendre, par repli,
+des variables de production (`ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID`) ou le secret
+`ROBLOX_API_KEY`. Ne mettez jamais les IDs de production dans les variables `ROBLOX_TEST_*`.
 
 ### Environnement `production`
 
@@ -122,11 +146,11 @@ Settings → Environments → **New environment** → nom `production` :
 - **Environment secrets** :
   - `ROBLOX_API_KEY` — clé API dédiée à la production (voir § 6).
 
-Les workflows lisent `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` et
-`secrets.ROBLOX_API_KEY` : GitHub résout d'abord les valeurs de l'environnement du job.
-En attendant la création du secret d'environnement de production, `publish-production.yml` accepte
-le secret de dépôt `API_KEYS` comme repli temporaire. Le workflow de test n'utilise jamais ce repli.
-Supprimez `API_KEYS` dès que les secrets d'environnement sont en place.
+`publish-production.yml` lit `vars.ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PLACE_ID` et
+`secrets.ROBLOX_API_KEY` dans l'environnement `production`. En attendant la création du secret
+d'environnement de production, il accepte le secret de dépôt `API_KEYS` comme repli temporaire. Le
+workflow de test ne lit que `ROBLOX_TEST_*` et n'utilise jamais ce repli. Supprimez `API_KEYS` dès
+que les secrets d'environnement sont en place.
 
 Ne créez pas les clés API au niveau du dépôt : elles seraient accessibles à tous les workflows.
 
@@ -135,8 +159,9 @@ Ne créez pas les clés API au niveau du dépôt : elles seraient accessibles à
 Sur un dépôt privé sans environnements, le job qui référence `environment: production` ne
 fonctionne pas. Pour un usage privé :
 
-1. créez les variables de dépôt `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` et le secret de dépôt
-   `ROBLOX_API_KEY` ;
+1. créez les variables de dépôt `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` (production) et le secret
+   de dépôt `ROBLOX_API_KEY` ; pour les tests cloud, créez aussi `ROBLOX_TEST_UNIVERSE_ID`,
+   `ROBLOX_TEST_PLACE_ID` et le secret `ROBLOX_TEST_API_KEY` (mêmes noms préfixés) ;
 2. retirez les lignes `environment: test` et `environment: production` des workflows
    `cloud-tests.yml` et `publish-production.yml`.
 
@@ -152,7 +177,7 @@ Créez les clés dans le Creator Dashboard → **API Keys** (documentation :
 de groupe ne peuvent pas recevoir la permission de publication utilisée par les guides Roblox).
 Une clé n'est affichée qu'une fois : copiez-la directement dans le secret GitHub correspondant.
 
-### Clé `test-ci` (secret de l'environnement `test`)
+### Clé `test-ci` (secret `ROBLOX_TEST_API_KEY` de l'environnement `test`, facultatif)
 
 Accès limité à l'**expérience de test** uniquement. Scopes :
 
@@ -168,7 +193,7 @@ Accès limité à l'**expérience de test** uniquement. Scopes :
 Pour les tests cloud seuls, les trois premiers scopes suffisent. Ajoutez les suivants si vous
 utilisez `configure` et `inspect` avec cette clé.
 
-### Clé `production-ci` (secret de l'environnement `production`)
+### Clé `production-ci` (secret `ROBLOX_API_KEY` de l'environnement `production`)
 
 Accès limité à l'**expérience de production** uniquement, scope unique :
 
@@ -197,9 +222,11 @@ portée par univers et par scopes.
 
    Attendu : `Environment: test`, `visibility=PRIVATE` (sinon avertissement), noms du univers et du
    lieu. Une erreur HTTP 401/403 indique une clé ou des scopes incorrects ; 404 indique un ID erroné.
-3. **Tests cloud** : Actions → **Cloud tests (Luau Execution)** → *Run workflow* sur `main` →
-   confirmation `PUBLISH-TEST`. Le workflow vérifie la CI, publie `test-place.rbxl` dans le lieu de
-   test, lance Luau Execution, puis archive `cloud-test-report` (logs + rapport JSON).
+3. **Tests cloud (facultatifs, après création de l'expérience de test)** : Actions → **Cloud tests
+   (Luau Execution)** → *Run workflow* sur `main` → confirmation `PUBLISH-TEST`. Sans configuration
+   `test`, le run vérifie la CI puis affiche « Cloud tests skipped » sans appel Roblox. Avec la
+   configuration, le workflow publie `test-place.rbxl` dans le lieu de test, lance Luau Execution,
+   puis archive `cloud-test-report` (logs + rapport JSON).
 4. **Sauvegarde** : Actions → **Automatic backup** → *Run workflow* sur `main`. Vérifiez la
    prérelease `backup-AAAAMMJJ-HHMMSS` dans Releases.
 5. **Release brouillon** : Actions → **Prepare release (draft only)**. Un brouillon `v0.1.0` est créé

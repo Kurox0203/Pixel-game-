@@ -9,7 +9,7 @@
 | Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
 | Qualité | `stylua --check .`, `selene .`, `luau-lsp analyze` | binaires Rokit | Format, lint, types stricts + types Roblox | Non |
 | Build | `rojo build ...` (CI) | Rojo | Compilation des lieux `.rbxl` | Non |
-| Intégration cloud | workflow `Cloud tests (Luau Execution)` | Roblox (Luau Execution dans le lieu de test) | DataModel réel du lieu construit : modules, `MapBuilder`, `Instance`, `CFrame`, `SpawnLocation` | **Oui** (secrets requis) |
+| Intégration cloud | workflow `Cloud tests (Luau Execution)` (facultatif, environnement `test` requis) | Roblox (Luau Execution dans le lieu de test) | DataModel réel du lieu construit : modules, `MapBuilder`, `Instance`, `CFrame`, `SpawnLocation` | **Oui** (secrets de test requis ; sans eux, le workflow s'arrête avec un avis) |
 
 Aucun test ne remplace une validation sur un vrai lieu Roblox en jeu (joueurs, réseau, réplication
 client-serveur). Cette première version ne contient pas de gameplay à valider en jeu.
@@ -85,7 +85,7 @@ Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le dé
 
 ## 4. Vérification du projet
 
-`scripts/verify-project.luau` (122 contrôles) échoue si :
+`scripts/verify-project.luau` (142 contrôles) échoue si :
 
 - un fichier requis manque (`rokit.toml`, workflows, projets Rojo, points d'entrée…) ;
 - `VERSION` n'est pas au format `x.y.z` ou diverge de `wally.toml` ;
@@ -98,16 +98,29 @@ Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le dé
 - un garde-fou de workflow est affaibli : déclencheur non manuel sur `publish-production.yml`,
   absence d'`environment: production`, de `PUBLISH-PRODUCTION`, de `PUBLISH-TEST`, de `--draft`,
   d'appel CI préalable, de vérification `sha256sum`, ou appel du CLI Open Cloud depuis `backup.yml`
-  ou `prepare-release.yml`.
+  ou `prepare-release.yml` ;
+- la séparation test/production est affaiblie : `ci.yml` ne doit dépendre d'aucune variable ni
+  secret Roblox ; `cloud-tests.yml` doit lire uniquement `ROBLOX_TEST_*`, ne jamais lire les noms
+  de production ni `secrets.API_KEYS`, et ignorer le job cloud quand la configuration manque ;
+  `publish-production.yml` ne doit jamais lire de configuration `ROBLOX_TEST_*` ; `backup.yml` et
+  `prepare-release.yml` ne doivent lire aucune variable ni secret Roblox.
 
 Le fichier lui-même est exclu de l'analyse de secrets (il contient les motifs de détection).
 
 ## 5. Tests cloud via Luau Execution
 
+### Prérequis facultatif
+
+Sans expérience de test séparée, `cloud-tests.yml` reste utilisable : il exécute la CI, constate
+que `vars.ROBLOX_TEST_UNIVERSE_ID`, `vars.ROBLOX_TEST_PLACE_ID` ou `secrets.ROBLOX_TEST_API_KEY`
+manquent, affiche « Cloud tests skipped » dans le résumé et s'arrête sans aucune requête Roblox ni
+identifiant inventé. Pour activer les tests cloud plus tard : créer une expérience de test
+séparée, puis ajouter ces trois valeurs dans l'environnement GitHub `test` (`docs/SETUP.md` § 4-5).
+
 ### Fonctionnement
 
-1. `cloud-tests.yml` (manuel, environnement GitHub `test`, confirmation `PUBLISH-TEST`) appelle la CI
-   puis télécharge l'artefact `build`.
+1. `cloud-tests.yml` (manuel, confirmation `PUBLISH-TEST`) vérifie la référence `main`, contrôle la
+   configuration `test` puis, si elle est complète, télécharge l'artefact `build`.
 2. Le CLI publie `test-place.rbxl` sur le **lieu de test** (`versionType=Published`) et récupère le
    numéro de version.
 3. Le CLI crée une tâche Luau Execution sur cette version avec ce script :
@@ -179,7 +192,7 @@ suites ne sont **pas** dans le lieu de production (`default.project.json`).
 - Les modifications du DataModel faites par la tâche ne persistent pas ; les valeurs non JSON
   reviennent à `null`.
 - Les tests cloud publient le lieu de **test** : ne les lancez jamais avec des secrets de production
-  (le CLI refuserait, mais vérifiez aussi les secrets de l'environnement `test`).
+  (le CLI refuserait, mais vérifiez aussi les valeurs `ROBLOX_TEST_*` de l'environnement `test`).
 
 ### Déboguer un échec cloud
 

@@ -25,7 +25,8 @@ des modèles prêts à copier.
 ```text
 push / PR ──▶ CI : StyLua, Selene, luau-lsp (strict), vérification projet, tests unitaires,
               tests mock, build place.rbxl + test-place.rbxl, manifeste + SHA-256
-workflow_dispatch ──▶ cloud-tests : build test → lieu de TEST → Luau Execution → logs + rapport
+workflow_dispatch ──▶ cloud-tests : CI → vérifie la config `test` (absente : avis + arrêt, aucun appel
+                      Roblox) → lieu de TEST → Luau Execution → logs + rapport
 workflow_dispatch ──▶ prepare-release : CI → Release GitHub BROUILLON vX.Y.Z (aucune publication)
 workflow_dispatch ──▶ publish-production : CI → approbation `production` → confirmation typée → publication
 schedule (quotidien) ──▶ backup : Release préliminaire backup-AAAAMMJJ-HHMMSS (lieu + manifeste + SHA-256)
@@ -34,6 +35,12 @@ schedule (quotidien) ──▶ backup : Release préliminaire backup-AAAAMMJJ-HH
 Aucune publication en production n'est déclenchable par `push`, `pull_request` ou `schedule`.
 Les secrets ne vivent que dans les environnements GitHub ; le code ne lit que des variables
 d'environnement.
+
+L'environnement Roblox de test est **facultatif** : sans expérience de test séparée, la CI statique,
+les builds Rojo, les sauvegardes et les brouillons de release fonctionnent normalement ;
+`cloud-tests.yml` vérifie la CI puis s'arrête avec un avis, sans aucune requête Roblox. Le workflow
+de test ne lit que des noms préfixés `ROBLOX_TEST_*` : il ne peut pas reprendre les identifiants de
+production. Aucun identifiant n'est inventé quand la configuration manque.
 
 ## Démarrage rapide
 
@@ -88,7 +95,7 @@ Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
 - `stylua --check .`, `selene .`, `luau-lsp analyze` (mode strict) : OK ;
 - 61 tests unitaires (dont client Open Cloud avec transport simulé) : OK ;
 - 9 tests mock de bout en bout (CLI ↔ faux serveur Open Cloud local, sans réseau Roblox) : OK ;
-- `scripts/verify-project.luau` : 122 contrôles OK ;
+- `scripts/verify-project.luau` : 142 contrôles OK ;
 - builds Rojo `build/place.rbxl` et `build/test-place.rbxl` : OK ;
 - manifeste + `sha256sum -c` : OK ;
 - syntaxe et expressions des workflows : actionlint 1.7.12, 0 erreur ;
