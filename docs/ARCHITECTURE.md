@@ -18,11 +18,13 @@ autres fichiers de `docs/`.
 | Aucun secret dans le code | Secrets uniquement dans les environnements GitHub. Le code ne lit que des variables d'environnement. |
 | Aucune publication publique automatique | La publication en production exige : déclenchement manuel, vérification CI complète, environnement protégé, confirmation typée. |
 
-Hors périmètre de cette première version : le code de jeu (gameplay, interfaces finales, assets
-artistiques). L'infrastructure fournit des briques réutilisables et des modèles. La **conception**
-du premier jeu, BLOCK EXPRESS (GDD sections 1 à 12, annexe budget de polygones, démo comparative
-d'assets), est documentée dans [`BLOCK_EXPRESS/README.md`](BLOCK_EXPRESS/README.md) ; aucun script
-de jeu n'est encore écrit.
+Hors périmètre de cette version : le gameplay complet (biomes, Échos, crafting, DataStore,
+interfaces finales, assets artistiques). L'infrastructure fournit des briques réutilisables et des
+modèles. La **conception** du premier jeu, BLOCK EXPRESS (GDD sections 1 à 12, annexe budget de
+polygones, démo comparative d'assets), est documentée dans
+[`BLOCK_EXPRESS/README.md`](BLOCK_EXPRESS/README.md) ; le **prototype jouable de la phase 1**
+(gare → trajet → île → récolte → retour, cubes colorés unis) est décrit dans
+[`BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md).
 
 ## 2. Vue d'ensemble
 
@@ -99,21 +101,39 @@ src/
 ├── server/                      → ServerScriptService.Server (Script, via init.server.luau)
 │   ├── init.server.luau         Point d'entrée serveur : charge et démarre les systèmes.
 │   ├── systems/                 Systèmes serveur (contrat : name, init?, start?, stop?).
-│   │   └── Diagnostics.luau     Système d'infrastructure (journal de démarrage).
-│   └── world/
-│       └── MapBuilder.luau      Transforme des données de carte en Instances Roblox.
+│   │   ├── Diagnostics.luau     Système d'infrastructure (journal de démarrage).
+│   │   ├── ExpeditionService.luau  Prototype BLOCK EXPRESS : monde, train, phases d'expédition.
+│   │   └── HarvestService.luau  Prototype BLOCK EXPRESS : nœuds, coffre, leaderstats.
+│   ├── World/
+│   │   ├── MapBuilder.luau      Transforme des données de carte en Instances Roblox.
+│   │   ├── IslandBuilder.luau   Gare, dock, île 64 × 64, nœuds, coffre, tableaux (gray-box).
+│   │   └── RailBuilder.luau     Segments de voie le long d'un RailPath.
+│   ├── Train/
+│   │   ├── TrainAssembler.luau  Locomotive + voitures, zones RideZone_*, slots d'embarquement.
+│   │   └── TrainMotion.luau     Déplacement du train vers une distance cible.
+│   └── Security/
+│       ├── RemoteGuard.luau     Dossier Remotes, limite de débit, notifications limitées.
+│       └── Validators.luau      getRoot / isNear : portée et personnage côté serveur.
 ├── client/                      → StarterPlayer.StarterPlayerScripts.Client (LocalScript)
-│   └── init.client.luau         Point d'entrée client.
+│   ├── init.client.luau         Point d'entrée client.
+│   ├── Controllers/
+│   │   └── TrainRideController.luau  Maintient le personnage local dans le train en mouvement.
+│   └── Screens/
+│       └── HarvestHud.luau      HUD du prototype (phase, compte à rebours, compteurs, toasts).
 ├── shared/                      → ReplicatedStorage.Shared (ModuleScript)
 │   ├── init.luau                Agrège et expose les modules partagés.
 │   ├── core/
 │   │   ├── Logger.luau          Journalisation structurée, sans dépendance Roblox.
 │   │   ├── Signal.luau          Événements légers (Connect, Once, Fire).
 │   │   └── Lifecycle.luau       Cycle de vie ordonné des systèmes (init/start/stop).
-│   └── mapgen/
-│       ├── init.luau
-│       ├── Random.luau          Générateur pseudo-aléatoire déterministe (LCG 32 bits).
-│       └── Generator.luau       Génération procédurale : salles, couloirs, points d'apparition.
+│   ├── mapgen/
+│   │   ├── init.luau
+│   │   ├── Random.luau          Générateur pseudo-aléatoire déterministe (LCG 32 bits).
+│   │   └── Generator.luau       Génération procédurale : salles, couloirs, points d'apparition.
+│   ├── Game/
+│   │   └── RailPath.luau        Courbe Catmull-Rom par longueur d'arc (Luau pur, testé sous Lune).
+│   └── Config/
+│       └── GameConfig.luau      Constantes du prototype BLOCK EXPRESS phase 1 (Luau pur).
 └── assets/                      → ReplicatedStorage.Assets (modèles, images, sons).
 ```
 
@@ -183,7 +203,7 @@ visibilité privée du univers de test se vérifie dans le Creator Dashboard (vo
 
 | Type | Où | Commande | Ce qui est couvert |
 | --- | --- | --- | --- |
-| Unitaires | Lune, hors Roblox | `lune run tests/run-unit.luau` | `shared/core`, `shared/mapgen`, client Open Cloud avec transport simulé, parsing des args. |
+| Unitaires | Lune, hors Roblox | `lune run tests/run-unit.luau` | `shared/core`, `shared/mapgen`, `shared/Game/RailPath`, client Open Cloud avec transport simulé, parsing des args. |
 | Vérification | Lune | `lune run scripts/verify-project.luau` | Structure, mapping Rojo, version, secrets, garde-fous des workflows. |
 | Outillage (mock) | Lune + serveur HTTP local | `lune run tests/run-mock.luau` | Flux `publish`, `run-tests`, `configure` contre un faux serveur Open Cloud (aucune connexion Roblox). |
 | Intégration cloud | Roblox Luau Execution | workflow `cloud-tests.yml` | DataModel du lieu de test : démarrage des modules, `MapBuilder`, `Lifecycle` avec contexte réel. |
@@ -305,9 +325,12 @@ est documenté.
 
 ### État de la première version
 
-- Implémenté et vérifié dans le workspace cloud : formatage, lint, typecheck strict, 62 tests
-  unitaires, 9 tests mock de bout en bout, vérification de structure (160 contrôles), builds
+- Implémenté et vérifié dans le workspace cloud : formatage, lint, typecheck strict, 70 tests
+  unitaires, 9 tests mock de bout en bout, vérification de structure (173 contrôles), builds
   `.rbxl` du jeu et du lieu de test, manifeste + SHA-256, validation YAML par actionlint.
+- Prototype BLOCK EXPRESS phase 1 (gare → trajet → île → récolte → retour) : code serveur et client
+  inclus dans `place.rbxl`, vérifié par les contrôles statiques et le test unitaire `RailPath`,
+  **pas encore exécuté dans Roblox Studio** (voir `BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`).
 - CI GitHub Actions verte sur `main` et `develop` (jobs `Quality` et `Build (Rojo)`), branche
   `main` protégée par PR obligatoire et checks requis, sauvegarde `backup.yml` vérifiée par
   exécution manuelle (release préliminaire).

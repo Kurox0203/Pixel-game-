@@ -1,0 +1,218 @@
+--!strict
+-- Builds the gray-box world of the phase 1 prototype: station, dock, island, resource nodes,
+-- chest and departure/return boards. All parts are anchored and use flat placeholder colors.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
+
+local PROTOTYPE = GameConfig.Prototype
+
+export type NodeHandle = {
+	part: BasePart,
+	prompt: ProximityPrompt,
+	resourceName: string,
+	maxHits: number,
+	color: Color3,
+}
+
+export type ChestHandle = {
+	part: BasePart,
+	prompt: ProximityPrompt,
+}
+
+export type World = {
+	model: Folder,
+	station: Model,
+	island: Model,
+	spawn: SpawnLocation,
+	departPart: BasePart,
+	departPrompt: ProximityPrompt,
+	returnPart: BasePart,
+	returnPrompt: ProximityPrompt,
+	nodes: { NodeHandle },
+	chest: ChestHandle,
+}
+
+local IslandBuilder = {}
+
+local COLORS = {
+	platform = Color3.fromRGB(150, 154, 162),
+	grassA = Color3.fromRGB(96, 168, 92),
+	grassB = Color3.fromRGB(86, 154, 84),
+	dock = Color3.fromRGB(168, 140, 104),
+	board = Color3.fromRGB(232, 106, 74),
+	chest = Color3.fromRGB(235, 190, 70),
+	depleted = Color3.fromRGB(120, 120, 120),
+}
+
+type Placement = { x: number, y: number, z: number }
+
+local NODE_DEFS: { { name: string, resource: string, color: Color3, position: Placement } } = {
+	{
+		name = "Node_BoisDeSylve",
+		resource = "Bois de Sylve",
+		color = Color3.fromRGB(150, 108, 66),
+		position = { x = 28, y = 7, z = 584 },
+	},
+	{
+		name = "Node_EclatDeQuartz",
+		resource = "Éclat de Quartz",
+		color = Color3.fromRGB(110, 210, 220),
+		position = { x = 46, y = 7, z = 606 },
+	},
+	{
+		name = "Node_SableDeVerre",
+		resource = "Sable de Verre",
+		color = Color3.fromRGB(235, 196, 100),
+		position = { x = 62, y = 7, z = 594 },
+	},
+}
+
+local function newPart(name: string, size: Vector3, cframe: CFrame, color: Color3, parent: Instance): Part
+	local part = Instance.new("Part")
+	part.Name = name
+	part.Anchored = true
+	part.Size = size
+	part.CFrame = cframe
+	part.Color = color
+	part.Material = Enum.Material.SmoothPlastic
+	part.TopSurface = Enum.SurfaceType.Smooth
+	part.BottomSurface = Enum.SurfaceType.Smooth
+	part.Parent = parent
+	return part
+end
+
+local function newPrompt(
+	part: BasePart,
+	actionText: string,
+	objectText: string,
+	holdDuration: number,
+	maxDistance: number
+): ProximityPrompt
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText = actionText
+	prompt.ObjectText = objectText
+	prompt.HoldDuration = holdDuration
+	prompt.MaxActivationDistance = maxDistance
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = part
+	return prompt
+end
+
+local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, ProximityPrompt)
+	local station = Instance.new("Model")
+	station.Name = "Station"
+
+	-- Platform top at y = 5, flush with the train floor and the island surface.
+	newPart("Platform", Vector3.new(40, 5, 70), CFrame.new(0, 2.5, -25), COLORS.platform, station)
+
+	local spawn = Instance.new("SpawnLocation")
+	spawn.Name = "Spawn"
+	spawn.Anchored = true
+	spawn.Neutral = true
+	spawn.Duration = 0
+	spawn.Size = Vector3.new(8, 1, 8)
+	spawn.CFrame = CFrame.new(10, 4.5, -20)
+	spawn.Color = COLORS.board
+	spawn.TopSurface = Enum.SurfaceType.Smooth
+	spawn.BottomSurface = Enum.SurfaceType.Smooth
+	spawn.Parent = station
+
+	local board = newPart("DepartureBoard", Vector3.new(3, 4, 0.5), CFrame.new(12, 7, -34), COLORS.board, station)
+	local prompt = newPrompt(board, "Lancer le convoi", "Tableau des départs", 1, 10)
+
+	station.Parent = parent
+	return station, spawn, board, prompt
+end
+
+local function buildIsland(parent: Instance): (Model, BasePart, ProximityPrompt, { NodeHandle }, ChestHandle)
+	local island = Instance.new("Model")
+	island.Name = "Island"
+
+	local voxel = PROTOTYPE.IslandVoxel
+	local grid = PROTOTYPE.IslandGrid
+	local center = PROTOTYPE.IslandCenter
+	local top = center.y
+
+	-- 16 x 16 cubes of 4 studs = 64 x 64 studs island, top surface at center.y.
+	for row = 0, grid - 1 do
+		for column = 0, grid - 1 do
+			local x = center.x - (grid * voxel) / 2 + voxel / 2 + column * voxel
+			local z = center.z - (grid * voxel) / 2 + voxel / 2 + row * voxel
+			local color = if (row + column) % 2 == 0 then COLORS.grassA else COLORS.grassB
+			local cube = newPart(
+				string.format("Ground_%d_%d", column, row),
+				Vector3.new(voxel, voxel, voxel),
+				CFrame.new(x, top - voxel / 2, z),
+				color,
+				island
+			)
+			cube.Locked = true
+		end
+	end
+
+	-- Dock between the rail end and the island (top at y = 5).
+	newPart("Dock", Vector3.new(8, 4, 60), CFrame.new(8, 3, 580), COLORS.dock, island)
+
+	local nodes: { NodeHandle } = {}
+	for _, def in NODE_DEFS do
+		local nodePart = newPart(
+			def.name,
+			Vector3.new(4, 4, 4),
+			CFrame.new(def.position.x, def.position.y, def.position.z),
+			def.color,
+			island
+		)
+		nodePart:SetAttribute("HitsLeft", PROTOTYPE.NodeMaxHits)
+		local prompt = newPrompt(nodePart, "Récolter", def.resource, PROTOTYPE.HarvestHoldSeconds, 8)
+		local node: NodeHandle = {
+			part = nodePart,
+			prompt = prompt,
+			resourceName = def.resource,
+			maxHits = PROTOTYPE.NodeMaxHits,
+			color = def.color,
+		}
+		table.insert(nodes, node)
+	end
+
+	local chestPart = newPart("Chest", Vector3.new(4, 3, 2), CFrame.new(38, 6.5, 592), COLORS.chest, island)
+	local chestPrompt = newPrompt(chestPart, "Ouvrir", "Coffre du chemin", 0.5, 8)
+
+	local returnBoard = newPart("ReturnBoard", Vector3.new(3, 4, 0.5), CFrame.new(18, 7, 600), COLORS.board, island)
+	local returnPrompt = newPrompt(returnBoard, "Rentrer à la gare", "Tableau de retour", 1, 10)
+
+	island.Parent = parent
+	return island, returnBoard, returnPrompt, nodes, { part = chestPart, prompt = chestPrompt }
+end
+
+function IslandBuilder.build(parent: Instance?): World
+	local container = parent or workspace
+	for _, name in { "Station", "Island", "GrayBoxWorld" } do
+		local existing = container:FindFirstChild(name)
+		if existing ~= nil then
+			existing:Destroy()
+		end
+	end
+
+	local model = Instance.new("Folder")
+	model.Name = "GrayBoxWorld"
+	model.Parent = container
+
+	local station, spawn, departPart, departPrompt = buildStation(model)
+	local island, returnPart, returnPrompt, nodes, chest = buildIsland(model)
+
+	return {
+		model = model,
+		station = station,
+		island = island,
+		spawn = spawn,
+		departPart = departPart,
+		departPrompt = departPrompt,
+		returnPart = returnPart,
+		returnPrompt = returnPrompt,
+		nodes = nodes,
+		chest = chest,
+	}
+end
+
+return IslandBuilder

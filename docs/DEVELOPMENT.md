@@ -6,12 +6,13 @@
 | --- | --- | --- |
 | `src/server/init.server.luau` | `ServerScriptService.Server` | Script |
 | `src/server/systems/*.luau` | enfants de `Server` (`Server.systems.<Nom>`) | ModuleScript |
-| `src/server/World/MapBuilder.luau` | `Server.World.MapBuilder` | ModuleScript |
+| `src/server/World/*`, `src/server/Train/*`, `src/server/Security/*` | `Server.World.*`, `Server.Train.*`, `Server.Security.*` | ModuleScripts |
 | `src/client/init.client.luau` | `StarterPlayer.StarterPlayerScripts.Client` | LocalScript |
-| `src/client/**` (à créer) | enfants de `Client` | ModuleScript / LocalScript |
+| `src/client/Controllers/*`, `src/client/Screens/*` | `Client.Controllers.*`, `Client.Screens.*` | ModuleScripts |
 | `src/shared/init.luau` | `ReplicatedStorage.Shared` | ModuleScript |
 | `src/shared/Core/*` | `ReplicatedStorage.Shared.Core.*` | ModuleScripts |
 | `src/shared/MapGen/init.luau` | `ReplicatedStorage.Shared.MapGen` | ModuleScript |
+| `src/shared/Game/RailPath.luau`, `src/shared/Config/GameConfig.luau` | `ReplicatedStorage.Shared.Game.*`, `Shared.Config.*` | ModuleScripts (Luau pur) |
 | `src/assets/**` | `ReplicatedStorage.Assets` | Modèles, images, sons |
 | `Packages`, `DevPackages`, `ServerPackages` | `ReplicatedStorage` / `ServerScriptService` | Dossiers Wally (optionnels) |
 
@@ -26,8 +27,10 @@ Tout nouveau dossier sous `src/` doit être mappé dans les deux projets : `scri
 
 - Luau strict (`--!strict`, `.luaurc` en `languageMode: strict`) dans `src/`. La CI analyse `src`
   avec luau-lsp et les types Roblox téléchargés pour la version 1.71.0.
-- `src/shared/Core` et `src/shared/MapGen` sont du **Luau pur** : aucune API Roblox (`Instance`,
-  `game`, `task`, `script`…). C'est ce qui permet de les tester sous Lune.
+- `src/shared/Core`, `src/shared/MapGen`, `src/shared/Game/RailPath` et `src/shared/Config/GameConfig`
+  sont du **Luau pur** : aucune API Roblox (`Instance`, `game`, `task`, `script`…). C'est ce qui
+  permet de les tester sous Lune (`Config/GameConfig` n'a pas encore de test dédié : il ne contient
+  que des constantes).
 - Un module Rojo utilise `script.Parent...` / `ReplicatedStorage.Shared...` pour ses `require`.
   Un module partagé testé sous Lune ne doit donc pas dépendre d'un autre module via `script` :
   soit il est autonome (comme `MapGen`), soit il est testé dans le lieu de test.
@@ -265,3 +268,29 @@ Contrôle prévu quand le code de jeu arrivera : manifeste `assets-budget.json` 
 voxel, `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau` (échec en cas de
 dépassement, intégré à la CI). Aujourd'hui la règle est documentaire : aucun script d'audit ni
 asset de jeu n'est encore dans le dépôt.
+
+## 13. Prototype BLOCK EXPRESS (phase 1)
+
+Le prototype jouable gare → trajet → île → récolte → retour est décrit dans
+[`BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md) (boucle, commandes,
+limites, procédure de test Studio). Côté code :
+
+- `src/shared/Game/RailPath.luau` : `RailPath.new(points)` → objet `{ getLength(), sample(distance) }` ;
+  `sample` retourne `{ position, tangent, yaw, distance }` (`yaw = atan2(tangent.x, tangent.z)`),
+  distances bornées à `[0, longueur]`, erreurs explicites sur points invalides ou distance non finie.
+  Testé par `tests/unit/RailPath.test.luau` (8 tests).
+- `src/shared/Config/GameConfig.luau` : `GameConfig.Prototype` (positions, vitesse, voitures, île,
+  récolte). Modifier ces valeurs suffit pour déplacer la gare, l'île ou régler la vitesse.
+- `src/server/systems/ExpeditionService.luau` : construit le monde (`IslandBuilder`, `RailBuilder`,
+  `TrainAssembler`, `TrainMotion`, `RemoteGuard`) et fait tourner la machine à états
+  `Station → Boarding → Travel → Exploring → Returning → Station`. État public dans les attributs de
+  `ReplicatedStorage.ExpeditionState` : `Phase`, `BiomeId`, `BiomeName`, `RailLength`, `Countdown`,
+  `TrainDistance` (mis à jour toutes les 0,25 s).
+- `src/server/systems/HarvestService.luau` : leaderstats `Éclats` / `Coffres`, nœuds à 3 coups,
+  coffre 1 × par joueur et par expédition, `reset()` appelé au départ.
+- `src/client/Controllers/TrainRideController.luau` et `src/client/Screens/HarvestHud.luau` :
+  verrouillage local du personnage dans le train en mouvement et HUD.
+
+Ajouter une interaction serveur : créer l'événement avec `guard:createEvent("Nom", handler)` ou
+`guard:bind(event, handler)` (limite de 8 appels/s par joueur), puis valider chaque argument avec
+`Validators.isNear` et la phase courante (`context.expedition:getPhase()`).

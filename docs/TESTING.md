@@ -4,7 +4,7 @@
 
 | Type | Commande / workflow | Runtime | Ce qui est vérifié | Connexion Roblox réelle |
 | --- | --- | --- | --- | --- |
-| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
+| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
 | Mock de bout en bout | `lune run tests/run-mock.luau` | Lune + serveur HTTP local | CLI complet contre un faux Open Cloud (requêtes, polling, logs, rapports, codes de sortie) | Non |
 | Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
 | Qualité | `stylua --check .`, `selene .`, `luau-lsp analyze` | binaires Rokit | Format, lint, types stricts + types Roblox | Non |
@@ -12,7 +12,10 @@
 | Intégration cloud | workflow `Cloud tests (Luau Execution)` (facultatif, environnement `test` requis) | Roblox (Luau Execution dans le lieu de test) | DataModel réel du lieu construit : modules, `MapBuilder`, `Instance`, `CFrame`, `SpawnLocation` | **Oui** (secrets de test requis ; sans eux, le workflow s'arrête avec un avis) |
 
 Aucun test ne remplace une validation sur un vrai lieu Roblox en jeu (joueurs, réseau, réplication
-client-serveur). Cette première version ne contient pas de gameplay à valider en jeu.
+client-serveur). Le prototype BLOCK EXPRESS phase 1 (boucle gare → trajet → île → récolte → retour,
+verrouillage des joueurs dans le train) n'est couvert que par les contrôles statiques et le test
+unitaires `RailPath` : il doit être essayé dans Roblox Studio (procédure dans
+[`BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md`](BLOCK_EXPRESS/PHASE_1_PROTOTYPE.md)).
 
 ## 2. Tests unitaires (Lune)
 
@@ -41,7 +44,7 @@ Assertions disponibles (`tests/framework/Test.luau`) : `test`, `equal`, `notEqua
 `isFalse`, `isNil`, `deepEqual` (compare récursivement tables et clés, avec détection de cycles),
 `throws` (retourne le message d'erreur). Un échec capture la trace (`debug.traceback`).
 
-Couverture actuelle (62 tests au 23/12/2026) :
+Couverture actuelle (70 tests au 23/12/2026) :
 
 - `Logger.test` : filtrage par niveau, scopes enfants, format déterministe, cycles.
 - `Signal.test` : ordre, `Disconnect`, `Once`, déconnexion pendant `Fire`, `DisconnectAll`.
@@ -49,6 +52,10 @@ Couverture actuelle (62 tests au 23/12/2026) :
   agrégation des erreurs de `stop`.
 - `MapGen.test` : séquences golden du RNG, déterminisme + empreinte golden de carte, bornes,
   salles non chevauchantes, connectivité (parcours en profondeur), spawns, erreurs de configuration.
+- `RailPath.test` (8 tests) : ligne droite (longueur, extrémités, milieu exacts), yaw (+Z, +X, −Z,
+  diagonale), bornage des distances, pente verticale, courbe continue paramétrée par longueur d'arc
+  (pas de 1 stud, tangente unitaire), déterminisme, rejet des points invalides et des distances
+  non finies.
 - `OpenCloud.test` : URLs, méthodes, en-têtes, corps JSON, types de contenu, `updateMask`, parsing
   de `versionNumber`, limites de taille, pagination des logs, polling, timeout, erreurs HTTP sans
   fuite de clé, validation des chemins.
@@ -86,7 +93,7 @@ Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le dé
 
 ## 4. Vérification du projet
 
-`scripts/verify-project.luau` (160 contrôles) échoue si :
+`scripts/verify-project.luau` (173 contrôles) échoue si :
 
 - un fichier requis manque (`rokit.toml`, workflows, projets Rojo, points d'entrée…) ;
 - `VERSION` n'est pas au format `x.y.z` ou diverge de `wally.toml` ;
