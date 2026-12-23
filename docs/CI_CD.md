@@ -99,6 +99,10 @@ repli au niveau du dépôt), et il n'utilise jamais `secrets.API_KEYS`. Le CLI r
 poursuivre si `ROBLOX_ENVIRONMENT` n'est pas `test`, si la confirmation est absente, ou si une
 valeur est vide.
 
+Vérifié le 23/12/2026 sur `main` sans configuration `test` (run `51352427013`) : CI verte, jobs
+`guard` et `test-config` verts, job `cloud-tests` ignoré (`skipped`), avis `Cloud tests skipped`
+dans le résumé, aucune publication Roblox.
+
 ## 5. `prepare-release.yml`
 
 Entrée : `notes` (texte optionnel).
