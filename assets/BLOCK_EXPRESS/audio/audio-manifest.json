@@ -1,0 +1,238 @@
+{
+  "sampleRate": 22050,
+  "channels": 1,
+  "bits": 16,
+  "cues": [
+    {
+      "cue": "ui_click",
+      "file": "ui_click.wav",
+      "duration": 0.08,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.6347,
+      "category": "ui",
+      "description": "Clic d'interface"
+    },
+    {
+      "cue": "ui_open",
+      "file": "ui_open.wav",
+      "duration": 0.12,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.637,
+      "category": "ui",
+      "description": "Ouverture de panneau"
+    },
+    {
+      "cue": "quest_complete",
+      "file": "quest_complete.wav",
+      "duration": 0.4,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5437,
+      "category": "ui",
+      "description": "Quete terminee"
+    },
+    {
+      "cue": "quest_claim",
+      "file": "quest_claim.wav",
+      "duration": 0.35,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5783,
+      "category": "ui",
+      "description": "Recompense reclamee"
+    },
+    {
+      "cue": "harvest",
+      "file": "harvest.wav",
+      "duration": 0.12,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5707,
+      "category": "world",
+      "description": "Coup de maillet"
+    },
+    {
+      "cue": "chest",
+      "file": "chest.wav",
+      "duration": 0.35,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5421,
+      "category": "world",
+      "description": "Ouverture de coffre"
+    },
+    {
+      "cue": "totem",
+      "file": "totem.wav",
+      "duration": 0.3,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.445,
+      "category": "world",
+      "description": "Totem active"
+    },
+    {
+      "cue": "secret_solved",
+      "file": "secret_solved.wav",
+      "duration": 0.6,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5377,
+      "category": "world",
+      "description": "Secret resolu"
+    },
+    {
+      "cue": "event_warning",
+      "file": "event_warning.wav",
+      "duration": 0.4,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.6295,
+      "category": "ambience",
+      "description": "Alerte evenement"
+    },
+    {
+      "cue": "event_active",
+      "file": "event_active.wav",
+      "duration": 0.5,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.6422,
+      "category": "ambience",
+      "description": "Debut Pluie de spores"
+    },
+    {
+      "cue": "event_ending",
+      "file": "event_ending.wav",
+      "duration": 0.4,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.6423,
+      "category": "ambience",
+      "description": "Fin Pluie de spores"
+    },
+    {
+      "cue": "echo_discovered",
+      "file": "echo_discovered.wav",
+      "duration": 0.25,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5132,
+      "category": "echo",
+      "description": "Espece decouverte"
+    },
+    {
+      "cue": "echo_curious",
+      "file": "echo_curious.wav",
+      "duration": 0.3,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.6411,
+      "category": "echo",
+      "description": "Echo curieux"
+    },
+    {
+      "cue": "echo_leave",
+      "file": "echo_leave.wav",
+      "duration": 0.25,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.6415,
+      "category": "echo",
+      "description": "Echo qui repart"
+    },
+    {
+      "cue": "echo_tame",
+      "file": "echo_tame.wav",
+      "duration": 0.6,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5136,
+      "category": "echo",
+      "description": "Apprivoisement reussi"
+    },
+    {
+      "cue": "echo_cry_common",
+      "file": "echo_cry_common.wav",
+      "duration": 0.25,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5648,
+      "category": "echo",
+      "description": "Cri commun"
+    },
+    {
+      "cue": "echo_cry_rare",
+      "file": "echo_cry_rare.wav",
+      "duration": 0.35,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5646,
+      "category": "echo",
+      "description": "Cri rare"
+    },
+    {
+      "cue": "echo_cry_epic",
+      "file": "echo_cry_epic.wav",
+      "duration": 0.5,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.19,
+      "category": "echo",
+      "description": "Cri epique"
+    },
+    {
+      "cue": "echo_cry_legendary",
+      "file": "echo_cry_legendary.wav",
+      "duration": 0.8,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.5355,
+      "category": "echo",
+      "description": "Cri legendaire"
+    },
+    {
+      "cue": "train_whistle",
+      "file": "train_whistle.wav",
+      "duration": 0.7,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.641,
+      "category": "train",
+      "description": "Sifflet du convoi"
+    },
+    {
+      "cue": "ambience_foret",
+      "file": "ambience_foret.wav",
+      "duration": 2.0,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.2034,
+      "category": "ambience",
+      "description": "Ambiance Foret"
+    }
+  ]
+}

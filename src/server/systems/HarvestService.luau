@@ -151,6 +151,10 @@ HarvestService.init = function(context)
 			node.prompt.Enabled = false
 		end
 		addStat(player, STAT_ECLATS, 1)
+		local audio: any = context.audio
+		if audio ~= nil then
+			audio:playFor(player, "harvest")
+		end
 
 		-- Yield scales with the train tier bonus; the resource goes into the profile cargo
 		-- (soute) up to the active train capacity, and the surplus is lost with a warning.
@@ -217,6 +221,10 @@ HarvestService.init = function(context)
 		end
 		opened[player] = true
 		addStat(player, STAT_COFFRES, 1)
+		local audio: any = context.audio
+		if audio ~= nil then
+			audio:playFor(player, "chest")
+		end
 
 		local stats = activeTrainStats()
 		local lootResult: any = nil

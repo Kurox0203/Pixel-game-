@@ -149,6 +149,10 @@ SecretService.init = function(context)
 		end
 		if outcome == "solved" then
 			applySolvedVisuals()
+			local audio: any = context.audio
+			if audio ~= nil then
+				audio:play("secret_solved")
+			end
 			local count = SecretRules.count(state)
 			guard:notify(player, {
 				text = string.format(
@@ -172,6 +176,10 @@ SecretService.init = function(context)
 		end
 		if outcome == "activated" then
 			setTotemVisual(index, true)
+			local audio: any = context.audio
+			if audio ~= nil then
+				audio:playFor(player, "totem")
+			end
 			local count = SecretRules.count(state)
 			guard:notify(player, {
 				text = string.format(

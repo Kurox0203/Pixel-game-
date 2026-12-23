@@ -97,6 +97,8 @@ local REQUIRED_FILES = {
 	"src/shared/Game/ProceduralKit.luau",
 	"src/shared/Game/TameRules.luau",
 	"src/shared/Game/ExpositionRules.luau",
+	"src/shared/Game/QuestViewModel.luau",
+	"src/shared/Game/AudioDefs.luau",
 	"src/shared/Config/BiomeDefs.luau",
 	"src/shared/Config/QuestDefs.luau",
 	"src/shared/Config/CreatureDefs.luau",
@@ -107,6 +109,9 @@ local REQUIRED_FILES = {
 	"src/server/systems/EventService.luau",
 	"src/server/systems/QuestService.luau",
 	"src/server/systems/CreatureService.luau",
+	"src/server/systems/AudioService.luau",
+	"src/client/Controllers/AudioController.luau",
+	"src/client/Screens/QuestScreen.luau",
 	"tests/unit/TrainRules.test.luau",
 	"tests/unit/HarvestRules.test.luau",
 	"tests/unit/BiomeDefs.test.luau",
@@ -116,6 +121,10 @@ local REQUIRED_FILES = {
 	"tests/unit/QuestRules.test.luau",
 	"tests/unit/ProceduralKit.test.luau",
 	"tests/unit/TameRules.test.luau",
+	"tests/unit/QuestViewModel.test.luau",
+	"tests/unit/AudioDefs.test.luau",
+	"tests/headless/QuestClient.test.luau",
+	"tests/headless/Audio.test.luau",
 	"tests/headless/Stats.test.luau",
 	"tests/headless/Forest.test.luau",
 	"tests/headless/Secret.test.luau",
@@ -131,6 +140,9 @@ local REQUIRED_FILES = {
 	"tests/headless/TrainClient.test.luau",
 	"assets/BLOCK_EXPRESS/chest/chest.rhai",
 	"assets/BLOCK_EXPRESS/chest/chest.glb",
+	"assets/BLOCK_EXPRESS/audio/audio-manifest.json",
+	"scripts/generate-audio.py",
+	"docs/BLOCK_EXPRESS/QUEST_SCREEN_AUDIO.md",
 	".github/actions/setup/action.yml",
 	".github/workflows/ci.yml",
 	".github/workflows/cloud-tests.yml",
@@ -142,6 +154,28 @@ local REQUIRED_FILES = {
 
 for _, path in REQUIRED_FILES do
 	check(exists(path), "missing required file: " .. path)
+end
+
+-- Generated test audio assets: the manifest must list WAV files that exist and start with RIFF.
+local manifestPath = "assets/BLOCK_EXPRESS/audio/audio-manifest.json"
+if exists(manifestPath) then
+	local manifestOk, manifest = pcall(serde.decode, "json", readText(manifestPath))
+	check(
+		manifestOk and type(manifest) == "table" and type(manifest.cues) == "table" and #manifest.cues >= 21,
+		"audio-manifest.json: invalid manifest or fewer than 21 cues"
+	)
+	if manifestOk and type(manifest) == "table" and type(manifest.cues) == "table" then
+		for _, entry in manifest.cues do
+			local audioPath = "assets/BLOCK_EXPRESS/audio/" .. tostring(entry.file)
+			if check(exists(audioPath), "missing generated audio file: " .. audioPath) then
+				local content = readText(audioPath)
+				check(
+					string.sub(content, 1, 4) == "RIFF" and string.sub(content, 9, 12) == "WAVE",
+					"invalid WAV header: " .. audioPath
+				)
+			end
+		end
+	end
 end
 
 -- ---------------------------------------------------------------------------

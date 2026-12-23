@@ -5,8 +5,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logger = require(Shared:WaitForChild("Core"):WaitForChild("Logger"))
 local TrainRideController = require(script.Controllers.TrainRideController)
+local AudioController = require(script.Controllers.AudioController)
 local HarvestHud = require(script.Screens.HarvestHud)
 local TrainScreen = require(script.Screens.TrainScreen)
+local QuestScreen = require(script.Screens.QuestScreen)
 
 local logger = Logger.new("Client")
 logger.info("Client bootstrap started", { placeId = game.PlaceId })
@@ -20,4 +22,16 @@ hud:start()
 local trainScreen = TrainScreen.new()
 trainScreen:start()
 
-logger.info("Client prototype started", { rideController = true, hud = true, trainScreen = true })
+local audio = AudioController.new()
+audio:start()
+
+local questScreen = QuestScreen.new(audio)
+questScreen:start()
+
+logger.info("Client prototype started", {
+	rideController = true,
+	hud = true,
+	trainScreen = true,
+	questScreen = true,
+	audio = true,
+})

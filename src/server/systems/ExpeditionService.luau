@@ -197,8 +197,16 @@ ExpeditionService.init = function(context)
 		elseif nextPhase == "Travel" then
 			stateFolder:SetAttribute("Countdown", 0)
 			motion:moveTo(railLength, TrainRules.effectiveSpeed(PROTOTYPE.TrainSpeed, train.stats.travelFactor))
+			local audio: any = context.audio
+			if audio ~= nil then
+				audio:play("train_whistle")
+			end
 			broadcast("Le convoi part vers la Forêt de Sylve.", "info")
 		elseif nextPhase == "Exploring" then
+			local audio: any = context.audio
+			if audio ~= nil then
+				audio:play("ambience_foret")
+			end
 			broadcast("Arrivée sur l'île ! Récoltez les nœuds et ouvrez le coffre.", "gain")
 		elseif nextPhase == "Returning" then
 			local secret: any = context.secret

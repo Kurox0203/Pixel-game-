@@ -36,7 +36,7 @@ local FORET_LINE: { QuestDef } = {
 		id = "foret_1_bienvenue",
 		order = 1,
 		name = "Bienvenue à bord",
-		description = "Monter à bord du convoi (Brio à la gare, dialogue en phase 5).",
+		description = "Monter à bord du convoi.",
 		objectives = { { kind = "board", target = 1 } },
 		reward = {
 			xp = 50,
@@ -60,7 +60,7 @@ local FORET_LINE: { QuestDef } = {
 		id = "foret_3_echo_a_bord",
 		order = 3,
 		name = "Un Écho à bord",
-		description = "Apprivoiser 1 Écho (Échos en phase 4).",
+		description = "Apprivoiser 1 Écho.",
 		objectives = { { kind = "tame", target = 1 } },
 		reward = {
 			xp = 100,
