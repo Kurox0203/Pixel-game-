@@ -21,6 +21,7 @@ dans les budgets de polygones.
 | [Partie 3 — Architecture technique](GDD_3_ARCHITECTURE_TECHNIQUE.md) | §9 Organisation Studio, serveur/client, remotes, DataStore, sécurité, budgets, streaming, scripts, modèles |
 | [Partie 4 — Interface, phases, publication](GDD_4_UI_PHASES_PUBLICATION.md) | §10 Interface, §11 Plan de développement en 10 phases, §12 Livrables et plan de publication |
 | [Annexe — Budget de polygones](ANNEXE_BUDGET_POLYGONES.md) | Triangles par asset et par scène, technique des 4 teintes par voxel, palettes, atlas, contrôle |
+| [Pipeline d'assets — GeoMeshy (Rhai)](PIPELINE_ASSETS.md) | Source Rhai → GLB du coffre, script de rebuild, réglages d'import Studio |
 | [Démo — Coffre voxel 1 / 2 / 4 / 16 teintes](demo/README.md) | Comparaison rendue : 1 couleur, 2 teintes, 4 teintes, 16 teintes par face, référence haute densité |
 | [Phase 1 — Prototype jouable](PHASE_1_PROTOTYPE.md) | Boucle gare → trajet → île → récolte → retour : code, commandes, limites, test Studio |
 
@@ -60,6 +61,9 @@ CI GitHub Actions, `verify-project`, tests, sauvegardes et publication manuelle 
 [`docs/DEVELOPMENT.md`](../DEVELOPMENT.md), [`docs/CI_CD.md`](../CI_CD.md),
 [`docs/SETUP.md`](../SETUP.md) et [`docs/TESTING.md`](../TESTING.md). Sculta (modélisation 3D
 headless) est documenté dans [`.agents/skills/sculta/SKILL.md`](../../.agents/skills/sculta/SKILL.md).
+Les assets 3D du jeu passent par **GeoMeshy en Rhai** : source `assets/BLOCK_EXPRESS/chest/chest.rhai`,
+GLB suivi `assets/BLOCK_EXPRESS/chest/chest.glb`, rebuild avec `lune run scripts/build-asset.luau`
+(voir [PIPELINE_ASSETS.md](PIPELINE_ASSETS.md)).
 
 ## Prochaine étape
 
