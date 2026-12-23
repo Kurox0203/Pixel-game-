@@ -3,6 +3,7 @@
 
 local FakeRoblox = require("./FakeRoblox")
 local ModuleLoader = require("./ModuleLoader")
+local AssetBudget = require("../../src/shared/Game/AssetBudget")
 
 local function near(actual, expected, tolerance)
 	return math.abs(actual - expected) <= (tolerance or 0.01)
@@ -304,11 +305,119 @@ return function(t)
 		end
 		t:isTrue(colorNear(findDescendant(stockage, "StockageRibLeft1_3").Color, 200, 170, 110))
 
-		-- Other wagon types keep the generic shell until their model is built.
-		local generic = assembler.build(nil, { tier = 1, loadout = { "Laboratoire" }, wagons = allOwned() })
-		t:equal(generic.cars[1]:GetAttribute("WagonId"), "laboratoire")
-		t:equal(generic.cars[1]:GetAttribute("CarModel"), "Standard")
-		t:isTrue(findDescendant(generic.cars[1], "Laboratoire") == nil)
+		-- Laboratoire, Jardin and Exposition also have detailed procedural models.
+		local full = assembler.build(nil, { tier = 5, loadout = FULL_LOADOUT, wagons = allOwned() })
+		local laboratoire = full.cars[4]
+		local jardin = full.cars[5]
+		local exposition = full.cars[6]
+		t:equal(laboratoire:GetAttribute("WagonId"), "laboratoire")
+		t:equal(laboratoire:GetAttribute("CarModel"), "Laboratoire")
+		t:equal(jardin:GetAttribute("WagonId"), "jardin")
+		t:equal(jardin:GetAttribute("CarModel"), "Jardin")
+		t:equal(exposition:GetAttribute("WagonId"), "exposition")
+		t:equal(exposition:GetAttribute("CarModel"), "Exposition")
+		local function inFullParts(part)
+			for _, item in full.parts do
+				if item.part == part then
+					return item
+				end
+			end
+			return nil
+		end
+
+		local labParts = {
+			"LaboratoireWindowLeftRear_4",
+			"LaboratoireWindowRightFront_4",
+			"LaboratoireBench_4",
+			"LaboratoireScanner_4",
+			"LaboratoireConsole_4",
+			"LaboratoireScreen_4",
+			"LaboratoireShelf_4",
+			"LaboratoireFlask1_4",
+			"LaboratoireFlask2_4",
+			"LaboratoireJar1_4",
+			"LaboratoireJar2_4",
+			"LaboratoireRug_4",
+		}
+		for _, name in labParts do
+			local part = findDescendant(laboratoire, name)
+			t:isTrue(part ~= nil, "laboratoire part " .. name)
+			t:isTrue(part.Parent == laboratoire and part.Anchored == true and part.CanCollide == false)
+			t:isTrue(inFullParts(part) ~= nil, name .. " moves with the train")
+		end
+		t:isTrue(colorNear(findDescendant(laboratoire, "LaboratoireFlask1_4").Color, 120, 220, 190))
+		t:isTrue(colorNear(findDescendant(laboratoire, "LaboratoireScreen_4").Color, 150, 245, 225))
+
+		local jardinParts = {
+			"JardinWindowLeftRear_5",
+			"JardinPlot1_5",
+			"JardinPlot2_5",
+			"JardinPlot3_5",
+			"JardinPlot4_5",
+			"JardinSprout1_5",
+			"JardinSprout2_5",
+			"JardinSprout3_5",
+			"JardinSprout4_5",
+			"JardinWateringCan_5",
+			"JardinSeedSack_5",
+			"JardinTrellis_5",
+			"JardinLamp_5",
+		}
+		for _, name in jardinParts do
+			local part = findDescendant(jardin, name)
+			t:isTrue(part ~= nil, "jardin part " .. name)
+			t:isTrue(part.Parent == jardin and part.Anchored == true and part.CanCollide == false)
+			t:isTrue(inFullParts(part) ~= nil, name .. " moves with the train")
+		end
+		t:isTrue(colorNear(findDescendant(jardin, "JardinPlot1_5").Color, 92, 66, 48))
+		t:isTrue(colorNear(findDescendant(jardin, "JardinSprout1_5").Color, 124, 196, 98))
+
+		local expositionParts = {
+			"ExpositionWindowRightRear_6",
+			"ExpositionPedestal1_6",
+			"ExpositionPedestal2_6",
+			"ExpositionPedestal3_6",
+			"ExpositionPedestal4_6",
+			"ExpositionPad1_6",
+			"ExpositionPad4_6",
+			"ExpositionBanner_6",
+			"ExpositionSpotLeft_6",
+			"ExpositionSpotRight_6",
+			"ExpositionArch_6",
+		}
+		for _, name in expositionParts do
+			local part = findDescendant(exposition, name)
+			t:isTrue(part ~= nil, "exposition part " .. name)
+			t:isTrue(part.Parent == exposition and part.Anchored == true and part.CanCollide == false)
+			t:isTrue(inFullParts(part) ~= nil, name .. " moves with the train")
+		end
+		t:isTrue(colorNear(findDescendant(exposition, "ExpositionPad1_6").Color, 110, 220, 210))
+
+		-- Mesh / 4-tints metadata and triangle budgets on every car and on the convoy.
+		local wagonRow = AssetBudget.getAsset("wagon")
+		local convoyRow = AssetBudget.getAsset("train_convoy")
+		local locoRow = AssetBudget.getAsset("locomotive_t0")
+		t:equal(full.model:GetAttribute("TonesPerFace"), 4)
+		t:equal(full.model:GetAttribute("MeshParts"), 0)
+		t:equal(full.model:GetAttribute("BudgetCategory"), "train_convoy")
+		local convoyTriangles = full.model:GetAttribute("Triangles")
+		t:isTrue(convoyTriangles == #full.parts * 12, "convoy triangles = parts x 12")
+		t:isTrue(convoyTriangles > 0 and convoyTriangles <= convoyRow.target, "convoy within target")
+		local locoTriangles = full.model:GetAttribute("LocomotiveTriangles")
+		t:isTrue(locoTriangles > 0 and locoTriangles <= locoRow.target, "locomotive within target")
+		for index, car in full.cars do
+			local triangles = car:GetAttribute("Triangles")
+			t:equal(car:GetAttribute("TonesPerFace"), 4, "car " .. index .. " 4 tints per face")
+			t:equal(car:GetAttribute("MeshParts"), 0)
+			t:isTrue(triangles > 0 and triangles <= wagonRow.target, "car " .. index .. " within wagon target")
+		end
+		for _, entry in full.parts do
+			t:equal(entry.part:GetAttribute("TonesPerFace"), 4)
+			t:isTrue(entry.part:GetAttribute("Tint1") ~= nil, "Tint1")
+			t:isTrue(entry.part:GetAttribute("Tint2") ~= nil, "Tint2")
+			t:isTrue(entry.part:GetAttribute("Tint3") ~= nil, "Tint3")
+			t:isTrue(entry.part:GetAttribute("Tint4") ~= nil, "Tint4")
+		end
 	end)
 
 	t:test("CarEffects adds steam, dust and wheels and follows speed/phase/distance", function()

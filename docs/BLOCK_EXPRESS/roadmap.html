@@ -504,7 +504,7 @@ const ROADMAP = {
 													{ label: "Secret : totems et voûte", done: true },
 							{ label: "Événement Pluie de spores, ambiance lumineuse et sonore", done: true },
 													{ label: "Quêtes 1 à 5", done: true },
-						{ label: "Kit Forêt (~15 modèles) détaillé en 4 teintes par face, dans les budgets", done: false },
+						{ label: "Kit Forêt (~15 modèles) détaillé en 4 teintes par face, dans les budgets", done: true },
 						{ label: "Première version de scripts/audit-assets.luau et tests/unit/AssetBudget.test.luau", done: true },
 						{ label: "Tests : LootRules, machine du secret, budget île ≤ 25 000 tris (plafond 30 000), secret résolu sans guide en < 4 min par 3 testeurs, mesure i/s en mobile", done: false }
 					],
@@ -705,23 +705,24 @@ const ROADMAP = {
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
 	date: "2026-12-23",
-	title: "23/12/2026 · phase 2 faisable sans PC terminée (train, quai, modèles, tests)",
+	title: "23/12/2026 · phase 3 faisable sans PC terminée (Forêt, secret, événement, quêtes, kit) + restes phase 2",
 	done: [
-		"PR #17 fusionnée : TrainScreen v0 (panneau lecture seule palier/soute/rendement/trajet/wagons/statut, bouton « Train » 132 × 46 px + touche T, rafraîchi toutes les 0,2 s, repli sans train) adossé à TrainViewModel pur (5 tests unitaires) ; CarEffects (vapeur depuis la cheminée, poussière, 28 roues pour 7 véhicules, computeState pur, attributs SteamRate/DustRate/WheelDistance/WheelCount/CarCount) ; TrainRideController réécrit en delta de CFrame pour marcher librement dans et entre les 6 voitures (volume local z ∈ [−96, 6], |x| ≤ 12, y ∈ [−8, 30], relâchement à l'arrivée ou hors volume) ; filet serveur (personnage sous la voie ou > 30 studs des RideZones → replacé dans un slot) et déconnexion du chef en trajet (le convoi continue pour les passagers).",
-		"PR #18 fusionnée : quai de la gare (modèle Quay sous Station : tablier bois à y = 5,02 raccord au sol du train, bandeau corail, mât et fanion, panneau numéroté, 2 lampadaires, banc ; attributs Number/Length/TopY ; test headless de démarrage).",
-		"Modèles procéduraux (PR de ce lot) : locomotive détaillée (Cab, CabRoof, fenêtres, Chimney/ChimneyTop, SteamDome, Headlamp, Cowcatcher, LocoNumberPlate, couleurs du palier) et intérieurs des voitures Maison (lit, matelas, oreiller, table, lampe, tapis), Atelier (établi, étau, panneau d'outils, caisse, enclume), Stockage (8 nervures murales, 4 caisses dont une empilée, sans fenêtre) ; 4 fenêtres par voiture Maison/Atelier, attribut CarModel, pièces de détail non-collision et ajoutées à train.parts (entraînées par TrainMotion) ; Laboratoire/Jardin/Exposition gardent la coque Standard ; 1 test headless dédié.",
-		"Tâche Tests phase 2 cochée : aller-retour sauvegarde/chargement et migration (run-save 31 vérifications + Migrations.test + relance après redémarrage simulé), 8 joueurs sur 7 véhicules / 24 slots (TrainClient + FullLoop), déconnexion du chef en trajet (FullLoop), marche à travers les 6 voitures en marche depuis la voiture 6 (TrainClient), TrainScreen (5 tests), CarEffects.",
-		"Vérifié : 114 tests unitaires (15 suites), 17 tests headless (3 suites), 31 vérifications run-save, 9 tests mock, stylua, selene (0 erreur, 0 avertissement), luau-lsp, rojo build, node --check sur le script de la roadmap, verify-project 208 contrôles (2 erreurs préexistantes .env.local non touché) ; CI verte sur PR #17 et #18.",
-		"Documentation : TRAIN_CLIENT.md, STATION_QUAY.md, TRAIN_ASSEMBLY.md (modèles), TESTING.md, README BLOCK EXPRESS ; roadmap : 6/6 tâches de la phase 2 cochées (modèles, assemblage, quai, sauvegarde v1, TrainScreen/CarEffects/RideController, tests)."
+		"PR #20 fusionnée : statistiques branchées sur la récolte, la soute et le trajet (HarvestRules pur : rendement/temps par outil et rareté, vitesse effective selon la charge, signaux Stats ; statistiques de trajet et de soute remontées au profil, tests unitaires et headless dédiés).",
+		"PR #21 fusionnée : île Forêt 160 × 160 (grille 20 × 20 de colonnes voxel de 8 studs, centrée en (44,5 ; 600)), 4 ressources (BoisDeSylve, Sporange, FibreDeMousse, Sève Cristalline rare) et 2 coffres (Chest au chemin, ChestHidden dans la clairière cachée rayon 16) ; BiomeDefs, LootRules (butin déterministe, une fois par joueur et par expédition), AssetBudget.validateIslandTriangles ; docs FOREST_ISLAND.md.",
+		"PR #22 fusionnée : secret de la clairière (3 totems à 1 Sève Cristalline chacun par joueur, voûte et Moussarbre révélés, Noyau de Sylve, progression par joueur réinitialisée à chaque expédition), événement Pluie de spores (EventRules pur Idle→Warning 5 s→Active 60 s→Ending 3 s→Idle, délai 90 + graine % 61, Sporange ×2 en phase Active, ≥ 5 récoltes coopératives → +1 Sève par joueur dans la limite de la soute) et ambiance (EnvironmentController : attributs Event*, AmbientMood, FogDensity, FogColor, SoundAmbience, ParticleMode, SporeRain) ; docs FOREST_SECRET_EVENT.md.",
+		"PR #23 fusionnée : quêtes de ligne Forêt 1 à 5 (QuestDefs, QuestRules pur, QuestService) avec progression par joueur, déblocage séquentiel, réclamation idempotente, XP provisoire dans profile.quests.xp, récompenses hors soute ; crochets embarquement/retour, récolte, coffres, secret et onTamed (quête 3 en attente des Échos, phase 4) ; docs FOREST_QUESTS.md.",
+		"PR #24 (ce lot) : kit Forêt procédural (ProceduralKit pur + ForestKit : 15 modèles, 181 Parts, 2 172 triangles, 0 MeshPart, 4 teintes par face exposées par TonesPerFace + Tint1..4, placement sur l'île dans KitForet, île toujours ≤ 25 000 tris) ; modèles Laboratoire, Jardin et Exposition du train (4 fenêtres + détails chacun, désormais CarModel Laboratoire/Jardin/Exposition, plus de coque Standard) ; 4 teintes par face et attributs Triangles/MeshParts/TonesPerFace sur toutes les Parts et tous les wagons, LocomotiveTriangles et ConvoyTriangles dans les budgets ; quais 2 à 8 (Quay_2 à Quay_8 : modules compacts 10 Parts / 120 tris, attributs Number/Length/TopY/ModuleType, Station.QuayCount = 8) ; tests unitaires ProceduralKit (3) + headless ForestKit (2) + TrainAssembly étendu ; docs PROCEDURAL_MODELS.md.",
+		"Tâches phase 3 cochées : plan/terrain, 4 ressources et 2 coffres, secret, événement, quêtes 1 à 5, audit-assets, kit Forêt. La tâche Tests phase 3 reste partiellement faite (voir ci-dessous).",
+		"Vérifié : 137 tests unitaires (22 suites), 34 tests headless (9 suites), 31 vérifications run-save, 9 tests mock, stylua, selene (0 erreur, 0 avertissement), luau-lsp (0 erreur), rojo build, node --check sur le script de la roadmap, verify-project 234 contrôles (2 erreurs préexistantes .env.local non touché) ; CI verte sur PR #20 à #24."
 	],
 	failed: [
 		"Aucune tâche échouée dans ce lot. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
-		"Pas de PC : aucun test dans Roblox Studio (rendu des modèles et du quai, marche réelle, plusieurs clients réels, DataStore réel). Les tests phase 2 sont simulés dans le faux moteur Lune ; le ressenti visuel reste à vérifier."
+		"Tâche « Tests : LootRules, machine du secret, budget île ≤ 25 000 tris, secret résolu sans guide en < 4 min par 3 testeurs, mesure i/s en mobile » non cochée : les parties code sont couvertes (LootRules, SecretRules/Service, EventRules/Service, budget île recalculé avec le kit), mais les testeurs réels (< 4 min sans guide) et la mesure i/s sur mobile sont impossibles sans PC et sans appareils.",
+		"Pas de PC : aucun test dans Roblox Studio (rendu du kit, du train et des quais, plusieurs clients réels, DataStore réel, test Studio de la phase 1, import du coffre)."
 	],
 	left: [
-		"Bloqué sans PC : import Studio du coffre et test Studio de la phase 1 (5 cases), plus le test Studio réel de la phase 2.",
-		"Phase 2 hors périmètre faisable sans PC : audio du train (sifflet, cloche) sans assets, TrainScreen en lecture seule (pas d'achat de palier ni de personnalisation), statistiques TrainRules pas encore branchées sur la récolte, la soute ou le trajet, modèles Laboratoire/Jardin/Exposition (coque Standard), un seul quai (quai 1), modèles en blocs unis sans mesh ni 4 teintes par face / budget de triangles.",
-		"Phases 3 à 10 : biome Forêt, ressources, Échos, crafting, multijoueur, interface, optimisation, publication."
+		"Bloqué sans PC : import Studio du coffre, test Studio de la phase 1, test réel multi-clients/visuel/DataStore, testeurs réels < 4 min, mesure i/s mobile.",
+		"Hors phase 3 : Échos et apprivoisement (phase 4, la quête 3 se termine via onTamed), écran Quêtes et bouton Réclamer (phase 5), crafting (phase 5), audio réel et assets (seuls les attributs d'ambiance existent), textures/meshs (kit en boîtes 12 tris, 4 teintes simulées par attributs), phases 6 à 10 (multijoueur, interface complète, optimisation, publication)."
 	]
 };
 
