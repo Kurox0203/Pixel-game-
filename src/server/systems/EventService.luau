@@ -120,13 +120,23 @@ EventService.init = function(context)
 
 	local function handleTransition(phase: string)
 		syncAttributes()
+		local audio: any = context.audio
 		if phase == "Warning" then
 			broadcast("Alerte : une Pluie de spores approche dans 5 s.", "info")
+			if audio ~= nil then
+				audio:play("event_warning")
+			end
 			logger.info("Spore rain warning")
 		elseif phase == "Active" then
 			broadcast("Pluie de spores ! Rendement des Sporange ×2 pendant 60 s.", "gain")
+			if audio ~= nil then
+				audio:play("event_active")
+			end
 			logger.info("Spore rain active")
 		elseif phase == "Ending" then
+			if audio ~= nil then
+				audio:play("event_ending")
+			end
 			grantReward()
 			logger.info("Spore rain ending", { harvestCount = harvestCount })
 		end

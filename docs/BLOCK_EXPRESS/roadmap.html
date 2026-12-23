@@ -510,11 +510,11 @@ const ROADMAP = {
 					],
 					info: [
 						["Durée", "3 semaines"],
-						["Objets", "Kit Forêt (~15 modèles : arbres géants, champignons, rochers, buissons, quai, coffres, totems, voûte, Graine de Sylve), particules, sons d'ambiance"],
+						["Objets", "Kit Forêt (~15 modèles : arbres géants, champignons, rochers, buissons, quai, coffres, totems, voûte, Graine de Sylve), particules, sons d'ambiance (AudioDefs/AudioService/AudioController, 21 cues, WAV de test générés dans assets/BLOCK_EXPRESS/audio/)"],
 						["Scripts", "IslandBuilder, BiomeService, EnvironmentController, EventService v0, ChestService, SecretService, LootRules, QuestService v0, GameConfig, BiomeDefs"],
 													["Forêt", "Plan 160 × 160 (20 × 20 colonnes voxel de 8 studs, clairière plate, rebord et pics), 4 ressources (Bois de Sylve, Sporange, Fibre de Mousse, Sève Cristalline rare), 2 coffres (chemin + caché) avec LootRules ; budget d'île 25 000 / plafond 30 000 ; voir FOREST_ISLAND.md"],
 							["Secret & événement", "SecretService : 3 totems (1 Sève chacun) → voûte + Moussarbre + Noyau de Sylve, état par joueur ; EventService v0 + EnvironmentController : Pluie de spores 90–150 s après l'arrivée, Warning 5 s / Active 60 s (Sorange ×2) / Ending 3 s, ≥ 5 récoltes coopératives → +1 Sève, ambiance par attributs ; audio sans assets (cue SoundAmbience) ; voir FOREST_SECRET_EVENT.md"],
-							["Quêtes 1–5", "QuestDefs/QuestRules purs + QuestService : ligne Forêt 1–5 (embarquement, 10 Bois de Sylve, Tamed via hook phase 4, coffre du chemin, secret Forêt), états locked→active→complete→claimed, claims idempotents, XP provisoire profile.quests.xp, récompenses hors soute ; quête 3 en attente des Échos ; pas d'écran Quêtes ; voir FOREST_QUESTS.md"],
+							["Quêtes 1–5", "QuestDefs/QuestRules purs + QuestService : ligne Forêt 1–5 (embarquement, 10 Bois de Sylve, Tamed via onTamed branché sur CreatureService, coffre du chemin, secret Forêt), états locked→active→complete→claimed, claims idempotents, XP provisoire profile.quests.xp, récompenses hors soute ; écran Quêtes (QuestScreen, QuestViewModel, QuestSync/QuestRequest/QuestClaim) ; voir FOREST_QUESTS.md et QUEST_SCREEN_AUDIO.md"],
 						["Dépendances", "Phases 1 et 2"]
 					],
 					goal: "La Forêt se termine en 6–10 min, secret inclus ; l'événement se déclenche ; budget de polygones respecté ; le pipeline est documenté pour les autres biomes."
@@ -563,7 +563,7 @@ const ROADMAP = {
 						["Durée", "3 semaines"],
 						["Objets", "10 rigs, 5 appâts, 2 appâts royaux, socles, auras, sons"],
 						["Scripts", "CreatureService, BestiaryService, TameRules, CreatureDefs, CollectionRules, CreatureController, BestiaryController, écran Bestiaire, SpawnManager"],
-						["Échos", "10 rigs procéduraux (5 Forêt, 5 Désert), spawns pondérés 60/27/10/3 avec légendaire sous secret, appâts, bestiaire, chroma, fête et VFX de rareté ; quête 3 via onTamed ; figurines Wagon Exposition (4/6 socles) ; voir FOREST_ECHOES.md"],
+						["Échos", "10 rigs procéduraux (5 Forêt, 5 Désert), spawns pondérés 60/27/10/3 avec légendaire sous secret, appâts, bestiaire, chroma, fête et VFX de rareté ; quête 3 via onTamed ; figurines Wagon Exposition (4/6 socles) ; cues audio de découverte/appât/apprivoisement/cris ; voir FOREST_ECHOES.md"],
 						["Dépendances", "Phases 3 et 4 (soute, appâts via crafting)"]
 					],
 					goal: "Les 5 Échos de la Forêt sont découvrables et apprivoisables, dont le légendaire par le secret ; le bestiaire persiste ; l'Exposition affiche les Échos ; aucune régression de performance."
@@ -578,13 +578,15 @@ const ROADMAP = {
 						{ label: "Recettes, améliorations, XP et rangs", done: false },
 						{ label: "12 quêtes de ligne, quêtes de biome et quotidiennes, récompenses quotidiennes", done: false },
 						{ label: "Jardin, déblocages par Noyau et billet, équilibrage", done: false },
-						{ label: "UpgradeScreen et écran Quêtes", done: false },
+						{ label: "Écran Quêtes (ligne Forêt : 5 quêtes, états, progression, bouton Réclamer, sync serveur)", done: true },
+						{ label: "UpgradeScreen (crafting et améliorations)", done: false },
 						{ label: "Tests : atomicité du craft, double-clic, ingrédients manquants, courbe d'XP, idempotence des réclamations, horloge simulée, partie simulée jusqu'à T5, rythme validé par 5 testeurs", done: false }
 					],
 					info: [
 						["Durée", "2–3 semaines"],
 						["Objets", "Plans, billets, Noyaux, graines, coffres finaux, établi, parcelles"],
-						["Scripts", "CraftingService, CraftRules, RecipeDefs, ProgressionService, ProgressionRules, QuestService, QuestRules, QuestDefs, DailyRewardService, GardenService, GardenRules, UpgradeScreen, écran Quêtes"],
+						["Scripts", "CraftingService, CraftRules, RecipeDefs, ProgressionService, ProgressionRules, QuestService, QuestRules, QuestDefs, QuestViewModel, QuestScreen, DailyRewardService, GardenService, GardenRules, UpgradeScreen"],
+						["Écran Quêtes & audio", "QuestViewModel pur (payload, libellés, progression bornée, badge), QuestSync/QuestRequest/QuestClaim validés côté serveur, QuestScreen (bouton 132 × 46, panneau 5 lignes, bouton Réclamer 90 × 44, touche Q optionnelle, tactile/gamepad) ; AudioDefs (21 cues), AudioService (AudioCue, hooks quête/récolte/coffre/totem/secret/événement/train/ambiance), AudioController, 21 WAV procéduraux + manifeste ; voir QUEST_SCREEN_AUDIO.md"],
 						["Dépendances", "Phases 4 et 5"]
 					],
 					goal: "Un compte neuf atteint T5 et les 5 biomes uniquement par le jeu ; les 12 quêtes sont terminables ; aucune impasse ; récompenses quotidiennes vérifiées."
@@ -646,13 +648,14 @@ const ROADMAP = {
 					tasks: [
 						{ label: "Thème et composants", done: false },
 						{ label: "11 écrans finaux, tableau des départs et écran de butin", done: false },
-						{ label: "45 icônes, logo, carte illustrée, sons d'UI", done: false },
+						{ label: "45 icônes, logo, carte illustrée", done: false },
+						{ label: "Audio : 21 cues (UI, quêtes, récolte, coffre, totem, secret, événement, Échos, train, ambiance), WAV procéduraux et manifeste générés, AudioDefs/AudioService/AudioController câblés avec sons de test", done: true },
 						{ label: "Animations, navigation gamepad, adaptation mobile, FR/EN, accessibilité", done: false },
 						{ label: "Tests : matrice d'écrans (téléphone, tablette, 1080p, 4K), navigation gamepad seule, tactile seul, clavier seul, aucun texte coupé FR/EN, contraste, test de compréhension avec 3 nouveaux joueurs", done: false }
 					],
 					info: [
 						["Durée", "3 semaines"],
-						["Objets", "45 icônes, logo, carte illustrée, sons d'UI"],
+						["Objets", "45 icônes, logo, carte illustrée, sons d'UI (21 cues de test générés ; upload Roblox réel à faire sur PC)"],
 						["Scripts", "Theme, composants, tous les Screens/*, contrôleurs finaux, UILocalizationController, chaînes FR/EN"],
 						["Dépendances", "Phases 4 à 7"]
 					],
@@ -706,24 +709,23 @@ const ROADMAP = {
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
 	date: "2026-12-23",
-	title: "23/12/2026 · phase 3 faisable sans PC terminée (Forêt, secret, événement, quêtes, kit) + restes phase 2",
+	title: "23/12/2026 · Échos (phase 5), écran Quêtes et audio (phase 6/8 partiels)",
 	done: [
-		"PR #20 fusionnée : statistiques branchées sur la récolte, la soute et le trajet (HarvestRules pur : rendement/temps par outil et rareté, vitesse effective selon la charge, signaux Stats ; statistiques de trajet et de soute remontées au profil, tests unitaires et headless dédiés).",
-		"PR #21 fusionnée : île Forêt 160 × 160 (grille 20 × 20 de colonnes voxel de 8 studs, centrée en (44,5 ; 600)), 4 ressources (BoisDeSylve, Sporange, FibreDeMousse, Sève Cristalline rare) et 2 coffres (Chest au chemin, ChestHidden dans la clairière cachée rayon 16) ; BiomeDefs, LootRules (butin déterministe, une fois par joueur et par expédition), AssetBudget.validateIslandTriangles ; docs FOREST_ISLAND.md.",
-		"PR #22 fusionnée : secret de la clairière (3 totems à 1 Sève Cristalline chacun par joueur, voûte et Moussarbre révélés, Noyau de Sylve, progression par joueur réinitialisée à chaque expédition), événement Pluie de spores (EventRules pur Idle→Warning 5 s→Active 60 s→Ending 3 s→Idle, délai 90 + graine % 61, Sporange ×2 en phase Active, ≥ 5 récoltes coopératives → +1 Sève par joueur dans la limite de la soute) et ambiance (EnvironmentController : attributs Event*, AmbientMood, FogDensity, FogColor, SoundAmbience, ParticleMode, SporeRain) ; docs FOREST_SECRET_EVENT.md.",
-		"PR #23 fusionnée : quêtes de ligne Forêt 1 à 5 (QuestDefs, QuestRules pur, QuestService) avec progression par joueur, déblocage séquentiel, réclamation idempotente, XP provisoire dans profile.quests.xp, récompenses hors soute ; crochets embarquement/retour, récolte, coffres, secret et onTamed (quête 3 en attente des Échos, phase 4) ; docs FOREST_QUESTS.md.",
-		"PR #24 (ce lot) : kit Forêt procédural (ProceduralKit pur + ForestKit : 15 modèles, 181 Parts, 2 172 triangles, 0 MeshPart, 4 teintes par face exposées par TonesPerFace + Tint1..4, placement sur l'île dans KitForet, île toujours ≤ 25 000 tris) ; modèles Laboratoire, Jardin et Exposition du train (4 fenêtres + détails chacun, désormais CarModel Laboratoire/Jardin/Exposition, plus de coque Standard) ; 4 teintes par face et attributs Triangles/MeshParts/TonesPerFace sur toutes les Parts et tous les wagons, LocomotiveTriangles et ConvoyTriangles dans les budgets ; quais 2 à 8 (Quay_2 à Quay_8 : modules compacts 10 Parts / 120 tris, attributs Number/Length/TopY/ModuleType, Station.QuayCount = 8) ; tests unitaires ProceduralKit (3) + headless ForestKit (2) + TrainAssembly étendu ; docs PROCEDURAL_MODELS.md.",
-		"Tâches phase 3 cochées : plan/terrain, 4 ressources et 2 coffres, secret, événement, quêtes 1 à 5, audit-assets, kit Forêt. La tâche Tests phase 3 reste partiellement faite (voir ci-dessous).",
-		"Vérifié : 137 tests unitaires (22 suites), 34 tests headless (9 suites), 31 vérifications run-save, 9 tests mock, stylua, selene (0 erreur, 0 avertissement), luau-lsp (0 erreur), rojo build, node --check sur le script de la roadmap, verify-project 234 contrôles (2 erreurs préexistantes .env.local non touché) ; CI verte sur PR #20 à #24."
+		"PR #25 fusionnée — Échos : CreatureDefs (10 rigs procéduraux : 5 Forêt Sporrin, Brindille, Chantelune, Sylvocorne, Moussarbre ; 5 Désert prêts, inactifs), TameRules pur (spawns pondérés 60/27/10/3 avec légendaire verrouillé par le secret du biome, chroma 1/64 et 1/100 légendaire, XP 20/50/100/250 +100 chroma, appâts bon 10 s / mauvais 30 s, bestiaire, respawn 60–90 s, poses, budget 10 actifs ≤ 9 000 tris), CreatureBuilder, CreatureService (découverte 15 studs, prompts appât/apprivoisement, fête 1,5 s, VFX rareté, traînée chroma, persistance, onTamed → quête 3 « Un Écho à bord »), ExpositionRules + figurines Wagon Exposition (4 socles N1 / 6 N2) ; docs FOREST_ECHOES.md ; 4 tâches phase 5 cochées.",
+		"Écran Quêtes : QuestViewModel pur (payload, libellés Verrouillée/En cours/À réclamer/Réclamée, progression bornée, badge, assainissement NaN/valeurs extrêmes), QuestService avec RemoteEvents QuestSync/QuestRequest/QuestClaim (id validé, claim idempotent, sync après chaque événement et réclamation, aucun FireClient au boot), QuestScreen (bouton « Quêtes » 132 × 46, panneau 5 lignes, bouton Réclamer 90 × 44, badge Quêtes (n), touche Q optionnelle, tactile/gamepad, sons UI) ; tâche « Écran Quêtes » ajoutée et cochée en phase 6 (UpgradeScreen reste séparé et non fait).",
+		"Audio : AudioDefs pur (21 cues UI, quêtes, récolte, coffre, totem, secret, événement, Échos, train, ambiance ; sons de test rbxasset et métadonnées), AudioService (RemoteEvent AudioCue, play/playFor, hooks QuestService, HarvestService, SecretService, EventService, ExpeditionService et CreatureService), AudioController client (Sound sous SoundService, boucle unique, throttle, limite 24 sons, stop), 21 WAV 16 bits mono 22 050 Hz + audio-manifest.json générés par scripts/generate-audio.py (≈ 470 Ko) ; tâche Audio cochée en phase 8, upload réel restant hors PC.",
+		"Tests : unit QuestViewModel (3) et AudioDefs (2, en-têtes RIFF/WAVE, durées, manifeste) ; headless QuestClient (2 : écran + serveur réel, clic Réclamer → XP 50, double-clic/appels forgés) et Audio (2 : contrôleur + bus serveur réel : quête, sifflet, ambiance, récolte, coffre, totems, secret, événements) ; FakeRoblox étendu (Sound/SoundService, OnClientEvent, FireServer, clientEvents séparé des notifications Notify) ; docs QUEST_SCREEN_AUDIO.md.",
+		"Vérifié : 147 tests unitaires (25 suites), 40 tests headless (12 suites), 31 vérifications run-save, 9 tests mock, stylua, selene (0 erreur, 0 avertissement), luau-lsp (0 erreur), rojo build, node --check sur le script de la roadmap, verify-project (2 erreurs préexistantes .env.local non touché)."
 	],
 	failed: [
-		"Aucune tâche échouée dans ce lot. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
-		"Tâche « Tests : LootRules, machine du secret, budget île ≤ 25 000 tris, secret résolu sans guide en < 4 min par 3 testeurs, mesure i/s en mobile » non cochée : les parties code sont couvertes (LootRules, SecretRules/Service, EventRules/Service, budget île recalculé avec le kit), mais les testeurs réels (< 4 min sans guide) et la mesure i/s sur mobile sont impossibles sans PC et sans appareils.",
-		"Pas de PC : aucun test dans Roblox Studio (rendu du kit, du train et des quais, plusieurs clients réels, DataStore réel, test Studio de la phase 1, import du coffre)."
+		"Aucune tâche échouée dans ce tour. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
+		"Pas de PC : aucun test Roblox Studio (rendu des Échos, de l'écran Quêtes, du son et des WAV, plusieurs clients réels, DataStore réel).",
+		"Non coché : Upload des 21 WAV vers Roblox et remplacement des SoundId de test (bloqué sans PC/Studio) ; « 45 icônes, logo, carte illustrée » ; « Tests phase 3 » (testeurs réels < 4 min, mesure i/s mobile) ; phases 6 restantes (crafting/UpgradeScreen, 12 quêtes, jardin, récompenses quotidiennes), 7, 8 restantes, 9 et 10."
 	],
 	left: [
-		"Bloqué sans PC : import Studio du coffre, test Studio de la phase 1, test réel multi-clients/visuel/DataStore, testeurs réels < 4 min, mesure i/s mobile.",
-		"Hors phase 3 : Échos et apprivoisement (phase 4, la quête 3 se termine via onTamed), écran Quêtes et bouton Réclamer (phase 5), crafting (phase 5), audio réel et assets (seuls les attributs d'ambiance existent), textures/meshs (kit en boîtes 12 tris, 4 teintes simulées par attributs), phases 6 à 10 (multijoueur, interface complète, optimisation, publication)."
+		"Bloqué sans PC : upload audio réel, import Studio du coffre, test Studio de la phase 1, tests réels multi-clients/visuel/DataStore, testeurs réels < 4 min, mesure i/s mobile, tests tactiles/gamepad réels.",
+		"Phase 5 Créatures : reste optionnel l'écran Bestiaire dédié et la pose manuelle d'appât au sol (prompt sur la créature), assignation Exposition automatique, spawns Désert (biome absent).",
+		"Phases suivantes : phase 6 (crafting, UpgradeScreen, 12 quêtes, jardin, récompenses quotidiennes), phase 7 (multijoueur complet), phase 8 (11 écrans finaux, 45 icônes/logo/carte, spatialisation et mixage audio, accessibilité, FR/EN), phases 9 et 10 (optimisation, publication)."
 	]
 };
 

@@ -275,13 +275,15 @@ local CLASS_PARENT = {
 	UICorner = "Instance",
 	UIStroke = "Instance",
 	ParticleEmitter = "Instance",
+	Sound = "Instance",
+	SoundService = "Instance",
 }
 
 local PART_CLASSES = { BasePart = true, Part = true, SpawnLocation = true }
 
 local EVENTS_BY_CLASS = {
 	ProximityPrompt = { "Triggered" },
-	RemoteEvent = { "OnServerEvent" },
+	RemoteEvent = { "OnServerEvent", "OnClientEvent" },
 	Players = { "PlayerAdded", "PlayerRemoving" },
 	RunService = { "Heartbeat", "RenderStepped" },
 	TextButton = { "Activated", "MouseButton1Click" },
@@ -467,6 +469,32 @@ local CLASS_METHODS = {
 		FireClient = function(self, player, ...)
 			local host = rawget(self, "_host")
 			host:recordNotification(self, player, ...)
+			local localPlayer = host.playersService.LocalPlayer
+			if localPlayer == nil or localPlayer == player then
+				local events = rawget(self, "_events")
+				local signal = if events ~= nil then events.OnClientEvent else nil
+				if signal ~= nil then
+					signal:Fire(...)
+				end
+			end
+		end,
+		FireServer = function(self, ...)
+			local host = rawget(self, "_host")
+			local player = host.playersService.LocalPlayer or host.players[1]
+			local events = rawget(self, "_events")
+			local signal = if events ~= nil then events.OnServerEvent else nil
+			if signal ~= nil then
+				signal:Fire(player, ...)
+			end
+		end,
+	},
+	Sound = {
+		Play = function(self)
+			rawget(self, "_props").Played = true
+			rawget(self, "_props").IsPlaying = true
+		end,
+		Stop = function(self)
+			rawget(self, "_props").IsPlaying = false
 		end,
 	},
 	DataModel = {
@@ -558,6 +586,7 @@ function Host.new()
 		clock = 0,
 		logs = {},
 		notifications = {},
+		clientEvents = {},
 		players = {},
 		services = {},
 		nextUserId = 1000,
@@ -597,12 +626,17 @@ function Host.new()
 	self.runService.Name = "RunService"
 	self.runService.Parent = self.game
 
+	self.soundService = self:newInstance("SoundService")
+	self.soundService.Name = "SoundService"
+	self.soundService.Parent = self.game
+
 	self.services = {
 		ReplicatedStorage = self.replicatedStorage,
 		ServerScriptService = self.serverScriptService,
 		Workspace = self.workspace,
 		Players = self.playersService,
 		RunService = self.runService,
+		SoundService = self.soundService,
 	}
 	self.heartbeat = self.runService.Heartbeat
 	self.renderStepped = self.runService.RenderStepped
@@ -666,13 +700,18 @@ end
 
 function Host:recordNotification(event, player, ...)
 	local payload = ...
+	local eventName = getProps(event).Name
+	table.insert(self.clientEvents, { event = eventName, player = player, payload = payload })
+	if eventName ~= "Notify" then
+		return
+	end
 	local list = self.notifications[player]
 	if list == nil then
 		list = {}
 		self.notifications[player] = list
 	end
 	table.insert(list, {
-		event = getProps(event).Name,
+		event = eventName,
 		payload = payload,
 	})
 end

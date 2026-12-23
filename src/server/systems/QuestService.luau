@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local QuestDefs = require(ReplicatedStorage.Shared.Config.QuestDefs)
 local QuestRules = require(ReplicatedStorage.Shared.Game.QuestRules)
+local QuestViewModel = require(ReplicatedStorage.Shared.Game.QuestViewModel)
 local TrainService = require(script.Parent.TrainService)
 
 local DEFS = QuestDefs.FORET_LINE
@@ -19,6 +20,7 @@ export type QuestApi = {
 	applyEvent: (Player, QuestRules.QuestEvent) -> { QuestRules.EventResult },
 	claim: (Player, string) -> boolean,
 	getLine: (Player) -> any,
+	sync: (Player) -> (),
 	onBoarded: (Player) -> { QuestRules.EventResult },
 	onHarvest: (Player, string, number?) -> { QuestRules.EventResult },
 	onChestOpened: (Player, string) -> { QuestRules.EventResult },
@@ -146,6 +148,38 @@ QuestService.init = function(context)
 		QuestRules.normalize(profile.quests.line, DEFS)
 	end
 
+	local audio: any = context.audio
+	local syncEvent: RemoteEvent = guard:createEvent("QuestSync")
+	local syncPlayer: (Player) -> ()
+
+	local function buildPayload(player: Player): any
+		local runtime: any = context.trainRuntime
+		if runtime == nil then
+			return QuestViewModel.buildPayload({}, DEFS, 0, rewardText)
+		end
+		local profile = runtime:getProfile(TrainService.playerKey(player))
+		if profile == nil then
+			return QuestViewModel.buildPayload({}, DEFS, 0, rewardText)
+		end
+		ensureQuests(profile)
+		return QuestViewModel.buildPayload(
+			profile.quests.line,
+			DEFS,
+			math.max(0, tonumber(profile.quests.xp) or 0),
+			rewardText
+		)
+	end
+
+	syncPlayer = function(player: Player)
+		if syncEvent ~= nil then
+			syncEvent:FireClient(player, buildPayload(player))
+		end
+	end
+
+	guard:createEvent("QuestRequest", function(player: Player)
+		syncPlayer(player)
+	end)
+
 	local function applyEvent(player: Player, event: QuestRules.QuestEvent): { QuestRules.EventResult }
 		local results: { QuestRules.EventResult } = {}
 		mutateProfile(player, function(profile)
@@ -158,8 +192,14 @@ QuestService.init = function(context)
 					text = string.format("Quête terminée : %s — à réclamer !", result.name),
 					kind = "gain",
 				})
+				if audio ~= nil then
+					audio:playFor(player, "quest_complete")
+				end
 				logger.info("Quest completed", { player = player.Name, quest = result.questId })
 			end
+		end
+		if #results > 0 then
+			syncPlayer(player)
 		end
 		return results
 	end
@@ -190,6 +230,7 @@ QuestService.init = function(context)
 			else
 				guard:notify(player, { text = "Quête inconnue.", kind = "warn" })
 			end
+			syncPlayer(player)
 			return false
 		end
 		local text = string.format("Quête réclamée : %s — %s.", tostring(result.name), rewardText(result.reward))
@@ -199,9 +240,21 @@ QuestService.init = function(context)
 			text ..= string.format(" Nouvelle quête : %s.", nextName)
 		end
 		guard:notify(player, { text = text, kind = "gain" })
+		if audio ~= nil then
+			audio:playFor(player, "quest_claim")
+		end
 		logger.info("Quest claimed", { player = player.Name, quest = result.questId })
+		syncPlayer(player)
 		return true
 	end
+
+	guard:createEvent("QuestClaim", function(player: Player, questId: any)
+		if type(questId) ~= "string" or questId == "" or #questId > 64 then
+			guard:notify(player, { text = "Quête inconnue.", kind = "warn" })
+			return
+		end
+		claim(player, questId)
+	end)
 
 	local function getLine(player: Player): any
 		local runtime: any = context.trainRuntime
@@ -220,6 +273,7 @@ QuestService.init = function(context)
 		applyEvent = applyEvent,
 		claim = claim,
 		getLine = getLine,
+		sync = syncPlayer,
 		onBoarded = function(player: Player): { QuestRules.EventResult }
 			return applyEvent(player, { kind = "board", amount = 1 })
 		end,
