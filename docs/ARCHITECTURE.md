@@ -1,0 +1,289 @@
+# Architecture — infrastructure Roblox en cloud
+
+Ce document est le plan technique de référence. Il décrit les objectifs, les choix,
+les flux et les limites de l'infrastructure. Les détails d'utilisation sont dans les
+autres fichiers de `docs/`.
+
+## 1. Objectifs et contraintes
+
+| Contrainte | Traduction dans l'architecture |
+| --- | --- |
+| Budget 0 €/mois | Outils open source, dépôt GitHub public (Actions illimitées), API Open Cloud gratuites. |
+| Travail depuis un workspace cloud | Aucun besoin de Roblox Studio ni de machine personnelle. Tout passe par la ligne de commande (Rojo, Lune, GitHub Actions). |
+| GitHub = stockage + versions | Dépôt Git, branches `main` / `develop`, tags de sauvegarde, Releases brouillon. |
+| Rojo | `default.project.json` (jeu) et `test.project.json` (lieu de test avec les tests). |
+| Open Cloud | Client Luau (Lune) limité aux endpoints documentés par Roblox. |
+| GitHub Actions | Workflows build, lint, tests, vérification, tests cloud, release brouillon, publication manuelle, sauvegarde. |
+| Aucune API inventée | Chaque appel est référencé dans `docs/OPEN_CLOUD.md` avec l'URL de la documentation officielle. |
+| Aucun secret dans le code | Secrets uniquement dans les environnements GitHub. Le code ne lit que des variables d'environnement. |
+| Aucune publication publique automatique | La publication en production exige : déclenchement manuel, vérification CI complète, environnement protégé, confirmation typée. |
+
+Hors périmètre de cette première version : le contenu de jeu (gameplay, interfaces finales,
+assets artistiques). L'infrastructure fournit des briques réutilisables et des modèles.
+
+## 2. Vue d'ensemble
+
+```text
+                 ┌──────────────────────────────────────────────────────────────┐
+                 │                     Workspace cloud / GitHub                  │
+                 │                                                              │
+  Agent / dev ──▶│  src/ (Luau)  tests/  scripts/  templates/  docs/            │
+                 │     │                                                    │
+                 │     ▼                                                    │
+                 │  Rokit (Rojo, Lune, Selene, StyLua, luau-lsp, Wally)      │
+                 │     │                                                    │
+                 │     ├─ stylua / selene / luau-lsp  → qualité             │
+                 │     ├─ lune run tests/run-unit.luau → tests unitaires    │
+                 │     ├─ rojo build → build/*.rbxl                         │
+                 │     └─ lune run scripts/verify-project.luau → garde-fous │
+                 └──────────────────────────────────────────────────────────────┘
+                                          │
+                    push / pull request   │   workflow_dispatch uniquement
+                                          ▼
+        ┌───────────────────────┐   ┌──────────────────────┐   ┌───────────────────────────┐
+        │ ci.yml                │   │ cloud-tests.yml      │   │ prepare-release.yml       │
+        │ lint, types, tests,   │   │ env: test            │   │ CI + Release brouillon    │
+        │ vérification, build   │   │ build test + Open    │   │ (aucune publication)      │
+        │ (réutilisable)        │   │ Cloud Luau Execution │   └───────────────────────────┘
+        └───────────┬───────────┘   └──────────┬───────────┘
+                    │                          │
+                    │ artefacts               │ logs + rapport
+                    ▼                          ▼
+        ┌───────────────────────────────────────────────────────────────────────────┐
+        │                      scripts/cloud/main.luau (Lune)                       │
+        │  inspect · create-experience · configure · publish · run-tests            │
+        └───────────────────────────────┬───────────────────────────────────────────┘
+                                        │ HTTPS + x-api-key (secret GitHub)
+                                        ▼
+        ┌───────────────────────────────────────────────────────────────────────────┐
+        │                          Roblox Open Cloud                                │
+        │  Univers / Place (test)  │  Univers / Place (production)                 │
+        └───────────────────────────────────────────────────────────────────────────┘
+```
+
+Flux de publication en production (jamais automatique) :
+
+1. `prepare-release.yml` (manuel) vérifie le code et crée un **Release brouillon** `vX.Y.Z` avec les artefacts.
+2. `publish-production.yml` (manuel) appelle `ci.yml` sur la référence choisie.
+3. Le job de publication demande l'approbation de l'environnement GitHub `production`.
+4. La confirmation typée `PUBLISH-PRODUCTION` est vérifiée.
+5. Le script publie le fichier `.rbxl` sur le lieu de production et écrit un rapport (version publiée).
+
+## 3. Choix techniques
+
+| Besoin | Outil | Version épinglée | Justification |
+| --- | --- | --- | --- |
+| Construction de lieux | Rojo | 7.8.1 | Standard de fait, projet en JSON, build `.rbxl` / `.rbxlx`. |
+| Exécution de scripts Luau hors Roblox | Lune | 0.11.2 | Runtime Luau avec accès fichiers, réseau, processus. Utilisé pour les tests unitaires et le client Open Cloud. |
+| Gestion de la chaîne d'outils | Rokit | 1.2.0 | Remplace Aftman (archivé). Installe les versions épinglées depuis `rokit.toml`. |
+| Analyse statique | Selene | 0.33.0 | Lint Roblox/Luau. |
+| Formatage | StyLua | 2.7.0 | Formatage déterministe, vérifié en CI avec `--check`. |
+| Vérification de types | luau-lsp | 1.71.0 | `luau-lsp analyze` + sourcemap Rojo + types Roblox. |
+| Dépendances | Wally | 0.3.2 | Gestionnaire de paquets Roblox ; dossiers `Packages/` ignorés par Git et réinstallés en CI. |
+| CI/CD | GitHub Actions | — | Gratuit ; workflows réutilisables, environnements, artefacts. |
+
+Tests : Jest-Lua et TestEZ ne fonctionnent pas sous Lune (Jest-Lua exige Roblox et
+`run-in-roblox`). Un mini-runner maison (`tests/framework/Test.luau`) couvre les tests
+unitaires sous Lune. Les tests qui ont besoin du moteur Roblox (Instances, DataModel)
+tournent dans le lieu de test via **Luau Execution** (Open Cloud).
+
+## 4. Composants
+
+### 4.1 Code Luau et mapping Rojo
+
+```text
+src/
+├── server/                      → ServerScriptService.Server (Script, via init.server.luau)
+│   ├── init.server.luau         Point d'entrée serveur : charge et démarre les systèmes.
+│   ├── systems/                 Systèmes serveur (contrat : name, init?, start?, stop?).
+│   │   └── Diagnostics.luau     Système d'infrastructure (journal de démarrage).
+│   └── world/
+│       └── MapBuilder.luau      Transforme des données de carte en Instances Roblox.
+├── client/                      → StarterPlayer.StarterPlayerScripts.Client (LocalScript)
+│   └── init.client.luau         Point d'entrée client.
+├── shared/                      → ReplicatedStorage.Shared (ModuleScript)
+│   ├── init.luau                Agrège et expose les modules partagés.
+│   ├── core/
+│   │   ├── Logger.luau          Journalisation structurée, sans dépendance Roblox.
+│   │   ├── Signal.luau          Événements légers (Connect, Once, Fire).
+│   │   └── Lifecycle.luau       Cycle de vie ordonné des systèmes (init/start/stop).
+│   └── mapgen/
+│       ├── init.luau
+│       ├── Random.luau          Générateur pseudo-aléatoire déterministe (LCG 32 bits).
+│       └── Generator.luau       Génération procédurale : salles, couloirs, points d'apparition.
+└── assets/                      → ReplicatedStorage.Assets (modèles, images, sons).
+```
+
+Règles de séparation :
+
+- `shared/core` et `shared/mapgen` sont du **Luau pur** : aucune API Roblox, donc testables sous Lune.
+- `server/world/MapBuilder` et les systèmes utilisent les API Roblox et sont testés dans le lieu de test.
+- Un dossier avec `init.luau` / `init.server.luau` / `init.client.luau` devient l'instance Rojo du même nom.
+- Les noms de dossiers et fichiers sont en PascalCase pour les modules, le reste en minuscules.
+
+### 4.2 Briques de développement
+
+- **Systèmes** : un module retourne `{ name, init?, start?, stop? }`. `Lifecycle` les initialise dans
+  l'ordre d'enregistrement, les démarre dans le même ordre et les arrête en ordre inverse.
+- **Interfaces** : composants Luau côté client (dossier `src/client/ui/` à créer selon le besoin),
+  modèle fourni dans `templates/ui-component.luau`.
+- **Cartes procédurales** : `MapGen.Generator.generate(config)` produit des données déterministes
+  (grille de tuiles, salles, points d'apparition). `scripts/mapgen.luau` les exporte en JSON avec
+  un aperçu ASCII. `MapBuilder.build(data, options)` construit les Parts et SpawnLocations en jeu.
+- **Dépendances** : Wally (`wally.toml`, `wally.lock`). Les paquets atterrissent dans `Packages/`,
+  mappé en option dans Rojo, installé par `wally install` en CI.
+- **Analyse des erreurs** : messages structurés (Logger), erreurs de cycle de vie préfixées par le
+  nom du système, erreurs Open Cloud détaillées (code HTTP + statut Roblox), guide dans
+  `docs/TROUBLESHOOTING.md`.
+
+### 4.3 Outils et scripts
+
+```text
+scripts/
+├── lib/
+│   ├── Http.luau                Transport HTTP injectable (Lune net.request en production).
+│   ├── OpenCloud.luau           Client Open Cloud : URLs, requêtes, polling, logs, garde-fous.
+│   ├── Files.luau               Aides fichiers (lecture binaire, écriture de rapports, SHA-256).
+│   └── Manifest.luau            Manifeste de build JSON et fichier SHA256SUMS.
+├── cloud/
+│   ├── main.luau                Point d'entrée du CLI Open Cloud.
+│   └── Cli.luau                 Commandes : inspect, create-experience, configure, publish, run-tests.
+├── make-manifest.luau           Génère build/manifest.json et build/SHA256SUMS.
+├── mapgen.luau                  CLI de génération de carte (JSON + aperçu ASCII).
+└── verify-project.luau          Vérification de structure, cohérence Rojo et absence de secrets.
+```
+
+### 4.4 Intégration Roblox Open Cloud
+
+Tous les endpoints sont documentés dans la spécification OpenAPI officielle
+(`Roblox/creator-docs`, `content/en-us/reference/cloud/openapi.json`) et détaillés dans
+`docs/OPEN_CLOUD.md`.
+
+| Opération | Endpoint | Scope | Stabilité |
+| --- | --- | --- | --- |
+| Lire une expérience | `GET /cloud/v2/universes/{universeId}` | lecture univers | Stable |
+| Lire un lieu | `GET /cloud/v2/universes/{universeId}/places/{placeId}` | lecture lieu | Stable |
+| Créer une expérience | `POST /universes/v1/universes/create` | `universe:write` | Expérimental |
+| Configurer l'expérience | `PATCH /cloud/v2/universes/{universeId}?updateMask=...` | `universe:write` | Stable |
+| Configurer le lieu | `PATCH /cloud/v2/universes/{universeId}/places/{placeId}?updateMask=...` | `universe.place:write` | Stable |
+| Publier un lieu | `POST /universes/v1/{universeId}/places/{placeId}/versions?versionType=Published\|Saved` | `universe-places:write` | Beta |
+| Lancer une tâche Luau | `POST /cloud/v2/universes/{u}/places/{p}/versions/{v}/luau-execution-session-tasks` | `universe.place.luau-execution-session:write` | Stable |
+| Suivre une tâche | `GET .../luau-execution-sessions/{session}/tasks/{task}` | `...:read` + `...:write` | Stable |
+| Lire les logs d'une tâche | `GET .../tasks/{task}/logs` | `...:read` + `...:write` | Stable |
+
+Limites documentées prises en compte : fichier de lieu ≤ 10 Mio sur l'endpoint de publication,
+30 requêtes/minute, 10 tâches Luau non terminées par lieu, logs conservés 450 Ko et 24 h.
+Roblox ne permet pas de fixer la visibilité d'une expérience via l'endpoint stable : la
+visibilité privée du univers de test se vérifie dans le Creator Dashboard (voir `docs/SETUP.md`).
+
+### 4.5 Tests
+
+| Type | Où | Commande | Ce qui est couvert |
+| --- | --- | --- | --- |
+| Unitaires | Lune, hors Roblox | `lune run tests/run-unit.luau` | `shared/core`, `shared/mapgen`, client Open Cloud avec transport simulé, parsing des args. |
+| Vérification | Lune | `lune run scripts/verify-project.luau` | Structure, mapping Rojo, version, secrets, garde-fous des workflows. |
+| Outillage (mock) | Lune + serveur HTTP local | `lune run tests/run-mock.luau` | Flux `publish`, `run-tests`, `configure` contre un faux serveur Open Cloud (aucune connexion Roblox). |
+| Intégration cloud | Roblox Luau Execution | workflow `cloud-tests.yml` | DataModel du lieu de test : démarrage des modules, `MapBuilder`, `Lifecycle` avec contexte réel. |
+| Intégration réelle | Roblox | — | Non exécutable sans clés API et IDs : indiqué comme non vérifié. |
+
+Les tests cloud utilisent un **lieu de test séparé** (`test.project.json`) publié uniquement dans
+l'univers de test, par un workflow manuel. Les logs et le rapport JSON sont archivés en artefact.
+
+### 4.6 Workflows GitHub Actions
+
+| Workflow | Déclencheur | Rôle | Publie sur Roblox ? |
+| --- | --- | --- | --- |
+| `ci.yml` | push `main`/`develop`, PR, `workflow_call` | Format, lint, types, vérification, tests unitaires, tests mock, build, manifeste + SHA-256 | Non |
+| `cloud-tests.yml` | `workflow_dispatch` | Build du lieu de test, publication dans l'environnement `test`, Luau Execution, logs + rapport | Lieu de **test** uniquement |
+| `prepare-release.yml` | `workflow_dispatch` | CI complet puis Release GitHub **brouillon** avec artefacts (tag `vX.Y.Z`) | Non |
+| `publish-production.yml` | `workflow_dispatch` | CI sur la référence choisie, approbation `production`, confirmation typée, publication | Oui, après validation |
+| `backup.yml` | planifié (quotidien) + manuel | Release préliminaire `backup-AAAAMMJJ-HHMMSS` avec lieu compilé, manifeste et sommes SHA-256 | Non |
+
+Toutes les actions tierces sont épinglées par SHA de commit. Les workflows ont
+`permissions: contents: read` par défaut ; seuls `backup`, `prepare-release` et `publish-production`
+élèvent leurs permissions au niveau du job concerné. Les déclencheurs `push`, `pull_request` et
+`schedule` sont interdits sur `publish-production.yml` et vérifiés par `scripts/verify-project.luau`.
+
+### 4.7 Environnements et secrets
+
+| Environnement GitHub | Secrets | Utilisé par |
+| --- | --- | --- |
+| `test` | `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `cloud-tests.yml` |
+| `production` | `ROBLOX_API_KEY`, `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `publish-production.yml` |
+
+- Clés API distinctes par environnement, avec le minimum de scopes (voir `docs/SETUP.md`).
+- Clé de production : `universe-places:write` uniquement, limitée au univers de production.
+- `production` doit avoir des approbateurs requis (et une branche de déploiement limitée à `main`).
+- Le CLI refuse de publier sans confirmation correspondant à l'environnement ; `run-tests` refuse
+  tout environnement autre que `test`.
+
+**Disponibilité GitHub (vérifiée dans la documentation GitHub, décembre 2026).** Sur un dépôt
+**public**, les environnements, leurs secrets et les approbateurs requis sont disponibles avec le plan
+GitHub Free. Sur un dépôt **privé** avec GitHub Free, les environnements et secrets d'environnement
+ne sont pas disponibles ; avec GitHub Pro/Team, les environnements existent mais les approbateurs
+requis restent réservés aux dépôts publics (sauf GitHub Enterprise). Le flux d'approbation à 0 €
+suppose donc un **dépôt public** : le code est public, aucun secret n'y figure. Pour un dépôt privé
+sans Enterprise, il faut retirer `environment:` et utiliser des secrets de dépôt : la confirmation
+typée et les garde-fous du CLI restent actifs, mais l'approbation humaine par environnement
+disparaît (voir `docs/SETUP.md`).
+
+### 4.8 Versioning, sauvegardes, retour arrière
+
+- Branches : `main` (stable), `develop` (intégration), branches de fonctionnalité éphémères.
+- Chaque sauvegarde = tag Git + Release préliminaire contenant le lieu compilé et le manifeste
+  (commit, version, SHA-256). GitHub archive aussi la source sous forme d'archive du tag.
+- Retour arrière code : `git revert` sur `main` (historique conservé).
+- Retour arrière publication : `publish-production.yml` avec `release_ref` = ancien tag de
+  sauvegarde ou ancien commit, après CI et approbation.
+- Retour arrière côté Roblox : l'historique des versions du lieu reste disponible dans le Creator
+  Dashboard ; l'API de rollback d'asset est documentée mais son effet sur la version en ligne n'est
+  pas garanti par la documentation, elle n'est donc pas automatisée.
+
+### 4.9 Sécurité
+
+- Aucune clé dans le dépôt : uniquement `secrets.*` mappés en variables d'environnement au niveau
+  du job. `verify-project.luau` échoue si un motif de secret connu est trouvé.
+- Entrées de workflow passées par `env:` et non par interpolation directe dans `run:`.
+- Confirmation typée et approbation humaine pour la production ; aucune publication sur `push`,
+  `pull_request` ou `schedule`.
+- Clés API à portée limitée (univers, scopes) ; rotation documentée.
+- `.gitignore` exclut `build/`, `Packages/`, `sourcemap.json`, `.env*`.
+
+### 4.10 Limites et éléments non testables ici
+
+Sans identifiants Roblox réels, il est impossible de vérifier la connexion Open Cloud réelle,
+la création d'expérience, la publication et Luau Execution. Ces parties sont testées avec un
+transport simulé et un serveur mock local ; elles sont signalées « non vérifiées en conditions
+réelles » tant que les workflows n'ont pas tourné avec de vrais secrets. L'endpoint de création
+d'expérience est marqué **expérimental** par Roblox : un repli manuel via le Creator Dashboard
+est documenté.
+
+## 5. Coûts
+
+| Poste | Coût |
+| --- | --- |
+| Outils (Rojo, Lune, Selene, StyLua, luau-lsp, Wally, Rokit) | 0 € (open source) |
+| GitHub (dépôt public : Actions illimitées ; dépôt privé : quota gratuit) | 0 € |
+| Roblox Open Cloud (dans les limites de débit documentées) | 0 € |
+| Registre Wally | 0 € |
+| Runner local/workspace cloud | 0 € |
+
+## 6. Plan de réalisation
+
+1. **Plan** : ce document.
+2. **Chaîne d'outils** : `rokit.toml`, configuration StyLua/Selene/luau-lsp, `.luaurc`, Wally.
+3. **Code Luau** : `src/shared/core`, `src/shared/mapgen`, `src/server`, `src/client`, `src/assets`, modèles.
+4. **Tests** : framework, tests unitaires, tests cloud, runner.
+5. **Outils** : client Open Cloud, CLI, générateur de carte, vérification de projet, manifeste.
+6. **Workflows** : CI, tests cloud, release brouillon, publication production, sauvegarde.
+7. **Documentation** : README et guides.
+8. **Vérification** : lint, format, types, tests, builds, tests mock, puis commits sur `develop` et `main`.
+
+### État de la première version
+
+- Implémenté et vérifié dans le workspace cloud : formatage, lint, typecheck strict, 61 tests
+  unitaires, 9 tests mock de bout en bout, vérification de structure (122 contrôles), builds
+  `.rbxl` du jeu et du lieu de test, manifeste + SHA-256, validation YAML par actionlint.
+- Non vérifié en conditions réelles : appels Open Cloud (aucune clé API ni ID fournis), exécution
+  des workflows sur GitHub (pas de dépôt distant dans ce workspace), exécution Luau Execution.
+  Voir `docs/TESTING.md` et `docs/SETUP.md` pour la procédure de validation réelle.

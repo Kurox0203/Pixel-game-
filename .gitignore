@@ -1,0 +1,25 @@
+# Build outputs and generated files
+/build/
+sourcemap.json
+*.rbxl
+*.rbxlx
+*.rbxl.lock
+*.rbxlx.lock
+
+# Wally dependencies (restored with `wally install`)
+/Packages/
+/ServerPackages/
+/DevPackages/
+
+# Local secrets and environment files (never commit these)
+.env
+.env.*
+*.pem
+*.key
+*.p12
+
+# Local caches and logs
+/.cache/
+*.log
+.DS_Store
+Thumbs.db

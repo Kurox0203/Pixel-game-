@@ -1,0 +1,13 @@
+[package]
+name = "cloud-infra/roblox-infra"
+description = "Cloud-first Roblox development infrastructure: Rojo, Lune, Open Cloud, GitHub Actions."
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+# Add runtime dependencies here, then run `wally install`.
+# Packages are mapped into the Rojo project as optional paths.
+[dependencies]
+
+# Add test/tooling-only dependencies here.
+[dev-dependencies]
