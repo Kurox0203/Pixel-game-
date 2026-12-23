@@ -108,10 +108,12 @@ Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
   et `SHA256SUMS` (vérifiés par `sha256sum -c`) ;
 - `cloud-tests.yml` exécuté sur `main` sans configuration de test (run `51352427013`) : CI verte,
   job `Cloud tests (environment test)` ignoré (`skipped`), avis « Cloud tests skipped », aucune
-  requête Roblox ; chemin « non configuré » revérifié après le renommage des variables (voir
-  `docs/CI_CD.md` § 4).
-- `prepare-deployment.yml` exécuté sur `main` : branche `deploy/production` créée sur le commit de
-  `main`, aucun appel Roblox, `main` inchangée (voir `docs/CI_CD.md` § 6).
+  requête Roblox ; chemin « non configuré » revérifié après le renommage des variables : run
+  `51358237050`, CI verte, `test-config` vert, job `Cloud tests (environment test)` ignoré
+  (`skipped`), aucune requête Roblox.
+- `prepare-deployment.yml` exécuté sur `main` (run `51358237124`) : jobs `Verify (CI)`,
+  `Update deploy/production branch` verts, branche `deploy/production` créée sur le commit `c39347a`
+  (= `main`), aucun appel Roblox, `main` inchangée.
 - Configuration Roblox attendue (noms uniquement, aucune valeur dans les fichiers) : variables
   `ROBLOX_PRODUCTION_UNIVERSE_ID`, `ROBLOX_PRODUCTION_PLACE_ID` (environnement `production`) et
   `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` (environnement `test`) ; secret
