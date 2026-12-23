@@ -112,6 +112,16 @@ Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le dé
 
 Le fichier lui-même est exclu de l'analyse de secrets (il contient les motifs de détection).
 
+**Contrôles prévus pour BLOCK EXPRESS (pas encore présents).** Quand le code de jeu sera écrit, la
+CI devra aussi exécuter `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau` : ils
+comparent chaque asset et chaque scène aux budgets de triangles, de MeshParts et de textures de
+[`BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md`](BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md) (île
+≤ 25 000 triangles cible / 30 000 max, convoi de 7 voitures ≤ 9 500 / 12 000, Écho ≤ 1 500, scène
+d'exploration ≤ 55 000 / 120 000 mobile) et échouent en cas de dépassement. Aujourd'hui ces fichiers
+n'existent pas : la règle des 4 teintes par face et les budgets sont documentés dans
+[`BLOCK_EXPRESS/`](BLOCK_EXPRESS/README.md) et illustrés par la démo du coffre
+([`BLOCK_EXPRESS/demo/`](BLOCK_EXPRESS/demo/README.md)).
+
 ## 5. Tests cloud via Luau Execution
 
 ### Prérequis facultatif

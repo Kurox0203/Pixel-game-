@@ -204,6 +204,10 @@ Guide des erreurs courantes : `docs/TROUBLESHOOTING.md`.
 6. Aucun secret dans le code, les logs, les tests ou la documentation.
 7. Ne pas ajouter de publication automatique ; la production reste un acte manuel approuvé.
 8. Pour toute modélisation 3D, lire d'abord `.agents/skills/sculta/SKILL.md` (section 11).
+9. Pour tout asset voxel de BLOCK EXPRESS, détailler en couleurs sans ajouter de triangles
+   (4 teintes par face via une tuile 2 × 2 ; 2 teintes admises pour les petits décors ≤ 80 triangles ;
+   1 couleur = placeholder) et rester dans les budgets de triangles, de MeshParts et de textures de
+   `docs/BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md` et du § 9.6 du GDD (section 12).
 
 ## 11. Modélisation 3D avec Sculta
 
@@ -228,3 +232,31 @@ il écrit des fichiers locaux (GLB, STL, STEP, 3MF, OBJ, PNG, SVG).
 - Les fichiers générés ne sont pas des assets Roblox : les placer dans `src/assets/` seulement si
   le format est utilisable par Rojo, sinon les garder comme sources (par exemple sous
   `build/models/`, ignoré par Git) et ne rien publier automatiquement.
+
+## 12. Assets voxel BLOCK EXPRESS : couleurs et budget de polygones
+
+La conception du jeu (gameplay, biomes, architecture, budget) est dans
+[`docs/BLOCK_EXPRESS/README.md`](BLOCK_EXPRESS/README.md). Pour les assets 3D, deux règles
+s'ajoutent à la section 11.
+
+- **Détail en couleurs, 0 triangle en plus.** Un voxel de 4 studs est un cube de 12 triangles (une
+  face carrée = 2 triangles). Chaque face reçoit une tuile 2 × 2 de l'atlas (quatre quadrants de 4 × 4 px
+  = 4 teintes) qui fait lire quatre sous-blocs de 2 studs. Un matériau = 4 teintes (clair, base, foncé,
+  très foncé) dans un atlas de 64 × 64 px par biome ou 128 × 128 px commun, `ResamplerMode = Pixelated`,
+  UV dans [0, 1], faces cachées supprimées du maillage. 2 teintes sont admises pour les petits décors
+  ≤ 80 triangles ; 1 couleur est un placeholder de développement, à remplacer avant la phase 8.
+- **Budget respecté.** Chaque asset reste sous son plafond de triangles et de MeshParts ; chaque île
+  sous 25 000 triangles (cible) / 30 000 (max), un convoi de 7 voitures sous 9 500 / 12 000, un Écho
+  sous 1 500, une scène d'exploration sous 55 000 / 120 000 (mobile). Un dépassement se corrige par
+  la couleur, le partage d'atlas, la suppression de voxels décoratifs ou la simplification de la
+  collision, jamais par des triangles en plus.
+
+Références : table des budgets par asset, palettes, budgets par île, par scène et par texture dans
+[`docs/BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md`](BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md) ;
+exemple comparé (coffre : 144 triangles en 1, 2 ou 4 teintes, 288 zones perçues) dans
+[`docs/BLOCK_EXPRESS/demo/README.md`](BLOCK_EXPRESS/demo/README.md).
+
+Contrôle prévu quand le code de jeu arrivera : manifeste `assets-budget.json` généré à l'export
+voxel, `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau` (échec en cas de
+dépassement, intégré à la CI). Aujourd'hui la règle est documentaire : aucun script d'audit ni
+asset de jeu n'est encore dans le dépôt.

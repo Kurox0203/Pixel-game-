@@ -3,8 +3,9 @@
 Infrastructure réutilisable pour développer, tester et publier des projets Roblox depuis un
 workspace cloud, sans Roblox Studio et sans machine personnelle. Budget cible : **0 €/mois**.
 
-Ce dépôt ne contient **aucun jeu** : uniquement l'infrastructure, des briques réutilisables et
-des modèles prêts à copier.
+Ce dépôt ne contient **aucun code de jeu** : uniquement l'infrastructure, des briques réutilisables,
+des modèles prêts à copier et la **conception** du jeu BLOCK EXPRESS (documents dans
+[`docs/BLOCK_EXPRESS/`](docs/BLOCK_EXPRESS/README.md), aucun script de jeu écrit à ce jour).
 
 ## Contenu
 
@@ -20,6 +21,7 @@ des modèles prêts à copier.
 | `.agents/skills/sculta` | Guide d'utilisation de Sculta (modélisation 3D headless) pour les agents. |
 | `.github/workflows` | CI, tests cloud, release brouillon, publication production, sauvegarde. |
 | `docs/` | Architecture, installation, Open Cloud, développement, tests, CI/CD, versioning, dépannage. |
+| `docs/BLOCK_EXPRESS` | Conception complète du jeu BLOCK EXPRESS : GDD en 4 parties, annexe budget de polygones, démo comparative du coffre. |
 
 ## Ce qui est automatisé
 
@@ -88,6 +90,9 @@ décrite pas à pas dans [`docs/SETUP.md`](docs/SETUP.md).
 - [`docs/CI_CD.md`](docs/CI_CD.md) — workflows, déclencheurs, artefacts, garde-fous.
 - [`docs/VERSIONING.md`](docs/VERSIONING.md) — branches, sauvegardes, releases, retour arrière.
 - [`docs/TROUBLESHOOTING.md`](docs/TROUBLESHOOTING.md) — erreurs fréquentes et corrections.
+- [`docs/BLOCK_EXPRESS/README.md`](docs/BLOCK_EXPRESS/README.md) — plan complet de BLOCK EXPRESS (GDD sections 1–12, décisions de cadrage, budgets).
+- [`docs/BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md`](docs/BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md) — budgets de triangles, de MeshParts et de textures, règle des 4 teintes par voxel.
+- [`docs/BLOCK_EXPRESS/demo/README.md`](docs/BLOCK_EXPRESS/demo/README.md) — démo comparative du coffre voxel : 1 couleur, 2 teintes ou 4 teintes par face.
 - [`.agents/skills/sculta/SKILL.md`](.agents/skills/sculta/SKILL.md) — guide d'utilisation de Sculta
   (modélisation 3D headless) pour les agents, copie du guide officiel `wrong-nebula/sculta`.
 
