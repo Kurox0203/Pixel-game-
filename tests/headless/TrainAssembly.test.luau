@@ -179,6 +179,138 @@ return function(t)
 		t:isTrue(colorNear(findDescendant(empty.model, "Locomotive").Color, 86, 142, 186))
 	end)
 
+	t:test("procedural models detail the locomotive and the Maison, Atelier and Stockage cars", function()
+		local _, assembler = setup()
+		local train = assembler.build()
+		t:equal(train.model:GetAttribute("LocomotiveModel"), "Steam")
+
+		local function inTrainParts(part)
+			for _, entry in train.parts do
+				if entry.part == part then
+					return entry
+				end
+			end
+			return nil
+		end
+
+		-- Locomotive model: cab, chimney, headlamp, cowcatcher and number plate.
+		local locoDetails = {
+			"Cab",
+			"CabRoof",
+			"CabWindowLeft",
+			"CabWindowRight",
+			"Chimney",
+			"ChimneyTop",
+			"SteamDome",
+			"Headlamp",
+			"Cowcatcher",
+			"LocoNumberPlate",
+		}
+		for _, name in locoDetails do
+			local part = findDescendant(train.model, name)
+			t:isTrue(part ~= nil, "locomotive part " .. name)
+			t:isTrue(part.Parent == train.model)
+			t:isTrue(part.Anchored == true and part.CanCollide == false)
+			t:isTrue(inTrainParts(part) ~= nil, name .. " moves with the train")
+		end
+		t:isTrue(colorNear(findDescendant(train.model, "Cab").Color, 58, 72, 94))
+		t:isTrue(colorNear(findDescendant(train.model, "CabRoof").Color, 196, 142, 74))
+		t:isTrue(colorNear(findDescendant(train.model, "Headlamp").Color, 255, 220, 150))
+		t:isTrue(near(findDescendant(train.model, "Cab").Position.Y, 7.3), "cab sits above the body")
+		t:isTrue(near(findDescendant(train.model, "Headlamp").Position.Z, 0.35), "headlamp faces forward")
+		local chimneyTop = findDescendant(train.model, "ChimneyTop")
+		t:isTrue(chimneyTop.Position.Y + chimneyTop.Size.Y / 2 > 9.5, "chimney rises above the boiler")
+		local cabEntry = inTrainParts(findDescendant(train.model, "Cab"))
+		t:isTrue(near(cabEntry.offset.Position.Y, 7.3))
+
+		-- Maison (Car_1 in the default T0 train).
+		local maison = train.cars[1]
+		t:equal(maison:GetAttribute("CarModel"), "Maison")
+		local maisonParts = {
+			"MaisonWindowLeftRear_1",
+			"MaisonWindowLeftFront_1",
+			"MaisonWindowRightRear_1",
+			"MaisonWindowRightFront_1",
+			"MaisonBed_1",
+			"MaisonMattress_1",
+			"MaisonPillow_1",
+			"MaisonTable_1",
+			"MaisonLamp_1",
+			"MaisonRug_1",
+		}
+		for _, name in maisonParts do
+			local part = findDescendant(maison, name)
+			t:isTrue(part ~= nil, "maison part " .. name)
+			t:isTrue(part.Parent == maison)
+			t:isTrue(part.Anchored == true and part.CanCollide == false)
+			t:isTrue(inTrainParts(part) ~= nil, name .. " is driven by TrainMotion")
+		end
+		t:isTrue(colorNear(findDescendant(maison, "MaisonPillow_1").Color, 240, 196, 110), "pillow uses the accent")
+		t:isTrue(colorNear(findDescendant(maison, "MaisonWindowLeftRear_1").Color, 84, 146, 166))
+
+		-- Atelier (Car_2 in the default T0 train).
+		local atelier = train.cars[2]
+		t:equal(atelier:GetAttribute("CarModel"), "Atelier")
+		local atelierParts = {
+			"AtelierWindowLeftRear_2",
+			"AtelierWindowRightFront_2",
+			"AtelierWorkbench_2",
+			"AtelierVise_2",
+			"AtelierToolBoard_2",
+			"AtelierTool1_2",
+			"AtelierTool2_2",
+			"AtelierCrate_2",
+			"AtelierCrateBand_2",
+			"AtelierAnvilBase_2",
+			"AtelierAnvil_2",
+		}
+		for _, name in atelierParts do
+			local part = findDescendant(atelier, name)
+			t:isTrue(part ~= nil, "atelier part " .. name)
+			t:isTrue(part.Parent == atelier)
+			t:isTrue(part.Anchored == true and part.CanCollide == false)
+			t:isTrue(inTrainParts(part) ~= nil, name .. " is driven by TrainMotion")
+		end
+		t:isTrue(colorNear(findDescendant(atelier, "AtelierCrateBand_2").Color, 230, 180, 96))
+
+		-- Stockage (Car_3 when a Stockage wagon is loaded).
+		local loaded = assembler.build(nil, { tier = 0, loadout = FULL_LOADOUT, wagons = allOwned() })
+		local stockage = loaded.cars[3]
+		t:equal(stockage:GetAttribute("WagonId"), "stockage")
+		t:equal(stockage:GetAttribute("CarModel"), "Stockage")
+		for slot = 1, 4 do
+			for _, side in { "Left", "Right" } do
+				local rib = stockage:FindFirstChild(string.format("StockageRib%s%d_3", side, slot))
+				t:isTrue(rib ~= nil, "stockage rib " .. side .. slot)
+				t:isTrue(rib.Anchored == true and rib.CanCollide == false and rib.Parent == stockage)
+			end
+		end
+		for _, name in
+			{
+				"StockageCrate1_3",
+				"StockageCrateBand1_3",
+				"StockageCrate2_3",
+				"StockageCrateBand2_3",
+				"StockageCrate3_3",
+				"StockageCrate4_3",
+			}
+		do
+			local part = findDescendant(stockage, name)
+			t:isTrue(part ~= nil, "stockage part " .. name)
+			t:isTrue(part.Anchored == true and part.CanCollide == false)
+		end
+		for _, descendant in stockage:GetDescendants() do
+			t:isTrue(string.find(descendant.Name, "Window") == nil, "Stockage has no windows")
+		end
+		t:isTrue(colorNear(findDescendant(stockage, "StockageRibLeft1_3").Color, 200, 170, 110))
+
+		-- Other wagon types keep the generic shell until their model is built.
+		local generic = assembler.build(nil, { tier = 1, loadout = { "Laboratoire" }, wagons = allOwned() })
+		t:equal(generic.cars[1]:GetAttribute("WagonId"), "laboratoire")
+		t:equal(generic.cars[1]:GetAttribute("CarModel"), "Standard")
+		t:isTrue(findDescendant(generic.cars[1], "Laboratoire") == nil)
+	end)
+
 	t:test("CarEffects adds steam, dust and wheels and follows speed/phase/distance", function()
 		local _, assembler, carEffects = setup()
 		t:equal(carEffects.computeState(60, "Travel").steamRate, 9)

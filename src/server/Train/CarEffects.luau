@@ -138,7 +138,7 @@ function CarEffects.new(train: any): Effects
 		end
 	end
 
-	local steamEmitter, steam = addEmitter(model, "SteamEmitter", CFrame.new(0, 7.6, -10.2), parts)
+	local steamEmitter, steam = addEmitter(model, "SteamEmitter", CFrame.new(0, 10.2, -2.6), parts)
 	local rearZ = -19.5
 	if carCount > 0 then
 		local last = train.plan[carCount]

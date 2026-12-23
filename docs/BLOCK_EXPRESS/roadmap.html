@@ -472,12 +472,12 @@ const ROADMAP = {
 					color: "#b06d3c",
 					objective: "Un train complet, sauvegardé et personnalisable.",
 					tasks: [
-						{ label: "4 modèles de voitures (locomotive, Maison, Stockage, Atelier) et leurs intérieurs", done: false },
+						{ label: "4 modèles de voitures (locomotive, Maison, Stockage, Atelier) et leurs intérieurs", done: true },
 						{ label: "Assemblage du train depuis le profil, couleurs et paliers", done: true },
 						{ label: "Quai de la gare", done: true },
 						{ label: "Sauvegarde v1 : ProfileTemplate, ProfileStoreAdapter, Migrations, TrainService", done: true },
 						{ label: "TrainScreen v0 et CarEffects ; TrainRideController pour 7 voitures", done: true },
-						{ label: "Tests : aller-retour sauvegarde/chargement, 8 joueurs et 7 voitures, déconnexion du chef en trajet, migration d'un profil, marche dans toutes les voitures", done: false }
+						{ label: "Tests : aller-retour sauvegarde/chargement, 8 joueurs et 7 voitures, déconnexion du chef en trajet, migration d'un profil, marche dans toutes les voitures", done: true }
 					],
 					info: [
 						["Durée", "2 semaines"],
@@ -487,6 +487,7 @@ const ROADMAP = {
 						["Assemblage", "TrainRules + TrainAssembler depuis le profil du chef au départ (paliers T0–T5, couleurs, chargement, 1 locomotive + 6 voitures max) ; 6 tests unitaires + 3 tests headless ; voir TRAIN_ASSEMBLY.md"],
 						["Client train", "TrainScreen v0 (panneau lecture seule, bouton + touche T), CarEffects (vapeur, poussière, 28 roues, attributs) et TrainRideController 7 véhicules (delta de CFrame, marche dans les 6 voitures) ; 5 tests unitaires + 8 tests headless ; voir TRAIN_CLIENT.md"],
 						["Quai", "Modèle Quay sous Station : tablier bois, bandeau corail, mât/fanion, panneau numéroté, 2 lampadaires, banc ; attributs Number/Length/TopY ; vérifié au démarrage headless ; voir STATION_QUAY.md"],
+						["Modèles", "Modèles procéduraux (blocs non-collision) : locomotive (cabine, cheminée, dôme, phare, cowcatcher, plaque) + voitures Maison (lit, table, tapis, fenêtres), Atelier (établi, outils, caisse, enclume, fenêtres), Stockage (nervures, caisses empilées) ; attribut CarModel ; test headless ; voir TRAIN_ASSEMBLY.md"],
 						["Dépendances", "Phase 1"]
 					],
 					goal: "Le train se reconstruit depuis le profil, roule avec 7 voitures et des joueurs debout dedans ; apparence et chargement persistent ; aucun test en échec."
@@ -701,22 +702,22 @@ const ROADMAP = {
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
 	date: "2026-12-23",
-	title: "23/12/2026 · sauvegarde v1 et assemblage du train (phase 2)",
+	title: "23/12/2026 · phase 2 faisable sans PC terminée (train, quai, modèles, tests)",
 	done: [
-		"PR #15 fusionnée dans main : sauvegarde v1 de la phase 2 — ProfileTemplate (schéma v1 complet), Migrations.migrate (reconcile, nettoyage, étapes séquentielles, refus d'un schéma plus récent), ProfileStoreAdapter (sessions, sauvegarde, libération, arrêt, magasin mémoire, logs sans clé ni UserId), ProfileStore épinglé (lm-loleris/profilestore@1.0.3).",
-		"TrainService : runtime pur (addPlayer, removePlayer, getProfile, saveProfile, updateProfile, getTrain, autosave, shutdown, handleSessionEnd) + cycle de vie Roblox (PlayerAdded/Removing, autosave 180 s, BindToClose) enregistré dans init.server.luau ; 23 tests unitaires + scénario tests/run-save.luau (31 vérifications) + étape CI « Save v1 scenario ».",
-		"Assemblage du train depuis le profil : TrainRules (paliers T0–T5, soute 150–550 avec Stockage, rendement, trajet, couleurs, palettes des 6 wagons, résolution du chargement, plan des voitures) et TrainAssembler (locomotive colorée par palier, jusqu'à 6 voitures colorées, attributs de wagon et statistiques, remplacement de l'ActiveTrain).",
-		"ExpeditionService reconstruit le train depuis le profil du chef au départ et publie TrainTier / TrainWagons ; getTrain expose aussi une copie isolée des palettes (appearance).",
-		"Vérifié : 109 tests unitaires (dont TrainRules 6), 31 vérifications run-save, 8 tests headless (FullLoop 5 + TrainAssembly 3), 9 tests mock, stylua, selene, luau-lsp, rojo build ; verify-project 203 contrôles (2 erreurs préexistantes .env.local).",
-		"Documentation : SAVE_V1.md, TRAIN_ASSEMBLY.md, TESTING.md, DEVELOPMENT.md, README BLOCK EXPRESS ; tâches « Sauvegarde v1 » et « Assemblage du train depuis le profil, couleurs et paliers » cochées."
+		"PR #17 fusionnée : TrainScreen v0 (panneau lecture seule palier/soute/rendement/trajet/wagons/statut, bouton « Train » 132 × 46 px + touche T, rafraîchi toutes les 0,2 s, repli sans train) adossé à TrainViewModel pur (5 tests unitaires) ; CarEffects (vapeur depuis la cheminée, poussière, 28 roues pour 7 véhicules, computeState pur, attributs SteamRate/DustRate/WheelDistance/WheelCount/CarCount) ; TrainRideController réécrit en delta de CFrame pour marcher librement dans et entre les 6 voitures (volume local z ∈ [−96, 6], |x| ≤ 12, y ∈ [−8, 30], relâchement à l'arrivée ou hors volume) ; filet serveur (personnage sous la voie ou > 30 studs des RideZones → replacé dans un slot) et déconnexion du chef en trajet (le convoi continue pour les passagers).",
+		"PR #18 fusionnée : quai de la gare (modèle Quay sous Station : tablier bois à y = 5,02 raccord au sol du train, bandeau corail, mât et fanion, panneau numéroté, 2 lampadaires, banc ; attributs Number/Length/TopY ; test headless de démarrage).",
+		"Modèles procéduraux (PR de ce lot) : locomotive détaillée (Cab, CabRoof, fenêtres, Chimney/ChimneyTop, SteamDome, Headlamp, Cowcatcher, LocoNumberPlate, couleurs du palier) et intérieurs des voitures Maison (lit, matelas, oreiller, table, lampe, tapis), Atelier (établi, étau, panneau d'outils, caisse, enclume), Stockage (8 nervures murales, 4 caisses dont une empilée, sans fenêtre) ; 4 fenêtres par voiture Maison/Atelier, attribut CarModel, pièces de détail non-collision et ajoutées à train.parts (entraînées par TrainMotion) ; Laboratoire/Jardin/Exposition gardent la coque Standard ; 1 test headless dédié.",
+		"Tâche Tests phase 2 cochée : aller-retour sauvegarde/chargement et migration (run-save 31 vérifications + Migrations.test + relance après redémarrage simulé), 8 joueurs sur 7 véhicules / 24 slots (TrainClient + FullLoop), déconnexion du chef en trajet (FullLoop), marche à travers les 6 voitures en marche depuis la voiture 6 (TrainClient), TrainScreen (5 tests), CarEffects.",
+		"Vérifié : 114 tests unitaires (15 suites), 17 tests headless (3 suites), 31 vérifications run-save, 9 tests mock, stylua, selene (0 erreur, 0 avertissement), luau-lsp, rojo build, node --check sur le script de la roadmap, verify-project 208 contrôles (2 erreurs préexistantes .env.local non touché) ; CI verte sur PR #17 et #18.",
+		"Documentation : TRAIN_CLIENT.md, STATION_QUAY.md, TRAIN_ASSEMBLY.md (modèles), TESTING.md, README BLOCK EXPRESS ; roadmap : 6/6 tâches de la phase 2 cochées (modèles, assemblage, quai, sauvegarde v1, TrainScreen/CarEffects/RideController, tests)."
 	],
 	failed: [
-		"Aucune tâche échouée. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
-		"Le chemin DataStore réel de ProfileStore n'a pas été exécuté dans Roblox Studio (pas de PC) : seuls le magasin mémoire et le mode mock sont testés ici."
+		"Aucune tâche échouée dans ce lot. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
+		"Pas de PC : aucun test dans Roblox Studio (rendu des modèles et du quai, marche réelle, plusieurs clients réels, DataStore réel). Les tests phase 2 sont simulés dans le faux moteur Lune ; le ressenti visuel reste à vérifier."
 	],
 	left: [
-		"Bloqué sans PC : import Studio du coffre et test Studio de la phase 1 (5 cases).",
-		"Phase 2 « Premier train » : 4 modèles de voitures détaillés et intérieurs (coques génériques pour l'instant), quai de la gare, TrainScreen v0 et CarEffects, TrainRideController pour 7 voitures, tests 8 joueurs / 7 voitures / déconnexion du chef ; statistiques de TrainRules pas encore branchées sur la récolte, la soute ou le trajet.",
+		"Bloqué sans PC : import Studio du coffre et test Studio de la phase 1 (5 cases), plus le test Studio réel de la phase 2.",
+		"Phase 2 hors périmètre faisable sans PC : audio du train (sifflet, cloche) sans assets, TrainScreen en lecture seule (pas d'achat de palier ni de personnalisation), statistiques TrainRules pas encore branchées sur la récolte, la soute ou le trajet, modèles Laboratoire/Jardin/Exposition (coque Standard), un seul quai (quai 1), modèles en blocs unis sans mesh ni 4 teintes par face / budget de triangles.",
 		"Phases 3 à 10 : biome Forêt, ressources, Échos, crafting, multijoueur, interface, optimisation, publication."
 	]
 };
