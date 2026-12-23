@@ -10,7 +10,13 @@ local DEFAULT_STEP = 1 / 30
 local PHASE_TIMEOUT = 120
 
 local Harness = {}
-Harness.__index = Harness
+Harness.__index = function(self, key)
+	-- The train is rebuilt from the chief profile on departure: always read the live model.
+	if key == "train" then
+		return rawget(self, "host").workspace:FindFirstChild("ActiveTrain")
+	end
+	return rawget(Harness, key)
+end
 
 function Harness.new(options)
 	local opts = options or {}
@@ -43,7 +49,6 @@ function Harness.new(options)
 	self.world = host.workspace:FindFirstChild("GrayBoxWorld")
 	self.station = if self.world ~= nil then self.world:FindFirstChild("Station") else nil
 	self.island = if self.world ~= nil then self.world:FindFirstChild("Island") else nil
-	self.train = host.workspace:FindFirstChild("ActiveTrain")
 	self.lastPhase = self.stateFolder:GetAttribute("Phase")
 	self.phaseHistory = { self.lastPhase }
 	return self

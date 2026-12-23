@@ -73,7 +73,21 @@ local function trainView(data: any): any
 	if type(data.locomotive) == "table" and type(data.locomotive.tier) == "number" then
 		tier = data.locomotive.tier
 	end
-	return { tier = tier, loadout = loadout, wagons = wagons }
+	local palettes: { [string]: any } = {}
+	if type(data.appearance) == "table" and type(data.appearance.palettes) == "table" then
+		for owner, palette in data.appearance.palettes do
+			if type(owner) == "string" and type(palette) == "table" then
+				local copy: any = {}
+				for channel, color in palette do
+					if type(channel) == "string" and type(color) == "table" then
+						copy[channel] = { r = color.r, g = color.g, b = color.b }
+					end
+				end
+				palettes[owner] = copy
+			end
+		end
+	end
+	return { tier = tier, loadout = loadout, wagons = wagons, appearance = { palettes = palettes } }
 end
 
 local TrainService: any = {
@@ -254,6 +268,7 @@ end
 local function playerKey(player: any): string
 	return "Player_" .. tostring(player.UserId)
 end
+TrainService.playerKey = playerKey
 
 function TrainService.init(context: any)
 	local logger: any = context.logger.child("Train")

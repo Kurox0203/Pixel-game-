@@ -4,10 +4,10 @@
 
 | Type | Commande / workflow | Runtime | Ce qui est vérifié | Connexion Roblox réelle |
 | --- | --- | --- | --- | --- |
-| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `AssetBudget`, `Glb`, `ProfileTemplate`, `Migrations`, `ProfileStoreAdapter`, `TrainService`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
+| Unitaires | `lune run tests/run-unit.luau` | Lune | `Core`, `MapGen`, `RailPath`, `AssetBudget`, `Glb`, `ProfileTemplate`, `Migrations`, `ProfileStoreAdapter`, `TrainService`, `TrainRules`, `OpenCloud` (transport simulé), `Manifest`, `Files`, garde-fous du CLI | Non |
 | Scénario sauvegarde v1 | `lune run tests/run-save.luau` | Lune | Aller-retour profil + redémarrage, migration d'un profil partiel, verrou de session, profil corrompu refusé, flush d'arrêt | Non |
 | Mock de bout en bout | `lune run tests/run-mock.luau` | Lune + serveur HTTP local | CLI complet contre un faux Open Cloud (requêtes, polling, logs, rapports, codes de sortie) | Non |
-| Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset | Non |
+| Boucle serveur headless | `lune run tests/run-headless.luau` | Lune + faux moteur (`tests/headless`) | Point d'entrée serveur réel : gare → embarquement → trajet → île → récolte → retour avec 2 joueurs, gardes serveur, téléportations, reset ; assemblage du train depuis le profil (paliers, couleurs, 7 véhicules) | Non |
 | Vérification projet | `lune run scripts/verify-project.luau` | Lune | Structure, Rojo, version, secrets, garde-fous des workflows | Non |
 | Audit des budgets d'assets | `lune run scripts/audit-assets.luau` | Lune | Manifeste `assets/assets-budget.json`, GLB mesurés (triangles, MeshParts), budgets § 4 et § 6 de l'annexe, règle des teintes | Non |
 | Qualité | `stylua --check .`, `selene .`, `luau-lsp analyze` | binaires Rokit | Format, lint, types stricts + types Roblox | Non |
@@ -47,7 +47,7 @@ Assertions disponibles (`tests/framework/Test.luau`) : `test`, `equal`, `notEqua
 `isFalse`, `isNil`, `deepEqual` (compare récursivement tables et clés, avec détection de cycles),
 `throws` (retourne le message d'erreur). Un échec capture la trace (`debug.traceback`).
 
-Couverture actuelle (70 tests au 23/12/2026) :
+Couverture actuelle (109 tests au 23/12/2026) :
 
 - `Logger.test` : filtrage par niveau, scopes enfants, format déterministe, cycles.
 - `Signal.test` : ordre, `Disconnect`, `Once`, déconnexion pendant `Fire`, `DisconnectAll`.
@@ -62,6 +62,9 @@ Couverture actuelle (70 tests au 23/12/2026) :
 - `OpenCloud.test` : URLs, méthodes, en-têtes, corps JSON, types de contenu, `updateMask`, parsing
   de `versionNumber`, limites de taille, pagination des logs, polling, timeout, erreurs HTTP sans
   fuite de clé, validation des chemins.
+- `TrainRules.test` (6 tests) : paliers T0–T5 (wagons, soute, rendement, trajet, couleurs),
+  résolution du chargement (possédés, doublons, limite du palier, repli), soute avec Stockage
+  (plafond 550), palettes surchargées et assainies, plan des voitures (7 véhicules max).
 - `Manifest.test` : manifeste JSON, format `sha256sum -c`, SHA-256 connu, écriture de fichiers.
 - `Cli.test` : aide, erreurs d'environnement, confirmations `PUBLISH-TEST`/`PUBLISH-PRODUCTION`,
   refus de `run-tests` hors `test`, `configure`, `create-experience`, avertissements `inspect`,
@@ -100,7 +103,8 @@ Roblox. Si Roblox change un format, seuls les tests cloud réels et la CI le dé
 contient un faux moteur minimal (`FakeRoblox.luau` : Instances, `CFrame`, `Vector3`, `Color3`,
 `Enum`, signaux, `Players`, `RunService.Heartbeat`, `RemoteEvent`, horloge virtuelle), un chargeur
 Rojo-like (`ModuleLoader.luau`) et un harnais (`ServerHarness.luau`) qui démarre le **vrai** point
-d'entrée `src/server/init.server.luau` (`Diagnostics`, `ExpeditionService`, `HarvestService`). Le
+d'entrée `src/server/init.server.luau` (`Diagnostics`, `TrainService`, `ExpeditionService`,
+`HarvestService`). Le
 test ne touche jamais les internes des services : il agit comme un client ou un exploiteur (signaux
 `ProximityPrompt.Triggered`, personnages, attributs `ReplicatedStorage.ExpeditionState`).
 
@@ -121,9 +125,16 @@ test ne touche jamais les internes des services : il agit comme un client ou un 
   train côté île, trajet inverse, `snapTo(0)` et phase `Station` ; puis une deuxième expédition qui
   réinitialise nœuds, couleurs, prompts et coffre tout en gardant les compteurs.
 
-Limites : ce test valide la **logique serveur** exécutée dans un faux moteur (pas de physique
-Humanoid, pas de rendu, pas de réplication, pas de `TrainRideController` ni de HUD). Il ne remplace
-pas un essai dans Roblox Studio ni les tests cloud (§ 6).
+`TrainAssembly.test.luau` (3 tests) construit le train avec le vrai `TrainAssembler` dans le faux
+moteur : train T0 par défaut (2 voitures, 8 slots, couleurs et attributs), profil T5 avec 6
+voitures et palette personnalisée (couleurs de locomotive, de voiture, attributs, 6e voiture à
+z = −84,5, remplacement de l'`ActiveTrain` existant), plafond de palier et repli sur les wagons
+possédés. `FullLoop.test.luau` vérifie aussi `TrainTier` / `TrainWagons` au démarrage et que le
+train reconstruit au départ reste suivi par la boucle complète.
+
+Limites : ces tests valident la **logique serveur** exécutée dans un faux moteur (pas de physique
+Humanoid, pas de rendu, pas de réplication, pas de `TrainRideController` ni de HUD). Ils ne
+remplacent pas un essai dans Roblox Studio ni les tests cloud (§ 6).
 
 ## 5. Vérification du projet
 
@@ -187,8 +198,19 @@ présents sont chargés depuis le magasin mémoire au démarrage, sans casser la
 - ProfileStore est épinglé dans `wally.toml` (`lm-loleris/profilestore@1.0.3`, `ServerPackages`) ;
 en Studio le service utilise `store.Mock`, en production le verrou de session natif. Le chemin
 DataStore réel reste à valider dans Roblox Studio (pas de PC dans le cloud).
-- Limites : `ReceiptStore`, écran de chargement et reconstruction du train depuis le profil ne
-sont pas encore faits (tâches suivantes de la phase 2).
+- Limites : `ReceiptStore` et écran de chargement ne sont pas encore faits (tâches suivantes de
+la phase 2).
+
+**Assemblage du train (phase 2).** Voir [`BLOCK_EXPRESS/TRAIN_ASSEMBLY.md`](BLOCK_EXPRESS/TRAIN_ASSEMBLY.md).
+
+- `TrainRules.test.luau` (6 tests) : paliers T0–T5, soute, rendement, trajet, chargement, palettes
+  et plan des voitures ; `TrainAssembly.test.luau` (3 tests headless) : assemblage réel du modèle,
+  couleurs, attributs, 6 voitures + locomotive, plafonds et replis.
+- `ExpeditionService` reconstruit le train depuis le profil du chef au départ et publie
+  `TrainTier` / `TrainWagons` ; le harnais headless lit toujours l'`ActiveTrain` courant.
+- Limites : coques de voitures génériques (les modèles détaillés restent à faire), statistiques
+  exposées mais pas encore branchées sur la récolte, la soute ou le trajet ; pas d'écran d'achat
+  de palier.
 
 ## 6. Tests cloud via Luau Execution
 

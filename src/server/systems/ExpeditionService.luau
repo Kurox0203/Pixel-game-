@@ -14,6 +14,7 @@ local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
 local RailBuilder = require(script.Parent.Parent.World.RailBuilder)
 local TrainAssembler = require(script.Parent.Parent.Train.TrainAssembler)
 local TrainMotion = require(script.Parent.Parent.Train.TrainMotion)
+local TrainService = require(script.Parent.TrainService)
 local RemoteGuard = require(script.Parent.Parent.Security.RemoteGuard)
 local Validators = require(script.Parent.Parent.Security.Validators)
 
@@ -77,6 +78,8 @@ ExpeditionService.init = function(context)
 	stateFolder:SetAttribute("RailLength", railLength)
 	stateFolder:SetAttribute("Countdown", 0)
 	stateFolder:SetAttribute("TrainDistance", 0)
+	stateFolder:SetAttribute("TrainTier", train.stats.tier)
+	stateFolder:SetAttribute("TrainWagons", #train.cars)
 
 	context.world = world
 	context.railPath = railPath
@@ -100,6 +103,27 @@ ExpeditionService.init = function(context)
 		for _, player in Players:GetPlayers() do
 			guard:notify(player, { text = text, kind = kind })
 		end
+	end
+
+	-- Rebuild the station train from the chief's profile (tier colors, loadout limited by tier).
+	local function rebuildTrainFor(player: Player)
+		local trainRuntime: any = context.trainRuntime
+		if trainRuntime == nil then
+			return
+		end
+		local data = trainRuntime:getTrain(TrainService.playerKey(player))
+		if data == nil then
+			return
+		end
+		local nextTrain = TrainAssembler.build(nil, data)
+		train = nextTrain
+		motion = TrainMotion.new(railPath, nextTrain.parts)
+		context.train = nextTrain
+		context.motion = motion
+		stateFolder:SetAttribute("TrainTier", nextTrain.stats.tier)
+		stateFolder:SetAttribute("TrainWagons", #nextTrain.cars)
+		stateFolder:SetAttribute("TrainDistance", 0)
+		logger.info("Train rebuilt from profile", { tier = nextTrain.stats.tier, wagons = #nextTrain.cars })
 	end
 
 	local function setPhase(nextPhase: Phase)
@@ -141,6 +165,7 @@ ExpeditionService.init = function(context)
 			logger.warn("Rejected depart trigger: player too far", { player = player.Name })
 			return
 		end
+		rebuildTrainFor(player)
 		setPhase("Boarding")
 	end
 
@@ -176,7 +201,6 @@ ExpeditionService.start = function(context)
 	}
 	context.expeditionRuntime = runtime
 
-	local motion = context.motion :: any
 	local stateFolder = runtime.stateFolder
 	local setPhase = context.setPhase :: (Phase) -> ()
 	local syncElapsed = 0
@@ -184,6 +208,8 @@ ExpeditionService.start = function(context)
 	local boardingRemaining: number? = nil
 
 	runtime.connection = RunService.Heartbeat:Connect(function(dt: number)
+		-- Resolve each tick: a departure rebuilds the train and its motion object.
+		local motion: any = context.motion
 		local stepDt = math.min(math.max(dt, 0), 0.1)
 		local phase: Phase = (context.expedition :: ExpeditionApi):getPhase()
 
