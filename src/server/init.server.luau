@@ -5,6 +5,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Logger = require(ReplicatedStorage.Shared.Core.Logger)
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local Diagnostics = require(script.systems.Diagnostics)
+local TrainService = require(script.systems.TrainService)
 local ExpeditionService = require(script.systems.ExpeditionService)
 local HarvestService = require(script.systems.HarvestService)
 
@@ -14,9 +15,10 @@ local lifecycle = Lifecycle.new({
 	placeId = game.PlaceId,
 })
 
--- Order matters: ExpeditionService builds the world and the remote guard, then HarvestService
--- binds its prompts to that world.
+-- Order matters: TrainService loads player profiles first, ExpeditionService builds the world
+-- and the remote guard, then HarvestService binds its prompts to that world.
 lifecycle:register(Diagnostics)
+lifecycle:register(TrainService)
 lifecycle:register(ExpeditionService)
 lifecycle:register(HarvestService)
 

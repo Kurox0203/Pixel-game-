@@ -10,9 +10,13 @@ prototype jouable gare → trajet → île → récolte → retour existe en cub
 headless Lune (`lune run tests/run-headless.luau`, 5 tests) ; il reste à le tester dans Roblox
 Studio (boucle visuelle et test « 2 clients dans le train »). Côté assets : le coffre est produit
 par GeoMeshy et le manifeste `assets/assets-budget.json` est contrôlé en CI par
-`scripts/audit-assets.luau` (budgets de triangles, MeshParts et teintes de l'annexe). Les phases
-suivantes (Échos, crafting, sauvegarde) ne sont pas commencées. Les assets sont détaillés en
-couleurs (4 teintes par voxel) tout en restant dans les budgets de polygones.
+`scripts/audit-assets.luau` (budgets de triangles, MeshParts et teintes de l'annexe). **Phase 2
+commencée** : la sauvegarde v1 des profils est en place (ProfileTemplate, Migrations,
+ProfileStoreAdapter, TrainService ; 23 tests unitaires + scénario `tests/run-save.luau` ; voir
+[SAVE_V1.md](SAVE_V1.md)) ; il reste les modèles de voitures, l'assemblage du train depuis le
+profil, le quai, TrainScreen v0 et les tests multi-joueurs. Les phases suivantes (Échos,
+crafting) ne sont pas commencées. Les assets sont détaillés en couleurs (4 teintes par voxel)
+tout en restant dans les budgets de polygones.
 
 ## Sommaire
 
@@ -26,6 +30,7 @@ couleurs (4 teintes par voxel) tout en restant dans les budgets de polygones.
 | [Pipeline d'assets — GeoMeshy (Rhai)](PIPELINE_ASSETS.md) | Source Rhai → GLB du coffre, script de rebuild, réglages d'import Studio |
 | [Démo — Coffre voxel 1 / 2 / 4 / 16 teintes](demo/README.md) | Comparaison rendue : 1 couleur, 2 teintes, 4 teintes, 16 teintes par face, référence haute densité |
 | [Phase 1 — Prototype jouable](PHASE_1_PROTOTYPE.md) | Boucle gare → trajet → île → récolte → retour : code, commandes, limites, test Studio |
+| [Sauvegarde v1 — Profils (phase 2)](SAVE_V1.md) | ProfileTemplate, Migrations, ProfileStoreAdapter, TrainService, ProfileStore Wally, tests |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)
@@ -78,4 +83,6 @@ manifeste `assets/assets-budget.json` et audit `lune run scripts/audit-assets.lu
 3. ~~Manifeste d'assets, `scripts/audit-assets.luau` et `tests/unit/AssetBudget.test.luau`~~ :
    faits (manifeste `assets/assets-budget.json`, audit en CI, 10 tests unitaires). Il reste à
    déclarer les scènes dans `scenes` quand la génération de carte existera (phase 3).
-4. Passer aux phases suivantes du GDD (partie 4, §11) une fois la phase 1 validée en jeu.
+4. Phase 2 — suite : assembler le train depuis le profil (couleurs, paliers, 7 voitures), modèles
+   de voitures, quai de la gare, TrainScreen v0 et CarEffects/TrainRideController pour 7 voitures.
+5. Passer aux phases suivantes du GDD (partie 4, §11) une fois la phase 1 validée en jeu.

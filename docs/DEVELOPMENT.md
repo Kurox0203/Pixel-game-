@@ -50,6 +50,7 @@ selene .
 lune run scripts/verify-project.luau
 lune run scripts/audit-assets.luau
 lune run tests/run-unit.luau
+lune run tests/run-save.luau               # scénario sauvegarde v1 (profils, migrations, TrainService)
 lune run tests/run-mock.luau                # si scripts/cloud ou scripts/lib changent
 lune run tests/run-headless.luau            # boucle serveur BLOCK EXPRESS (faux moteur Lune)
 rojo build default.project.json --output build/place.rbxl
