@@ -59,6 +59,7 @@ local REQUIRED_FILES = {
 	".github/workflows/ci.yml",
 	".github/workflows/cloud-tests.yml",
 	".github/workflows/prepare-release.yml",
+	".github/workflows/prepare-deployment.yml",
 	".github/workflows/publish-production.yml",
 	".github/workflows/backup.yml",
 }
@@ -313,6 +314,7 @@ end
 local ci = readWorkflow(".github/workflows/ci.yml")
 local cloudTests = readWorkflow(".github/workflows/cloud-tests.yml")
 local prepareRelease = readWorkflow(".github/workflows/prepare-release.yml")
+local prepareDeployment = readWorkflow(".github/workflows/prepare-deployment.yml")
 local publishProduction = readWorkflow(".github/workflows/publish-production.yml")
 local backup = readWorkflow(".github/workflows/backup.yml")
 local setupAction = readWorkflow(".github/actions/setup/action.yml")
@@ -321,6 +323,7 @@ for path, text in pairs({
 	[".github/workflows/ci.yml"] = ci,
 	[".github/workflows/cloud-tests.yml"] = cloudTests,
 	[".github/workflows/prepare-release.yml"] = prepareRelease,
+	[".github/workflows/prepare-deployment.yml"] = prepareDeployment,
 	[".github/workflows/publish-production.yml"] = publishProduction,
 	[".github/workflows/backup.yml"] = backup,
 	[".github/actions/setup/action.yml"] = setupAction,
@@ -382,8 +385,8 @@ if cloudTests ~= nil then
 		"cloud-tests.yml: must read the separate test place variable"
 	)
 	check(
-		string.find(cloudTests, "secrets.ROBLOX_TEST_API_KEY", 1, true) ~= nil,
-		"cloud-tests.yml: must read the separate test API key secret"
+		string.find(cloudTests, "secrets.ROBLOX_API_KEY", 1, true) ~= nil,
+		"cloud-tests.yml: must read the environment-scoped ROBLOX_API_KEY secret"
 	)
 	check(
 		string.find(cloudTests, "vars.ROBLOX_UNIVERSE_ID", 1, true) == nil,
@@ -394,8 +397,8 @@ if cloudTests ~= nil then
 		"cloud-tests.yml: must never read production place variable names"
 	)
 	check(
-		string.find(cloudTests, "secrets.ROBLOX_API_KEY", 1, true) == nil,
-		"cloud-tests.yml: must never read the production API key secret"
+		string.find(cloudTests, "vars.ROBLOX_PRODUCTION_", 1, true) == nil,
+		"cloud-tests.yml: must never read production variable names"
 	)
 	check(
 		string.find(cloudTests, "secrets.API_KEYS", 1, true) == nil,
@@ -440,6 +443,38 @@ if prepareRelease ~= nil then
 	)
 end
 
+if prepareDeployment ~= nil then
+	local triggers = triggerBlock(prepareDeployment)
+	check(string.find(triggers, "workflow_dispatch:", 1, true) ~= nil, "prepare-deployment.yml: must be manual")
+	check(string.find(triggers, "push:", 1, true) == nil, "prepare-deployment.yml: must not run on push")
+	check(string.find(triggers, "pull_request", 1, true) == nil, "prepare-deployment.yml: must not run on pull_request")
+	check(string.find(triggers, "schedule:", 1, true) == nil, "prepare-deployment.yml: must not run on schedule")
+	check(
+		string.find(prepareDeployment, "uses: ./.github/workflows/ci.yml", 1, true) ~= nil,
+		"prepare-deployment.yml: must run CI first"
+	)
+	check(
+		string.find(prepareDeployment, "ROBLOX_", 1, true) == nil,
+		"prepare-deployment.yml: must not use Roblox variables or secrets"
+	)
+	check(
+		string.find(prepareDeployment, "scripts/cloud/main.luau", 1, true) == nil,
+		"prepare-deployment.yml: must never publish to Roblox"
+	)
+	check(
+		string.find(prepareDeployment, "environment: production", 1, true) == nil,
+		"prepare-deployment.yml: must not use the production environment"
+	)
+	check(
+		string.find(prepareDeployment, "refs/heads/deploy/production", 1, true) ~= nil,
+		"prepare-deployment.yml: must update the separate deploy/production branch"
+	)
+	check(
+		string.find(prepareDeployment, "GITHUB_REF", 1, true) ~= nil,
+		"prepare-deployment.yml: must check that it is dispatched from main"
+	)
+end
+
 if publishProduction ~= nil then
 	local triggers = triggerBlock(publishProduction)
 	check(string.find(triggers, "workflow_dispatch:", 1, true) ~= nil, "publish-production.yml: must be manual")
@@ -471,12 +506,20 @@ if publishProduction ~= nil then
 		"publish-production.yml: must verify artifact checksums before publishing"
 	)
 	check(
-		string.find(publishProduction, "vars.ROBLOX_UNIVERSE_ID", 1, true) ~= nil,
+		string.find(publishProduction, "vars.ROBLOX_PRODUCTION_UNIVERSE_ID", 1, true) ~= nil,
 		"publish-production.yml: must read the production universe variable"
 	)
 	check(
-		string.find(publishProduction, "vars.ROBLOX_PLACE_ID", 1, true) ~= nil,
+		string.find(publishProduction, "vars.ROBLOX_PRODUCTION_PLACE_ID", 1, true) ~= nil,
 		"publish-production.yml: must read the production place variable"
+	)
+	check(
+		string.find(publishProduction, "secrets.ROBLOX_API_KEY", 1, true) ~= nil,
+		"publish-production.yml: must read the production ROBLOX_API_KEY secret"
+	)
+	check(
+		string.find(publishProduction, "secrets.API_KEYS", 1, true) == nil,
+		"publish-production.yml: must not use the repository API_KEYS secret"
 	)
 	check(
 		string.find(publishProduction, "ROBLOX_TEST_", 1, true) == nil,
@@ -485,6 +528,10 @@ if publishProduction ~= nil then
 	check(
 		string.find(publishProduction, "environment: test", 1, true) == nil,
 		"publish-production.yml: must never use the test environment"
+	)
+	check(
+		string.find(publishProduction, "deploy/production", 1, true) ~= nil,
+		"publish-production.yml: must default to the prepared deploy/production branch"
 	)
 end
 

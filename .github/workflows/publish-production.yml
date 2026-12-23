@@ -1,5 +1,11 @@
 name: Publish production (manual, approval required)
 
+# Manual only. Publishes a verified place file to the production Roblox experience.
+# Guards: dispatch from main, typed confirmation PUBLISH-PRODUCTION, production environment
+# approval, configuration check, full CI on the selected ref (default: prepared deployment
+# branch deploy/production), SHA-256 check before publishing.
+# Never triggered by push, pull_request or schedule.
+
 on:
   workflow_dispatch:
     inputs:
@@ -8,7 +14,7 @@ on:
         required: true
         type: string
       release_ref:
-        description: "Optional git ref (commit, tag or branch) to build and publish. Use an old backup-* tag to roll back. Empty uses main."
+        description: "Optional git ref (commit, tag or branch) to verify and publish. Empty uses deploy/production (prepared deployment branch). Use a backup-* tag to roll back."
         required: false
         type: string
         default: ""
@@ -25,7 +31,7 @@ jobs:
     name: Verify selected ref (CI)
     uses: ./.github/workflows/ci.yml
     with:
-      ref: ${{ inputs.release_ref }}
+      ref: ${{ inputs.release_ref || 'deploy/production' }}
 
   publish:
     name: Publish production (environment production)
@@ -48,6 +54,21 @@ jobs:
             echo "::error::Confirmation must be exactly PUBLISH-PRODUCTION"
             exit 1
           fi
+      - name: Check production configuration
+        env:
+          PROD_UNIVERSE_ID: ${{ vars.ROBLOX_PRODUCTION_UNIVERSE_ID }}
+          PROD_PLACE_ID: ${{ vars.ROBLOX_PRODUCTION_PLACE_ID }}
+          API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+        run: |
+          missing=""
+          if [ -z "$PROD_UNIVERSE_ID" ]; then missing="$missing ROBLOX_PRODUCTION_UNIVERSE_ID"; fi
+          if [ -z "$PROD_PLACE_ID" ]; then missing="$missing ROBLOX_PRODUCTION_PLACE_ID"; fi
+          if [ -z "$API_KEY" ]; then missing="$missing ROBLOX_API_KEY"; fi
+          if [ -n "$missing" ]; then
+            echo "::error::Production environment configuration is incomplete. Missing in the production environment:${missing}. Nothing was published."
+            exit 1
+          fi
+          echo "Production configuration is present."
       - name: Checkout workflow scripts and toolchain manifest
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Setup toolchain
@@ -62,9 +83,9 @@ jobs:
         run: sha256sum -c SHA256SUMS
       - name: Publish place to Roblox production
         env:
-          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY || secrets.API_KEYS }}
-          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_UNIVERSE_ID }}
-          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PLACE_ID }}
+          ROBLOX_API_KEY: ${{ secrets.ROBLOX_API_KEY }}
+          ROBLOX_UNIVERSE_ID: ${{ vars.ROBLOX_PRODUCTION_UNIVERSE_ID }}
+          ROBLOX_PLACE_ID: ${{ vars.ROBLOX_PRODUCTION_PLACE_ID }}
           ROBLOX_ENVIRONMENT: production
           CONFIRMATION: ${{ inputs.confirmation }}
         run: |

@@ -93,9 +93,9 @@ décrite pas à pas dans [`docs/SETUP.md`](docs/SETUP.md).
 Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
 
 - `stylua --check .`, `selene .`, `luau-lsp analyze` (mode strict) : OK ;
-- 61 tests unitaires (dont client Open Cloud avec transport simulé) : OK ;
+- 62 tests unitaires (dont client Open Cloud avec transport simulé) : OK ;
 - 9 tests mock de bout en bout (CLI ↔ faux serveur Open Cloud local, sans réseau Roblox) : OK ;
-- `scripts/verify-project.luau` : 142 contrôles OK ;
+- `scripts/verify-project.luau` : 160 contrôles OK ;
 - builds Rojo `build/place.rbxl` et `build/test-place.rbxl` : OK ;
 - manifeste + `sha256sum -c` : OK ;
 - syntaxe et expressions des workflows : actionlint 1.7.12, 0 erreur ;
@@ -108,10 +108,19 @@ Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
   et `SHA256SUMS` (vérifiés par `sha256sum -c`) ;
 - `cloud-tests.yml` exécuté sur `main` sans configuration de test (run `51352427013`) : CI verte,
   job `Cloud tests (environment test)` ignoré (`skipped`), avis « Cloud tests skipped », aucune
-  requête Roblox.
+  requête Roblox ; chemin « non configuré » revérifié après le renommage des variables (voir
+  `docs/CI_CD.md` § 4).
+- `prepare-deployment.yml` exécuté sur `main` : branche `deploy/production` créée sur le commit de
+  `main`, aucun appel Roblox, `main` inchangée (voir `docs/CI_CD.md` § 6).
+- Configuration Roblox attendue (noms uniquement, aucune valeur dans les fichiers) : variables
+  `ROBLOX_PRODUCTION_UNIVERSE_ID`, `ROBLOX_PRODUCTION_PLACE_ID` (environnement `production`) et
+  `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` (environnement `test`) ; secret
+  `ROBLOX_API_KEY` défini dans chaque environnement (`test` et `production`).
 
-**Non vérifié en conditions réelles** (aucune clé API ni ID Roblox de test fournis) : appels réels à
-Roblox Open Cloud (`inspect`, `create-experience`, `configure`, `publish`), Luau Execution dans le
-lieu de test, exécution réelle de `cloud-tests.yml` avec un lieu de test (seul le chemin « non
-configuré » est vérifié), workflows `prepare-release.yml` et `publish-production.yml`. Voir
-[`docs/SETUP.md`](docs/SETUP.md) pour les valider.
+**Non vérifié en conditions réelles** (aucune clé API ni ID Roblox de test fournis à ce jour) :
+appels réels à Roblox Open Cloud (`inspect`, `create-experience`, `configure`, `publish`), Luau
+Execution dans le lieu de test, exécution réelle de `cloud-tests.yml` avec un lieu de test (seul le
+chemin « non configuré » est vérifié), publication réelle via `publish-production.yml` (vérifié par
+actionlint, `verify-project` et les tests du CLI, pas par un run réel) ni `prepare-release.yml`.
+Voir [`docs/SETUP.md`](docs/SETUP.md) pour les valider et [`docs/CI_CD.md`](docs/CI_CD.md) § 11 pour
+lancer chaque workflow depuis GitHub mobile.

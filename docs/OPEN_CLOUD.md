@@ -15,6 +15,11 @@ référence de vérité est la spécification OpenAPI officielle du dépôt `Rob
 Base URL : `https://apis.roblox.com`. Authentification : en-tête `x-api-key` (secret GitHub, jamais
 dans le code).
 
+Vérification documentaire du 23/12/2026 : chemins, méthodes, scopes et formats ci-dessous relus
+dans la documentation officielle et la démo `Roblox/place-ci-cd-demo`. Aucun appel réel à Roblox
+n'a été effectué depuis ce dépôt à cette date : le comportement en conditions réelles reste à
+valider avec de vraies clés (voir le statut dans `README.md`).
+
 ## Endpoints utilisés
 
 | Opération | Méthode et chemin | Scope(s) | Stabilité (OpenAPI) | Utilisé par |
@@ -42,9 +47,10 @@ Détails vérifiés dans la spécification officielle :
   fichiers plus gros avant l'envoi. Limite de débit documentée : 30 requêtes/minute.
 - L'API de publication ne met pas à jour `EditableImage`, `EditableMesh`, `PartOperation`,
   `SurfaceAppearance` et `BaseWrap` (documentation Roblox : publier ces changements depuis Studio).
-- Le guide Roblox mentionne une autre voie (`PATCH /assets/v1/assets/{placeId}`, multipart,
-  asynchrone, scope `universe:publish`). Ce dépôt utilise l'endpoint direct ci-dessus, plus simple
-  et synchrone.
+- Le guide Roblox (page place-publishing, décembre 2026) privilégie désormais une autre voie :
+  `PATCH /assets/v1/assets/{placeId}` (multipart, opération asynchrone, scope `universe:publish`).
+  L'endpoint v1 ci-dessus reste documenté et c'est celui qu'utilise la démo officielle
+  `Roblox/place-ci-cd-demo` ; ce dépôt l'utilise aussi (plus simple et synchrone).
 
 ### Luau Execution
 
@@ -66,12 +72,19 @@ Détails vérifiés dans la spécification officielle :
   DataModel ne persistent pas. Les valeurs non sérialisables en JSON sont renvoyées à `null`.
 - Les références officielles ne précisent pas si le lieu doit être publié : notre flux publie
   d'abord le lieu de **test** (`Published`) puis exécute la tâche sur le numéro de version obtenu.
+- Documentation Luau Execution relue le 23/12/2026 (`features/luau-execution.md`, mise à jour du
+  07/12/2026) : création sur `.../versions/{v}/luau-execution-session-tasks`, suivi
+  `GET /cloud/v2/{taskPath}`, logs `GET /cloud/v2/{taskPath}/logs` (`view`
+  `BASIC`/`FULL`, `FLAT`/`STRUCTURED`, `pageToken`), scopes lecture + écriture. La démo
+  `Roblox/place-ci-cd-demo` crée la tâche puis sonde le `path` renvoyé et ses logs, comme le CLI.
 
 ### Créer une expérience
 
 - `POST /universes/v1/universes/create` (paramètre de requête optionnel `groupId`),
   corps `{"templatePlaceId": 0, "isPublish": false}`, réponse `{"universeId": ..., "rootPlaceId": ...}`.
-- Endpoint marqué **Expérimental** dans l'OpenAPI. Le CLI envoie toujours `isPublish: false`.
+- Documenté dans la page Universes (vérifiée le 23/12/2026) ; l'OpenAPI le marque encore
+  **Expérimental** et le comportement réel n'a pas été testé ici. Le CLI envoie toujours
+  `isPublish: false`.
 - Repli documenté : créer l'expérience dans le Creator Dashboard (voir `docs/SETUP.md`).
 
 ### Configurer
@@ -109,11 +122,16 @@ Variables d'environnement lues (jamais de valeur par défaut secrète) :
 | `ROBLOX_ENVIRONMENT` | `test` ou `production` |
 | `ROBLOX_API_BASE_URL` | **Tests mock uniquement** : remplace `https://apis.roblox.com`. Un avertissement est affiché. Jamais défini dans les workflows. |
 
-Dans les workflows GitHub, le job de test mappe les noms préfixés vers les variables génériques
-du CLI : `vars.ROBLOX_TEST_UNIVERSE_ID` → `ROBLOX_UNIVERSE_ID`,
-`vars.ROBLOX_TEST_PLACE_ID` → `ROBLOX_PLACE_ID`, `secrets.ROBLOX_TEST_API_KEY` →
-`ROBLOX_API_KEY`. En local, utilisez les noms génériques ci-dessus avec les identifiants de
-l'expérience de test.
+Dans les workflows GitHub, les noms préfixés sont mappés vers les variables génériques du CLI :
+
+- `cloud-tests.yml` (environnement `test`) : `vars.ROBLOX_TEST_UNIVERSE_ID` →
+  `ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_TEST_PLACE_ID` → `ROBLOX_PLACE_ID`, et le secret
+  d'environnement `secrets.ROBLOX_API_KEY` → `ROBLOX_API_KEY` ;
+- `publish-production.yml` (environnement `production`) : `vars.ROBLOX_PRODUCTION_UNIVERSE_ID` →
+  `ROBLOX_UNIVERSE_ID`, `vars.ROBLOX_PRODUCTION_PLACE_ID` → `ROBLOX_PLACE_ID`, et
+  `secrets.ROBLOX_API_KEY` → `ROBLOX_API_KEY`.
+
+En local, utilisez les noms génériques ci-dessus avec les identifiants de l'expérience de test.
 
 ### Commandes
 
@@ -123,13 +141,14 @@ l'expérience de test.
 | `create-experience` | `--name <nom>` `--confirm-create` `[--template-place-id N]` `[--group-id N]` | Crée une expérience non publiée, affiche les IDs à stocker en secrets. |
 | `configure` | `[--display-name <nom>]` `[--description <texte>]` `[--server-size N]` `[--desktop true\|false]` `[--mobile ...]` `[--tablet ...]` `[--console ...]` `[--vr ...]` | Envoie uniquement les `PATCH` correspondant aux champs fournis. |
 | `publish` | `--file <chemin.rbxl\|.rbxlx>` `[--mode saved\|published]` `[--confirm PUBLISH-<ENV>]` | `saved` par défaut. En mode `published`, exige `--confirm PUBLISH-TEST` ou `--confirm PUBLISH-PRODUCTION` selon `ROBLOX_ENVIRONMENT`. |
-| `run-tests` | `--file <test-place.rbxl>` `--confirm PUBLISH-TEST` `[--timeout 180s]` `[--poll-interval 2]` `[--report-dir build/reports]` | Refuse tout environnement autre que `test`. Publie le lieu de test, crée la tâche Luau, attend la fin, récupère tous les logs, écrit `cloud-tests.log` et `cloud-test-report.json`, code de sortie 1 en cas d'échec. |
+| `run-tests` | `--file <test-place.rbxl>` `--confirm PUBLISH-TEST` `[--timeout 180s]` `[--poll-interval 2]` `[--report-dir build/reports]` | Refuse tout environnement autre que `test`. Publie le lieu de test, crée la tâche Luau, attend la fin, récupère tous les logs, écrit `cloud-tests.log` et `cloud-test-report.json` (même en cas d'échec précoce : `state: "ERROR"`, `error.code`, `error.message`), code de sortie 1 en cas d'échec. |
 
 ### Garde-fous
 
 - `run-tests` exige `ROBLOX_ENVIRONMENT=test` **avant** toute requête réseau.
-- Le workflow `cloud-tests.yml` ne lit que la configuration `ROBLOX_TEST_*` ; si elle manque, il
-  affiche « Cloud tests skipped » et n'envoie aucune requête à Roblox.
+- Le workflow `cloud-tests.yml` ne lit que `vars.ROBLOX_TEST_*` et le secret d'environnement
+  `ROBLOX_API_KEY` ; si la configuration `test` manque, il affiche « Cloud tests skipped » et
+  n'envoie aucune requête à Roblox.
 - `publish --mode published` exige la confirmation exacte `PUBLISH-<ENVIRONNEMENT>` en majuscules.
 - `publish` en mode `saved` n'exige pas de confirmation et ne publie rien.
 - Les IDs doivent être numériques ; les valeurs manquantes produisent un message explicite sans

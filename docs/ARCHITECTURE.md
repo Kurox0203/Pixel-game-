@@ -202,26 +202,29 @@ normalement et `cloud-tests.yml` s'arrête avec un avis, sans appel Roblox.
 | `backup.yml` | planifié (quotidien) + manuel | Release préliminaire `backup-AAAAMMJJ-HHMMSS` avec lieu compilé, manifeste et sommes SHA-256 | Non |
 
 Toutes les actions tierces sont épinglées par SHA de commit. Les workflows ont
-`permissions: contents: read` par défaut ; seuls `backup`, `prepare-release` et `publish-production`
-élèvent leurs permissions au niveau du job concerné. Les déclencheurs `push`, `pull_request` et
-`schedule` sont interdits sur `publish-production.yml` et vérifiés par `scripts/verify-project.luau`.
+`permissions: contents: read` par défaut ; seuls `backup`, `prepare-release` et `prepare-deployment`
+élèvent leurs permissions (`contents: write`) au niveau du job concerné. Les déclencheurs `push`,
+`pull_request` et `schedule` sont interdits sur `publish-production.yml` et
+`prepare-deployment.yml` (vérifié par `scripts/verify-project.luau`).
 
 ### 4.7 Environnements et secrets
 
 | Environnement GitHub | Variables (IDs) | Secret (clé API) | Utilisé par |
 | --- | --- | --- | --- |
-| `test` (facultatif) | `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` | `ROBLOX_TEST_API_KEY` | `cloud-tests.yml` |
-| `production` | `ROBLOX_UNIVERSE_ID`, `ROBLOX_PLACE_ID` | `ROBLOX_API_KEY` | `publish-production.yml` |
+| `test` (facultatif) | `ROBLOX_TEST_UNIVERSE_ID`, `ROBLOX_TEST_PLACE_ID` | `ROBLOX_API_KEY` | `cloud-tests.yml` |
+| `production` | `ROBLOX_PRODUCTION_UNIVERSE_ID`, `ROBLOX_PRODUCTION_PLACE_ID` | `ROBLOX_API_KEY` | `publish-production.yml` |
 
-- Les IDs (non secrets) sont lus dans `vars.*`, la clé API dans `secrets.*` ; GitHub résout d'abord
-  les valeurs de l'environnement du job. Les noms du test sont préfixés `ROBLOX_TEST_` pour qu'un
-  repli au niveau du dépôt ne puisse jamais injecter les identifiants de production dans le
-  workflow de test : sans configuration `test`, `cloud-tests.yml` s'arrête avec un avis.
-- `publish-production.yml` accepte aussi le secret de dépôt `API_KEYS` comme repli temporaire (à
-  supprimer après création des secrets d'environnement) ; le workflow de test n'utilise jamais ce
-  repli.
-- `ci.yml`, `backup.yml` et `prepare-release.yml` ne lisent aucune variable ni aucun secret Roblox
-  (`verify-project.luau` le vérifie).
+- Les IDs (non secrets) sont lus dans `vars.*`, la clé API dans `secrets.*` ; GitHub résout les
+  valeurs de l'environnement du job. Les variables du test sont préfixées `ROBLOX_TEST_` et celles
+  de production `ROBLOX_PRODUCTION_` : sans configuration `test`, `cloud-tests.yml` s'arrête avec
+  un avis au lieu de reprendre des identifiants de production.
+- Le secret `ROBLOX_API_KEY` porte le même nom dans les deux environnements, avec des valeurs
+  distinctes. Il ne doit jamais être créé au niveau du dépôt : GitHub l'utiliserait par repli dans
+  un environnement qui n'en définit pas.
+- `publish-production.yml` vérifie la présence des trois valeurs de `production` avant toute
+  publication et n'utilise plus l'ancien secret de dépôt `API_KEYS` (plus lu par aucun workflow).
+- `ci.yml`, `backup.yml`, `prepare-release.yml` et `prepare-deployment.yml` ne lisent aucune
+  variable ni aucun secret Roblox (`verify-project.luau` le vérifie).
 - Clés API distinctes par environnement, avec le minimum de scopes (voir `docs/SETUP.md`).
 - Clé de production : `universe-places:write` uniquement, limitée au univers de production.
 - `production` doit avoir des approbateurs requis (et une branche de déploiement limitée à `main`).
@@ -240,10 +243,17 @@ disparaît (voir `docs/SETUP.md`).
 
 ### 4.8 Versioning, sauvegardes, retour arrière
 
-- Branches : `main` (stable), `develop` (intégration), branches de fonctionnalité éphémères.
+- Branches : `main` (stable), `develop` (intégration), `deploy/production` (pointeur de
+  déploiement préparé, mis à jour uniquement par `prepare-deployment.yml`), branches de
+  fonctionnalité éphémères.
 - Chaque sauvegarde = tag Git + Release préliminaire contenant le lieu compilé et le manifeste
   (commit, version, SHA-256). GitHub archive aussi la source sous forme d'archive du tag.
 - Retour arrière code : `git revert` sur `main` (historique conservé).
+- Déploiement préparé : `prepare-deployment.yml` (manuel, depuis `main`) exécute toute la CI puis
+  pointe `deploy/production` sur le commit vérifié, sans publier sur Roblox ni modifier `main`.
+- Publication : `publish-production.yml` (manuel, depuis `main`, confirmation `PUBLISH-PRODUCTION`,
+  approbation de l'environnement `production`) vérifie par défaut `deploy/production`, ou la
+  référence donnée dans `release_ref`.
 - Retour arrière publication : `publish-production.yml` avec `release_ref` = ancien tag de
   sauvegarde ou ancien commit, après CI et approbation.
 - Retour arrière côté Roblox : l'historique des versions du lieu reste disponible dans le Creator
@@ -292,15 +302,18 @@ est documenté.
 
 ### État de la première version
 
-- Implémenté et vérifié dans le workspace cloud : formatage, lint, typecheck strict, 61 tests
-  unitaires, 9 tests mock de bout en bout, vérification de structure (142 contrôles), builds
+- Implémenté et vérifié dans le workspace cloud : formatage, lint, typecheck strict, 62 tests
+  unitaires, 9 tests mock de bout en bout, vérification de structure (160 contrôles), builds
   `.rbxl` du jeu et du lieu de test, manifeste + SHA-256, validation YAML par actionlint.
 - CI GitHub Actions verte sur `main` et `develop` (jobs `Quality` et `Build (Rojo)`), branche
   `main` protégée par PR obligatoire et checks requis, sauvegarde `backup.yml` vérifiée par
   exécution manuelle (release préliminaire).
-- `cloud-tests.yml` vérifié sur GitHub Actions sans configuration `test` (run `51352427013`) : CI
-  verte, job `cloud-tests` ignoré (`skipped`), avis « Cloud tests skipped », aucune requête Roblox.
+- `cloud-tests.yml` vérifié sur GitHub Actions sans configuration `test` (run `51352427013`, puis
+  revérifié après renommage des variables) : CI verte, job `cloud-tests` ignoré (`skipped`), avis
+  « Cloud tests skipped », aucune requête Roblox.
+- `prepare-deployment.yml` vérifié sur GitHub Actions : branche `deploy/production` créée sur le
+  commit de `main` vérifié par la CI, aucun appel Roblox, `main` inchangée.
 - Non vérifié en conditions réelles : appels Open Cloud (aucune clé API ni ID de test fournis),
-  exécution Luau Execution, exécution réelle de `cloud-tests.yml` avec un lieu de test, workflows
-  `prepare-release.yml` et `publish-production.yml`. Voir `docs/TESTING.md` et `docs/SETUP.md` pour
-  la procédure de validation réelle.
+  exécution Luau Execution, exécution réelle de `cloud-tests.yml` avec un lieu de test, publication
+  réelle via `publish-production.yml` (et `prepare-release.yml`). Voir `docs/TESTING.md` et
+  `docs/SETUP.md` pour la procédure de validation réelle.
