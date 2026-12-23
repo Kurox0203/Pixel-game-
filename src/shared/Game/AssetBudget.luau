@@ -65,10 +65,21 @@ export type ManifestResult = {
 	scenes: { [string]: SceneResult },
 }
 
+type IslandValidation = {
+	total: number,
+	target: number,
+	max: number,
+	errors: { string },
+	warnings: { string },
+}
+
 type Module = {
 	avatarTriangles: number,
+	ISLAND_TARGET: number,
+	ISLAND_MAX: number,
 	assets: { [string]: AssetRow },
 	scenes: { [string]: SceneRow },
+	validateIslandTriangles: (any) -> IslandValidation,
 	getAsset: (string) -> AssetRow?,
 	getScene: (string) -> SceneRow?,
 	checkTones: (string, any, any) -> string?,
@@ -78,6 +89,10 @@ type Module = {
 }
 
 local AVATAR_TRIANGLES = 2000
+-- § 6 / phase 3: a complete island (terrain + props + nodes + interactives + chests + dock)
+-- targets 25 000 triangles with a 30 000 hard ceiling.
+local ISLAND_TARGET = 25000
+local ISLAND_MAX = 30000
 
 -- § 4 Budget par asset. Rows with "—" in the annex MeshParts column have maxMeshParts = nil.
 -- The "variante chroma" row (+0 triangle) reuses its base Écho mesh and is not a separate asset.
@@ -219,6 +234,46 @@ end
 
 local function getScene(sceneId: string): SceneRow?
 	return SCENES[sceneId]
+end
+
+-- Island budget (phase 3): over the ceiling is an error, over the target is a warning.
+local function validateIslandTriangles(total: any): IslandValidation
+	local errors: { string } = {}
+	local warnings: { string } = {}
+	local value = 0
+	if type(total) ~= "number" or total ~= total or total < 0 or total == math.huge then
+		table.insert(errors, "island: triangles must be a non-negative number")
+	else
+		value = math.floor(total)
+		if value > ISLAND_MAX then
+			table.insert(
+				errors,
+				string.format(
+					"island: %d triangles exceed the ceiling of %d (target %d)",
+					value,
+					ISLAND_MAX,
+					ISLAND_TARGET
+				)
+			)
+		elseif value > ISLAND_TARGET then
+			table.insert(
+				warnings,
+				string.format(
+					"island: %d triangles are above the target of %d (ceiling %d)",
+					value,
+					ISLAND_TARGET,
+					ISLAND_MAX
+				)
+			)
+		end
+	end
+	return {
+		total = value,
+		target = ISLAND_TARGET,
+		max = ISLAND_MAX,
+		errors = errors,
+		warnings = warnings,
+	}
 end
 
 -- Tone rule: 4 tones per face by default; 16 only for the closed hero list; 2 only for small
@@ -541,8 +596,11 @@ end
 
 local AssetBudget: Module = {
 	avatarTriangles = AVATAR_TRIANGLES,
+	ISLAND_TARGET = ISLAND_TARGET,
+	ISLAND_MAX = ISLAND_MAX,
 	assets = ASSETS,
 	scenes = SCENES,
+	validateIslandTriangles = validateIslandTriangles,
 	getAsset = getAsset,
 	getScene = getScene,
 	checkTones = checkTones,
