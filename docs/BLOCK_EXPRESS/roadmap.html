@@ -501,8 +501,8 @@ const ROADMAP = {
 					tasks: [
 						{ label: "Plan d'île conçu à la main et terrain voxel", done: true },
 						{ label: "4 ressources et 2 coffres", done: true },
-						{ label: "Secret : totems et voûte", done: false },
-						{ label: "Événement Pluie de spores, ambiance lumineuse et sonore", done: false },
+													{ label: "Secret : totems et voûte", done: true },
+							{ label: "Événement Pluie de spores, ambiance lumineuse et sonore", done: true },
 						{ label: "Quêtes 1 à 5", done: false },
 						{ label: "Kit Forêt (~15 modèles) détaillé en 4 teintes par face, dans les budgets", done: false },
 						{ label: "Première version de scripts/audit-assets.luau et tests/unit/AssetBudget.test.luau", done: true },
@@ -512,7 +512,8 @@ const ROADMAP = {
 						["Durée", "3 semaines"],
 						["Objets", "Kit Forêt (~15 modèles : arbres géants, champignons, rochers, buissons, quai, coffres, totems, voûte, Graine de Sylve), particules, sons d'ambiance"],
 						["Scripts", "IslandBuilder, BiomeService, EnvironmentController, EventService v0, ChestService, SecretService, LootRules, QuestService v0, GameConfig, BiomeDefs"],
-						["Forêt", "Plan 160 × 160 (20 × 20 colonnes voxel de 8 studs, clairière plate, rebord et pics), 4 ressources (Bois de Sylve, Sporange, Fibre de Mousse, Sève Cristalline rare), 2 coffres (chemin + caché) avec LootRules ; budget d'île 25 000 / plafond 30 000 ; voir FOREST_ISLAND.md"],
+													["Forêt", "Plan 160 × 160 (20 × 20 colonnes voxel de 8 studs, clairière plate, rebord et pics), 4 ressources (Bois de Sylve, Sporange, Fibre de Mousse, Sève Cristalline rare), 2 coffres (chemin + caché) avec LootRules ; budget d'île 25 000 / plafond 30 000 ; voir FOREST_ISLAND.md"],
+							["Secret & événement", "SecretService : 3 totems (1 Sève chacun) → voûte + Moussarbre + Noyau de Sylve, état par joueur ; EventService v0 + EnvironmentController : Pluie de spores 90–150 s après l'arrivée, Warning 5 s / Active 60 s (Sorange ×2) / Ending 3 s, ≥ 5 récoltes coopératives → +1 Sève, ambiance par attributs ; audio sans assets (cue SoundAmbience) ; voir FOREST_SECRET_EVENT.md"],
 						["Dépendances", "Phases 1 et 2"]
 					],
 					goal: "La Forêt se termine en 6–10 min, secret inclus ; l'événement se déclenche ; budget de polygones respecté ; le pipeline est documenté pour les autres biomes."

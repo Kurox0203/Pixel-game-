@@ -170,9 +170,18 @@ ExpeditionService.init = function(context)
 			countdown = PROTOTYPE.BoardingSeconds
 			stateFolder:SetAttribute("Countdown", countdown)
 			boardAllPlayers(motion:getCFrame(), train.slots)
+			context.expeditionCount = (tonumber(context.expeditionCount) or 0) + 1
 			local harvest: any = context.harvest
 			if harvest ~= nil then
 				harvest.reset()
+			end
+			local secret: any = context.secret
+			if secret ~= nil then
+				secret.reset()
+			end
+			local event: any = context.event
+			if event ~= nil then
+				event.reset()
 			end
 			broadcast(string.format("Embarquement ! Départ dans %d s.", PROTOTYPE.BoardingSeconds), "info")
 		elseif nextPhase == "Travel" then
@@ -182,6 +191,10 @@ ExpeditionService.init = function(context)
 		elseif nextPhase == "Exploring" then
 			broadcast("Arrivée sur l'île ! Récoltez les nœuds et ouvrez le coffre.", "gain")
 		elseif nextPhase == "Returning" then
+			local secret: any = context.secret
+			if secret ~= nil then
+				secret.reset()
+			end
 			broadcast("Retour vers la gare…", "info")
 			boardAllPlayers(motion:getCFrame(), train.slots)
 			motion:moveTo(0, TrainRules.effectiveSpeed(PROTOTYPE.TrainSpeed, train.stats.travelFactor))

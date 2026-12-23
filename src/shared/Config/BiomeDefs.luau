@@ -33,12 +33,21 @@ export type ChestDef = {
 	position: Point,
 }
 
+export type TotemDef = {
+	index: number,
+	partName: string,
+	position: Point,
+}
+
 export type BiomeDef = {
 	id: string,
 	name: string,
 	island: IslandPlan,
 	resources: { ResourceDef },
 	chests: { ChestDef },
+	totems: { TotemDef },
+	vault: Point,
+	moussarbre: Point,
 	returnBoard: Point,
 	dock: Point,
 	clearing: { x: number, z: number, radius: number },
@@ -139,13 +148,22 @@ local FOREST: BiomeDef = {
 			kind = "hidden",
 			name = "Coffre caché",
 			hidden = true,
-			position = { x = 76, y = 6.5, z = 624 },
+			position = { x = 70, y = 6.5, z = 630 },
 		},
 	},
+	-- Secret de la Sylve: 3 totems in the hidden clearing cost 1 Sève Cristalline each and open
+	-- the Vault, which wakes Moussarbre and awards the Noyau de Sylve.
+	totems = {
+		{ index = 1, partName = "Totem_1", position = { x = 70, y = 7, z = 618 } },
+		{ index = 2, partName = "Totem_2", position = { x = 80, y = 7, z = 616 } },
+		{ index = 3, partName = "Totem_3", position = { x = 90, y = 7, z = 618 } },
+	},
+	vault = { x = 80, y = 7, z = 634 },
+	moussarbre = { x = 80, y = 8, z = 640 },
 	returnBoard = { x = 18, y = 7, z = 600 },
 	dock = { x = 8, y = 3, z = 580 },
 	clearing = { x = 44, z = 600, radius = 34 },
-	hiddenClearing = { x = 80, z = 628, radius = 12 },
+	hiddenClearing = { x = 80, z = 628, radius = 16 },
 	stream = { from = { x = 92, y = 5, z = 560 }, to = { x = 92, y = 5, z = 648 } },
 	waterfall = { x = 98, y = 7, z = 628 },
 }

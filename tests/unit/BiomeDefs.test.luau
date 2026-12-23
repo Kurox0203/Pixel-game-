@@ -114,6 +114,36 @@ return function(t)
 			t:isTrue(string.find(chest.name, "Coffre", 1, true) ~= nil)
 		end
 
+		-- Secret de la Sylve: 3 totems, a Vault and Moussarbre, all reachable (under 60 studs).
+		t:equal(#forest.totems, 3, "3 totems")
+		local names: { [string]: boolean } = {}
+		for index, totem in forest.totems do
+			t:equal(totem.index, index)
+			t:isTrue(names[totem.partName] ~= true, "unique totem part name")
+			names[totem.partName] = true
+			t:isTrue(inBounds(island, totem.position.x, totem.position.z), "totem inside the island")
+			t:equal(BiomeDefs.levelAt(island, totem.position.x, totem.position.z), 0, "totem on flat ground")
+			local cx, cz = forest.hiddenClearing.x, forest.hiddenClearing.z
+			local dist = math.sqrt((totem.position.x - cx) ^ 2 + (totem.position.z - cz) ^ 2)
+			t:isTrue(dist <= forest.hiddenClearing.radius, "totem in the hidden clearing")
+			if index > 1 then
+				local previous = forest.totems[index - 1]
+				local gap = math.sqrt(
+					(totem.position.x - previous.position.x) ^ 2 + (totem.position.z - previous.position.z) ^ 2
+				)
+				t:isTrue(gap <= 60, "totems less than 60 studs apart")
+			end
+		end
+		for _, name in { "vault", "moussarbre" } do
+			local point = if name == "vault" then forest.vault else forest.moussarbre
+			t:isTrue(inBounds(island, point.x, point.z), name .. " inside the island")
+			t:equal(BiomeDefs.levelAt(island, point.x, point.z), 0, name .. " on flat ground")
+		end
+		local vaultToTotem2 = math.sqrt(
+			(forest.vault.x - forest.totems[2].position.x) ^ 2 + (forest.vault.z - forest.totems[2].position.z) ^ 2
+		)
+		t:isTrue(vaultToTotem2 <= 60, "vault less than 60 studs from a totem")
+
 		local board = forest.returnBoard
 		t:isTrue(inBounds(island, board.x, board.z))
 		t:equal(BiomeDefs.levelAt(island, board.x, board.z), 0, "return board on flat ground")
