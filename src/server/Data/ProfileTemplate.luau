@@ -96,7 +96,7 @@ local function newProfile(): Profile
 		appearance = { palettes = {}, patterns = {}, toppers = {}, decor = {} },
 		bestiary = {},
 		unlocks = { biomes = { Foret = true }, tickets = {} },
-		secrets = { Foret = false },
+		secrets = { Foret = false, Desert = false, RoyaumeGlace = false, IlesCelestes = false, MondeVolcanique = false },
 		quests = { line = {}, side = {}, daily = { dayKey = "", entries = {} }, xp = 0 },
 		progression = { rank = 1, titles = {}, decorSlots = 0 },
 		crafting = { crafted = {} },

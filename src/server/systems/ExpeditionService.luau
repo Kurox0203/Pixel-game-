@@ -14,6 +14,7 @@ local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local RailPath = require(ReplicatedStorage.Shared.Game.RailPath)
 local TrainRules = require(ReplicatedStorage.Shared.Game.TrainRules)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
+local EnvironmentController = require(script.Parent.Parent.World.EnvironmentController)
 local RailBuilder = require(script.Parent.Parent.World.RailBuilder)
 local TrainAssembler = require(script.Parent.Parent.Train.TrainAssembler)
 local TrainMotion = require(script.Parent.Parent.Train.TrainMotion)
@@ -29,6 +30,7 @@ export type Phase = "Station" | "Boarding" | "Travel" | "Exploring" | "Returning
 export type ExpeditionApi = {
 	getPhase: (self: ExpeditionApi) -> Phase,
 	setPhase: (self: ExpeditionApi, nextPhase: Phase) -> (),
+	setBiome: (self: ExpeditionApi, biomeId: string) -> boolean,
 	startTravel: (self: ExpeditionApi) -> (),
 	startReturn: (self: ExpeditionApi) -> (),
 	abortToStation: (self: ExpeditionApi) -> (),
@@ -124,11 +126,24 @@ ExpeditionService.init = function(context)
 	local connections: { RBXScriptConnection } = {}
 	local api: ExpeditionApi
 	local setPhase: (Phase) -> ()
+	local setBiome: (string) -> boolean
 	local startTravel: () -> ()
 	local startReturn: () -> ()
 	local abortToStation: () -> ()
 	local rebuildTrainFor: (Player) -> ()
 	local seatPlayer: (Player) -> ()
+
+	setBiome = function(biomeId: string): boolean
+		if not world:setBiome(biomeId) then
+			return false
+		end
+		local def = world.biome
+		EnvironmentController.reset(world.island, biomeId)
+		stateFolder:SetAttribute("BiomeId", biomeId)
+		stateFolder:SetAttribute("BiomeName", def.name)
+		logger.info("Active island switched", { biome = biomeId })
+		return true
+	end
 
 	api = {
 		getPhase = function(_self: ExpeditionApi): Phase
@@ -136,6 +151,9 @@ ExpeditionService.init = function(context)
 		end,
 		setPhase = function(_self: ExpeditionApi, nextPhase: Phase)
 			setPhase(nextPhase)
+		end,
+		setBiome = function(_self: ExpeditionApi, biomeId: string): boolean
+			return setBiome(biomeId)
 		end,
 		startTravel = function(_self: ExpeditionApi)
 			startTravel()
@@ -292,9 +310,14 @@ ExpeditionService.init = function(context)
 			local biomeName = if boarding ~= nil then boarding:getBiomeName() else PROTOTYPE.BiomeName
 			broadcast(string.format("Le convoi part vers %s.", biomeName), "info")
 		elseif nextPhase == "Exploring" then
+			local activeBiome = world.activeBiomeId
+			EnvironmentController.reset(world.island, activeBiome)
 			local audio: any = context.audio
 			if audio ~= nil then
-				audio:play("ambience_foret")
+				local cue = if activeBiome == "Foret"
+					then "ambience_foret"
+					else EnvironmentController.ambienceCue(activeBiome)
+				audio:play(cue)
 			end
 			broadcast("Arrivée sur l'île ! Récoltez les nœuds et ouvrez le coffre.", "gain")
 		elseif nextPhase == "Returning" then

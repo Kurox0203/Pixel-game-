@@ -42,6 +42,10 @@ CUES = {
     "echo_cry_legendary": (0.80, [220.0, 330.0, 440.0, 660.0], "chord", "echo", "Cri legendaire"),
     "train_whistle": (0.70, [600.0, 720.0], "whistle", "train", "Sifflet du convoi"),
     "ambience_foret": (2.00, [220.0, 330.0, 440.0], "ambience", "ambience", "Ambiance Foret"),
+    "ambience_desert": (2.00, [196.0, 293.66, 392.0], "ambience", "ambience", "Ambiance Desert"),
+    "ambience_glace": (2.00, [261.63, 392.0, 523.25], "ambience", "ambience", "Ambiance Royaume glace"),
+    "ambience_celestes": (2.00, [329.63, 493.88, 659.25], "ambience", "ambience", "Ambiance Iles celestes"),
+    "ambience_volcan": (2.00, [146.83, 220.0, 293.66], "ambience", "ambience", "Ambiance Monde volcanique"),
 }
 
 

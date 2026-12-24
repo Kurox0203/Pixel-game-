@@ -18,6 +18,10 @@ local PROTOTYPE = GameConfig.Prototype
 local DEFAULT_BIOME = "Foret"
 local SUPPORTED_BIOMES: { [string]: string } = {
 	Foret = PROTOTYPE.BiomeName,
+	Desert = "Désert de cristal",
+	RoyaumeGlace = "Royaume glacé",
+	IlesCelestes = "Îles célestes",
+	MondeVolcanique = "Monde volcanique",
 }
 
 local COUNTER_ATTRS: { [string]: string } = {
@@ -335,6 +339,10 @@ BoardingService.init = function(context)
 			return false, ConvoyRules.ERROR_BIOME_LOCKED
 		end
 
+		if expedition:setBiome(requested.biomeId) == false then
+			notify(player, "Ce biome n'est pas encore accessible en expédition.", "warn")
+			return false, ConvoyRules.ERROR_BIOME_UNAVAILABLE
+		end
 		emergencyRemaining = nil
 		stateFolder:SetAttribute("EmergencyCountdown", 0)
 		biomeId = requested.biomeId
@@ -437,7 +445,6 @@ BoardingService.init = function(context)
 
 	-- Departure board prompts: default departure (Forêt, open to all, 30 s boarding).
 	local departPrompt = world.departPrompt :: ProximityPrompt
-	local returnPrompt = world.returnPrompt :: ProximityPrompt
 	local departConnection = departPrompt.Triggered:Connect(function(player: Player)
 		api:requestDeparture(player, nil)
 	end)
@@ -449,10 +456,20 @@ BoardingService.init = function(context)
 		end)
 		table.insert(connections, joinConnection)
 	end
-	local returnConnection = returnPrompt.Triggered:Connect(function(player: Player)
-		onReturnTriggered(player)
-	end)
-	table.insert(connections, returnConnection)
+	-- Every island has its own ReturnBoard prompt; only the active island is visible/clickable.
+	if type(world.islands) == "table" then
+		for _, record in world.islands do
+			local returnConnection = record.returnPrompt.Triggered:Connect(function(player: Player)
+				onReturnTriggered(player)
+			end)
+			table.insert(connections, returnConnection)
+		end
+	else
+		local returnConnection = (world.returnPrompt :: ProximityPrompt).Triggered:Connect(function(player: Player)
+			onReturnTriggered(player)
+		end)
+		table.insert(connections, returnConnection)
+	end
 
 	table.insert(
 		connections,
@@ -625,6 +642,7 @@ BoardingService.init = function(context)
 			chiefKey = nil
 			biomeId = DEFAULT_BIOME
 			biomeName = SUPPORTED_BIOMES[DEFAULT_BIOME]
+			expedition:setBiome(DEFAULT_BIOME)
 			boardingRemaining = nil
 			emergencyRemaining = nil
 			stateFolder:SetAttribute("EmergencyCountdown", 0)

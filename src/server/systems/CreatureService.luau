@@ -1,9 +1,9 @@
 --!strict
--- Echo system (phase 5, Forêt): 10 procedural rigs (5 Forêt spawned, 5 Désert rigs inactive),
--- weighted spawns with chroma variants, bait (good 10 s curious / bad 30 s leaving), taming
--- with a 1.5 s prompt, bestiary discovery at 15 studs, per-player once (chroma separately),
--- respawn 60–90 s after a tame, legendary spawn gated by the Foret secret, party animation and
--- rarity/chroma VFX. Taming calls QuestService.onTamed (quest 3 "Un Écho à bord") and
+-- Echo system (all five biomes): 25 procedural rigs (5 per biome, each in its island Echoes
+-- folder), weighted spawns for the active island with chroma variants, bait (good 10 s curious /
+-- bad 30 s leaving), taming with a 1.5 s prompt, bestiary discovery at 15 studs, per-player once
+-- (chroma separately), respawn 60–90 s after a tame, legendary spawn gated by the biome secret,
+-- party animation and rarity/chroma VFX. Taming calls QuestService.onTamed (quest 3 "Un Écho à bord") and
 -- auto-assigns the Echo to the Exposition wagon when it is owned. All state is server-side.
 
 local Players = game:GetService("Players")
@@ -11,6 +11,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local CreatureDefs = require(ReplicatedStorage.Shared.Config.CreatureDefs)
+local BiomeDefs = require(ReplicatedStorage.Shared.Config.BiomeDefs)
 local TameRules = require(ReplicatedStorage.Shared.Game.TameRules)
 local ProgressionRules = require(ReplicatedStorage.Shared.Game.ProgressionRules)
 local BestiaryViewModel = require(ReplicatedStorage.Shared.Game.BestiaryViewModel)
@@ -34,6 +35,9 @@ local CreatureService: Lifecycle.System = {
 local BAIT_LABELS: { [string]: string } = {
 	AppatDeSylve = "Appât de Sylve",
 	AppatMineral = "Appât Minéral",
+	AppatDeGivre = "Appât Givré",
+	AppatDEther = "Appât d'Éther",
+	AppatDeBraise = "Appât de Braise",
 }
 
 local PARTY_SECONDS = 1.5
@@ -41,6 +45,7 @@ local SPAWNER_RADIUS = 120
 
 type Slot = {
 	def: any,
+	biomeId: string,
 	bundle: any,
 	index: number,
 	spawnCount: number,
@@ -60,10 +65,6 @@ type Slot = {
 	animTime: number,
 }
 
-local function isForPath(def: any): boolean
-	return def.biome == "Foret"
-end
-
 local function formatBait(baitId: string): string
 	return BAIT_LABELS[baitId] or baitId
 end
@@ -76,23 +77,23 @@ CreatureService.init = function(context)
 	local slots: { Slot } = {}
 	local bySpecies: { [string]: Slot } = {}
 
-	local existing = world.island:FindFirstChild("Echoes")
-	if existing ~= nil then
-		existing:Destroy()
+	local function activeBiomeId(): string
+		return world.activeBiomeId or "Foret"
 	end
-	local folder = Instance.new("Folder")
-	folder.Name = "Echoes"
-	folder.Parent = world.island
 
-	local bundles = CreatureBuilder.buildAll(folder)
-
-	-- Prompts are only attached to the 5 Forêt Echoes (the Désert rigs stay inactive until their
-	-- biome exists).
-	for _, def in CreatureDefs.ALL do
-		local bundle = bundles[def.id]
-		if bundle ~= nil then
-			local slot: any = nil
-			if isForPath(def) then
+	-- Build one Echoes folder per island with its 5 biome rigs and prompts.
+	for _, biomeId in BiomeDefs.IDS do
+		local record = world.islands[biomeId]
+		if record ~= nil then
+			local existing = record.island:FindFirstChild("Echoes")
+			if existing ~= nil then
+				existing:Destroy()
+			end
+			local folder = Instance.new("Folder")
+			folder.Name = "Echoes"
+			folder.Parent = record.island
+			for _, def in CreatureDefs.forBiome(biomeId) do
+				local bundle = CreatureBuilder.build(def, { parent = folder })
 				local root = bundle.root
 				local baitPrompt = Instance.new("ProximityPrompt")
 				baitPrompt.Name = "BaitPrompt"
@@ -115,8 +116,9 @@ CreatureService.init = function(context)
 				tamePrompt.Parent = root
 
 				local spawn = def.spawn or { x = 0, y = 0, z = 0 }
-				slot = {
+				local slot: Slot = {
 					def = def,
+					biomeId = biomeId,
 					bundle = bundle,
 					index = #slots + 1,
 					spawnCount = 0,
@@ -135,12 +137,10 @@ CreatureService.init = function(context)
 				table.insert(slots, slot)
 				bySpecies[def.id] = slot
 				bundle.model:SetAttribute("SpawnerActive", true)
-			else
-				bundle.model:SetAttribute("SpawnerActive", false)
+				bundle.model:SetAttribute("Active", false)
+				bundle.model:SetAttribute("State", "dormant")
+				CreatureBuilder.setVisible(bundle, false)
 			end
-			bundle.model:SetAttribute("Active", false)
-			bundle.model:SetAttribute("State", "dormant")
-			CreatureBuilder.setVisible(bundle, false)
 		end
 	end
 
@@ -185,10 +185,10 @@ CreatureService.init = function(context)
 		return false
 	end
 
-	local function secretSolved(): boolean
+	local function secretSolved(biomeId: string): boolean
 		for _, player in Players:GetPlayers() do
 			local profile = getProfile(player)
-			if profile ~= nil and type(profile.secrets) == "table" and profile.secrets.Foret == true then
+			if profile ~= nil and type(profile.secrets) == "table" and profile.secrets[biomeId] == true then
 				return true
 			end
 		end
@@ -290,6 +290,9 @@ CreatureService.init = function(context)
 	end)
 
 	local function onBaitTriggered(slot: Slot, player: Player)
+		if slot.biomeId ~= activeBiomeId() then
+			return
+		end
 		if not isExploring() then
 			notify(player, "Le convoi n'est pas encore arrivé sur l'île.", "info")
 			return
@@ -362,6 +365,9 @@ CreatureService.init = function(context)
 	end
 
 	local function onTameTriggered(slot: Slot, player: Player)
+		if slot.biomeId ~= activeBiomeId() then
+			return
+		end
 		if not isExploring() then
 			notify(player, "Le convoi n'est pas encore arrivé sur l'île.", "info")
 			return
@@ -591,7 +597,12 @@ CreatureService.init = function(context)
 	end
 
 	local function updateSlots(now: number)
+		local activeBiome = activeBiomeId()
 		for _, slot in slots do
+			if slot.active and slot.biomeId ~= activeBiome then
+				deactivate(slot, 0)
+				slot.respawnAt = 0
+			end
 			if slot.active then
 				if slot.state == "curious" and slot.curiousUntil ~= nil and now >= slot.curiousUntil then
 					slot.state = "idle"
@@ -607,10 +618,10 @@ CreatureService.init = function(context)
 					deactivate(slot, delay)
 					slot.bundle.model:SetAttribute("RespawnAt", now + delay)
 				end
-			elseif isExploring() then
+			elseif isExploring() and slot.biomeId == activeBiome then
 				-- Legendary only answers the biome secret invocation; spawners sleep when no
 				-- player is within 120 studs.
-				local legendaryLocked = slot.def.rarity == "Legendary" and not secretSolved()
+				local legendaryLocked = slot.def.rarity == "Legendary" and not secretSolved(slot.biomeId)
 				local playerNear = hasPlayerNear(slot.center, SPAWNER_RADIUS)
 				local timerReady = slot.respawnAt == nil or now >= slot.respawnAt
 				if not legendaryLocked and playerNear and timerReady then
@@ -668,7 +679,7 @@ CreatureService.init = function(context)
 		end)
 	)
 
-	logger.info("Creature system initialized", { rigs = #CreatureDefs.ALL, slots = #slots })
+	logger.info("Creature system initialized", { rigs = #CreatureDefs.ALL, slots = #slots, biomes = #BiomeDefs.IDS })
 end
 
 CreatureService.stop = function(context)

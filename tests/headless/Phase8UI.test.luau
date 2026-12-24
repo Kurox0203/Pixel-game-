@@ -410,10 +410,12 @@ return function(t)
 		t:equal(desertSide:FindFirstChild("ChooseButton"):GetAttribute("Disabled"), true)
 		t:equal(desertSide:FindFirstChild("ChooseButton"):GetAttribute("DisabledReason"), "locked")
 		t:isTrue(string.find(findNamed(body, "NodeCondition")[1].Text, "Noyau de Sylve", 1, true) ~= nil)
-		-- A locked biome without data echoes shows the placeholder preview.
+		-- Every biome now has its data: the locked RoyaumeGlace shows its 5 Echoes and its condition.
 		click(body:FindFirstChild("MapCanvas"):FindFirstChild("Node_RoyaumeGlace"))
 		body = bodyOf(screen)
-		t:equal(findNamed(body, "NodeEchoes")[1].Text, "Échos : 5 Échos")
+		t:isTrue(string.find(findNamed(body, "NodeEchoes")[1].Text, "Floconne", 1, true) ~= nil)
+		t:isTrue(string.find(findNamed(body, "NodeCondition")[1].Text, loc:t("item.NoyauDAmbre"), 1, true) ~= nil)
+		t:isTrue(string.find(findNamed(body, "NodeCondition")[1].Text, loc:t("item.BilletDeGivre"), 1, true) ~= nil)
 
 		-- Back to Foret: Choose sets the destination and notifies.
 		click(body:FindFirstChild("MapCanvas"):FindFirstChild("Node_Foret"))
@@ -434,7 +436,7 @@ return function(t)
 		t:isTrue(ctx.ownScreens.map.panel.Visible == false)
 		t:isTrue(ctx.ownScreens.departure.panel.Visible == true)
 
-		-- Unlocking a non-playable biome shows it unlocked/world-soon and lets the player choose it.
+		-- Unlocking a biome shows it unlocked and playable, and lets the player choose it.
 		mutate(s, function(profile)
 			profile.unlocks.biomes.Desert = true
 		end)
@@ -444,7 +446,7 @@ return function(t)
 		click(body:FindFirstChild("MapCanvas"):FindFirstChild("Node_Desert"))
 		body = bodyOf(screen)
 		t:isTrue(string.find(findNamed(body, "NodeStatus")[1].Text, loc:t("common.unlocked"), 1, true) ~= nil)
-		t:isTrue(string.find(findNamed(body, "NodeStatus")[1].Text, loc:t("map.worldSoon"), 1, true) ~= nil)
+		t:isTrue(string.find(findNamed(body, "NodeStatus")[1].Text, loc:t("map.worldAvailable"), 1, true) ~= nil)
 		t:isTrue(body:FindFirstChild("NodePanel"):FindFirstChild("ChooseButton"):GetAttribute("Disabled") == nil)
 		click(body:FindFirstChild("NodePanel"):FindFirstChild("ChooseButton"))
 		t:equal(ctx.destination, "Desert")

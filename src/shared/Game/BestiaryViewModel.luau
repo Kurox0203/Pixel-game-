@@ -64,8 +64,11 @@ local STATE_KEYS: { [string]: string } = {
 local BIOME_NAMES: { [string]: string } = {
 	Foret = "Forêt de Sylve",
 	Desert = "Désert de cristal",
+	RoyaumeGlace = "Royaume glacé",
+	IlesCelestes = "Îles célestes",
+	MondeVolcanique = "Monde volcanique",
 }
-local BIOME_ORDER = { "Foret", "Desert" }
+local BIOME_ORDER = { "Foret", "Desert", "RoyaumeGlace", "IlesCelestes", "MondeVolcanique" }
 local RARITY_LABELS: { [string]: string } = {
 	Common = "Commun",
 	Rare = "Rare",

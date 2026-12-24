@@ -54,7 +54,7 @@
       "sampleRate": 22050,
       "channels": 1,
       "bits": 16,
-      "peak": 0.5707,
+      "peak": 0.6064,
       "category": "world",
       "description": "Coup de maillet"
     },
@@ -230,9 +230,53 @@
       "sampleRate": 22050,
       "channels": 1,
       "bits": 16,
-      "peak": 0.2034,
+      "peak": 0.2037,
       "category": "ambience",
       "description": "Ambiance Foret"
+    },
+    {
+      "cue": "ambience_desert",
+      "file": "ambience_desert.wav",
+      "duration": 2.0,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.2015,
+      "category": "ambience",
+      "description": "Ambiance Desert"
+    },
+    {
+      "cue": "ambience_glace",
+      "file": "ambience_glace.wav",
+      "duration": 2.0,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.2005,
+      "category": "ambience",
+      "description": "Ambiance Royaume glace"
+    },
+    {
+      "cue": "ambience_celestes",
+      "file": "ambience_celestes.wav",
+      "duration": 2.0,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.2022,
+      "category": "ambience",
+      "description": "Ambiance Iles celestes"
+    },
+    {
+      "cue": "ambience_volcan",
+      "file": "ambience_volcan.wav",
+      "duration": 2.0,
+      "sampleRate": 22050,
+      "channels": 1,
+      "bits": 16,
+      "peak": 0.193,
+      "category": "ambience",
+      "description": "Ambiance Monde volcanique"
     }
   ]
 }

@@ -21,9 +21,12 @@ procéduraux, endurance 8 joueurs 1 h simulée, pannes DataStore, `BindToClose`,
 de session, audit d'exploits et test de fuite de connexions, `validate-content` et
 `audit-assets` à jour (voir [PHASE9_ROBUSTESSE.md](PHASE9_ROBUSTESSE.md)). Restent bloqués sans
 PC/Studio : profilage MicroProfiler et onglet Performance, mesures CPU/mémoire mobile, 3 passes
-de QA, mobile réel, validation visuelle. Les **biomes 2–5** restent des données (déblocages,
-recettes, bestiaire, simulation T0 → T5) sans île jouable ni expédition réelle : ils feront
-l'objet d'un tour dédié. La phase 10 (publication) n'est pas commencée.
+de QA, mobile réel, validation visuelle. Les **biomes 2 à 5** (Désert de cristal, Royaume
+glacé, Îles célestes, Monde volcanique) sont jouables : îles 160 × 160, kits de décor, 4
+ressources et 2 coffres par biome, 3 activateurs et secret par biome, événement ×2, ambiance et
+sons, 15 nouveaux Échos (25 au total), cloches et ponts de nuages des Îles célestes, carte à 5
+nœuds jouables et bestiaire 25/25 (voir [BIOMES_2_5.md](BIOMES_2_5.md)). La phase 10
+(publication) n'est pas commencée.
 
 ## Sommaire
 
@@ -49,6 +52,7 @@ l'objet d'un tour dédié. La phase 10 (publication) n'est pas commencée.
 | [Phase 7 — multijoueur, convoi et social](PHASE7_MULTIPLAYER.md) | 8 quais, tableau des départs, embarquement 30 s/immédiat, bonus +5 %/passager plafonné +25 %, droits, compteurs coopératifs, émotes, cœurs, invitations, RemoteGuard final, tests |
 | [Phase 8 — interface finale](PHASE8_UI.md) | Thème, composants, 7 nouveaux écrans + 4 historiques intégrés, HUD, notifications, UIService, réglages FR/EN persistants, boutique, départs, butin automatique, 45 icônes SVG + logo + carte, tests matrice 4 profils |
 | [Phase 9 — optimisation et robustesse](PHASE9_ROBUSTESSE.md) | Streaming et budgets, textures § 7, endurance 8 joueurs, pannes DataStore, reprise de verrou, audit d'exploits et fuites, validate-content, audit-assets |
+| [Biomes 2 à 5](BIOMES_2_5.md) | Désert, Royaume glacé, Îles célestes, Monde volcanique : plans, kits, ressources, secrets, événements, butins, Échos, cloches, ambiances, tests |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)

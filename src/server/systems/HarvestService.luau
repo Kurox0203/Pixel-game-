@@ -1,7 +1,8 @@
 --!strict
 -- Harvest system: leaderstats (Éclats, Coffres), resource nodes with a hit budget and the two
--- Forêt chests (path + hidden), each opening once per player per expedition with LootRules loot.
--- Every trigger is validated on the server.
+-- chests of each biome island (path + hidden), each opening once per player per expedition with
+-- LootRules loot selected by biome. Every trigger is validated on the server and only the active
+-- island responds.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -77,12 +78,23 @@ HarvestService.init = function(context)
 		end)
 	)
 
-	local remainingHits: { number } = {}
+	local remainingHits: { [string]: { number } } = {}
 	local chestOpenedBy: { [string]: { [Player]: boolean } } = {}
-	for _, chest in world.chests do
-		chestOpenedBy[chest.id] = {}
-	end
 	local depletedColor = Color3.fromRGB(96, 96, 96)
+
+	local function isActiveBiome(biomeId: string): boolean
+		return world.activeBiomeId == biomeId
+	end
+
+	for biomeId, record in world.islands do
+		remainingHits[biomeId] = {}
+		for index, node in record.nodes do
+			remainingHits[biomeId][index] = node.maxHits
+		end
+		for _, chest in record.chests do
+			chestOpenedBy[biomeId .. ":" .. chest.id] = {}
+		end
+	end
 
 	local function isExploring(): boolean
 		local expedition = context.expedition
@@ -116,18 +128,23 @@ HarvestService.init = function(context)
 	end
 
 	local function resetNodes()
-		for index, node in world.nodes do
-			remainingHits[index] = node.maxHits
-			node.part.Color = node.color
-			node.part:SetAttribute("HitsLeft", node.maxHits)
-			node.prompt.Enabled = true
+		for biomeId, record in world.islands do
+			local hits = remainingHits[biomeId]
+			for index, node in record.nodes do
+				hits[index] = node.maxHits
+				node.part.Color = node.color
+				node.part:SetAttribute("HitsLeft", node.maxHits)
+				node.prompt.Enabled = isActiveBiome(biomeId)
+			end
 		end
 	end
 
 	local function reset()
 		resetNodes()
-		for _, chest in world.chests do
-			chestOpenedBy[chest.id] = {}
+		for biomeId, record in world.islands do
+			for _, chest in record.chests do
+				chestOpenedBy[biomeId .. ":" .. chest.id] = {}
+			end
 		end
 	end
 
@@ -149,8 +166,12 @@ HarvestService.init = function(context)
 		return ok == true
 	end
 
-	local function onNodeTriggered(index: number, player: Player)
-		local node = world.nodes[index]
+	local function onNodeTriggered(biomeId: string, index: number, player: Player)
+		if not isActiveBiome(biomeId) then
+			return
+		end
+		local record = world.islands[biomeId]
+		local node = if record ~= nil then record.nodes[index] else nil
 		if node == nil then
 			return
 		end
@@ -166,12 +187,13 @@ HarvestService.init = function(context)
 			logger.warn("Rejected node trigger: player too far", { player = player.Name, node = node.part.Name })
 			return
 		end
-		local remaining = remainingHits[index] or 0
+		local hits = remainingHits[biomeId]
+		local remaining = hits[index] or 0
 		if remaining <= 0 then
 			return
 		end
 		remaining -= 1
-		remainingHits[index] = remaining
+		hits[index] = remaining
 		node.part:SetAttribute("HitsLeft", remaining)
 		local progress = 1 - remaining / node.maxHits
 		node.part.Color = node.color:Lerp(depletedColor, progress)
@@ -236,8 +258,12 @@ HarvestService.init = function(context)
 		end
 	end
 
-	local function onChestTriggered(chestIndex: number, player: Player)
-		local chest = world.chests[chestIndex]
+	local function onChestTriggered(biomeId: string, chestIndex: number, player: Player)
+		if not isActiveBiome(biomeId) then
+			return
+		end
+		local record = world.islands[biomeId]
+		local chest = if record ~= nil then record.chests[chestIndex] else nil
 		if chest == nil then
 			return
 		end
@@ -253,10 +279,11 @@ HarvestService.init = function(context)
 			logger.warn("Rejected chest trigger: player too far", { player = player.Name, chest = chest.id })
 			return
 		end
-		local opened = chestOpenedBy[chest.id]
+		local openedKey = biomeId .. ":" .. chest.id
+		local opened = chestOpenedBy[openedKey]
 		if opened == nil then
 			opened = {}
-			chestOpenedBy[chest.id] = opened
+			chestOpenedBy[openedKey] = opened
 		end
 		if opened[player] then
 			guard:notify(player, { text = "Coffre déjà ouvert pour cette expédition.", kind = "warn" })
@@ -270,41 +297,66 @@ HarvestService.init = function(context)
 			audio:playFor(player, "chest")
 		end
 
+		local config = LootRules.config(biomeId)
 		local stats = activeTrainStats()
 		local lootResult: any = nil
 		local chestProgression: any = nil
 		mutateProfile(player, function(profile)
 			local chestCount = tonumber(profile.stats.chests) or 0
 			local seed = player.UserId * 31 + chestIndex * 977 + chestCount * 13
+			local blueprintKey = if chest.kind == "hidden"
+				then (config.hiddenBlueprint or config.pathBlueprint)
+				else (config.pathBlueprint or config.hiddenBlueprint)
+			local seedKey = if chest.kind == "hidden"
+				then (config.hiddenSeed or config.pathSeed)
+				else (config.pathSeed or config.hiddenSeed)
+			local hasBlueprint = blueprintKey ~= nil
+				and type(profile.items.blueprints) == "table"
+				and profile.items.blueprints[blueprintKey] == true
+			local hasSeed = seedKey ~= nil
+				and type(profile.items.seeds) == "table"
+				and profile.items.seeds[seedKey] == true
 			local loot = LootRules.roll(chest.kind, seed, {
-				hasBlueprint = profile.items.blueprints[LootRules.FOREST_BLUEPRINT] == true,
-				hasSeed = profile.items.seeds[LootRules.FOREST_SEED] == true,
-			})
+				hasBlueprint = hasBlueprint,
+				hasSeed = hasSeed,
+			}, biomeId)
 			local parts: { string } = {}
 			local lostTotal = 0
-			for resourceId, label in LootRules.RESOURCE_NAMES do
+			for _, resourceId in config.common do
 				local amount = loot.resources[resourceId]
 				if type(amount) == "number" and amount > 0 then
 					local cargo = HarvestRules.addToCargo(profile, resourceId, amount, stats.cargoCapacity)
 					if cargo.added > 0 then
-						table.insert(parts, string.format("%s +%d", label, cargo.added))
+						table.insert(
+							parts,
+							string.format("%s +%d", LootRules.RESOURCE_NAMES[resourceId] or resourceId, cargo.added)
+						)
 					end
 					lostTotal += cargo.lost
 				end
 			end
+			local rareAmount = loot.resources[config.rare]
+			if type(rareAmount) == "number" and rareAmount > 0 then
+				local cargo = HarvestRules.addToCargo(profile, config.rare, rareAmount, stats.cargoCapacity)
+				if cargo.added > 0 then
+					table.insert(
+						parts,
+						string.format("%s +%d", LootRules.RESOURCE_NAMES[config.rare] or config.rare, cargo.added)
+					)
+				end
+				lostTotal += cargo.lost
+			end
 			if loot.blueprint ~= nil then
 				profile.items.blueprints[loot.blueprint] = true
-				table.insert(parts, "Plan du Wagon Stockage")
+				table.insert(parts, LootRules.BLUEPRINT_NAMES[loot.blueprint] or ("Plan " .. loot.blueprint))
 			end
 			if loot.seedItem ~= nil then
 				profile.items.seeds[loot.seedItem] = true
-				table.insert(parts, "Graine de Sylve")
+				table.insert(parts, LootRules.SEED_NAMES[loot.seedItem] or loot.seedItem)
 			end
 			if loot.baits > 0 then
-				profile.items.baits[LootRules.FOREST_BAIT_ID] = (
-					tonumber(profile.items.baits[LootRules.FOREST_BAIT_ID]) or 0
-				) + loot.baits
-				table.insert(parts, string.format("Appât de Sylve ×%d", loot.baits))
+				profile.items.baits[config.baitId] = (tonumber(profile.items.baits[config.baitId]) or 0) + loot.baits
+				table.insert(parts, string.format("%s ×%d", config.baitName, loot.baits))
 			end
 			profile.stats.chests = chestCount + 1
 			chestProgression = ProgressionRules.applyXp(profile, 30, "chest")
@@ -330,24 +382,31 @@ HarvestService.init = function(context)
 		if quest ~= nil then
 			quest.onChestOpened(player, chest.id)
 		end
-		logger.info("Chest opened", { player = player.Name, chest = chest.id, hidden = chest.hidden })
+		logger.info("Chest opened", {
+			player = player.Name,
+			biome = biomeId,
+			chest = chest.id,
+			hidden = chest.hidden,
+		})
 	end
 
-	for index, node in world.nodes do
-		table.insert(
-			connections,
-			node.prompt.Triggered:Connect(function(player: Player)
-				onNodeTriggered(index, player)
-			end)
-		)
-	end
-	for index, chest in world.chests do
-		table.insert(
-			connections,
-			chest.prompt.Triggered:Connect(function(player: Player)
-				onChestTriggered(index, player)
-			end)
-		)
+	for biomeId, record in world.islands do
+		for index, node in record.nodes do
+			table.insert(
+				connections,
+				node.prompt.Triggered:Connect(function(player: Player)
+					onNodeTriggered(biomeId, index, player)
+				end)
+			)
+		end
+		for index, chest in record.chests do
+			table.insert(
+				connections,
+				chest.prompt.Triggered:Connect(function(player: Player)
+					onChestTriggered(biomeId, index, player)
+				end)
+			)
+		end
 	end
 
 	reset()
@@ -356,7 +415,11 @@ HarvestService.init = function(context)
 	context.harvest = api
 
 	context.harvestConnections = connections
-	logger.info("Harvest system initialized", { nodes = #world.nodes, chests = #world.chests })
+	local biomeCount = 0
+	for _ in world.islands do
+		biomeCount += 1
+	end
+	logger.info("Harvest system initialized", { biomes = biomeCount, chestsPerBiome = 2 })
 end
 
 HarvestService.stop = function(context)

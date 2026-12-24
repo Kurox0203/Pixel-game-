@@ -1,14 +1,18 @@
 --!strict
--- Builds the gray-box world of the phase 1 prototype: station, dock, island, resource nodes,
--- chest and departure/return boards. All parts are anchored and use flat placeholder colors.
+-- Builds the world: station, quays, and the five biome islands (Forêt + biomes 2 to 5).
+-- Only one island is active at a time (same center coordinates); inactive islands are hidden
+-- (Transparency 1, no collision/query, prompts disabled, Echoes untouched) and swapped by
+-- world.setBiome(biomeId). The Forêt island keeps its original name "Island" and layout so
+-- phase 1–9 tests and hooks keep working.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local BiomeDefs = require(ReplicatedStorage.Shared.Config.BiomeDefs)
+local BiomeSecrets = require(ReplicatedStorage.Shared.Game.BiomeSecrets)
 local ForestKit = require(script.Parent.ForestKit)
+local BiomeKit = require(script.Parent.BiomeKit)
 
 local PROTOTYPE = GameConfig.Prototype
-local FOREST = BiomeDefs.Foret
 
 export type NodeHandle = {
 	part: BasePart,
@@ -35,12 +39,41 @@ export type TotemHandle = {
 	prompt: ProximityPrompt,
 }
 
+export type ExtraHandle = {
+	kind: string,
+	index: number,
+	name: string,
+	part: BasePart,
+	prompt: ProximityPrompt,
+}
+
+export type IslandRecord = {
+	island: Model,
+	def: BiomeDefs.BiomeDef,
+	returnPart: BasePart,
+	returnPrompt: ProximityPrompt,
+	nodes: { NodeHandle },
+	chest: ChestHandle,
+	chests: { ChestHandle },
+	totems: { TotemHandle },
+	extras: { ExtraHandle },
+	cloudBridges: { BasePart },
+	vault: BasePart,
+	guardian: BasePart,
+	moussarbre: BasePart,
+	kit: Model,
+}
+
 export type World = {
 	model: Folder,
 	station: Model,
 	quay: Model,
 	quays: { Model },
 	island: Model,
+	islands: { [string]: IslandRecord },
+	activeBiomeId: string,
+	biome: BiomeDefs.BiomeDef,
+	setBiome: (self: World, biomeId: string) -> boolean,
 	spawn: SpawnLocation,
 	departPart: BasePart,
 	departPrompt: ProximityPrompt,
@@ -52,35 +85,116 @@ export type World = {
 	chest: ChestHandle,
 	chests: { ChestHandle },
 	totems: { TotemHandle },
+	extras: { ExtraHandle },
 	vault: BasePart,
 	moussarbre: BasePart,
 	kit: Model,
+}
+
+type Palette = {
+	lowA: Color3,
+	lowB: Color3,
+	high: Color3,
+	high2: Color3,
+	dock: Color3,
+	water: Color3,
+	totemIdle: Color3,
+	totemActive: Color3,
+	vaultClosed: Color3,
+	vaultOpen: Color3,
+	guardian: Color3,
+	cloudBridge: Color3,
 }
 
 local IslandBuilder = {}
 
 local COLORS = {
 	platform = Color3.fromRGB(150, 154, 162),
-	grassA = Color3.fromRGB(96, 168, 92),
-	grassB = Color3.fromRGB(86, 154, 84),
-	dock = Color3.fromRGB(168, 140, 104),
 	board = Color3.fromRGB(232, 106, 74),
 	chest = Color3.fromRGB(235, 190, 70),
-	depleted = Color3.fromRGB(120, 120, 120),
 	quayDeck = Color3.fromRGB(172, 142, 104),
 	quayEdge = Color3.fromRGB(232, 106, 74),
 	quayWood = Color3.fromRGB(168, 130, 90),
 	quayMetal = Color3.fromRGB(70, 76, 88),
 	lamp = Color3.fromRGB(255, 220, 150),
 	cream = Color3.fromRGB(248, 240, 224),
-	grassHigh = Color3.fromRGB(76, 146, 84),
-	rock = Color3.fromRGB(140, 148, 132),
-	water = Color3.fromRGB(88, 190, 200),
 	chestHidden = Color3.fromRGB(184, 150, 232),
-	totemIdle = Color3.fromRGB(96, 124, 104),
-	vaultClosed = Color3.fromRGB(72, 84, 78),
-	moussarbre = Color3.fromRGB(86, 150, 90),
 }
+
+local PALETTES: { [string]: Palette } = {
+	Foret = {
+		lowA = Color3.fromRGB(96, 168, 92),
+		lowB = Color3.fromRGB(86, 154, 84),
+		high = Color3.fromRGB(76, 146, 84),
+		high2 = Color3.fromRGB(140, 148, 132),
+		dock = Color3.fromRGB(168, 140, 104),
+		water = Color3.fromRGB(88, 190, 200),
+		totemIdle = Color3.fromRGB(96, 124, 104),
+		totemActive = Color3.fromRGB(120, 230, 200),
+		vaultClosed = Color3.fromRGB(72, 84, 78),
+		vaultOpen = Color3.fromRGB(240, 200, 90),
+		guardian = Color3.fromRGB(86, 150, 90),
+		cloudBridge = Color3.fromRGB(250, 244, 252),
+	},
+	Desert = {
+		lowA = Color3.fromRGB(236, 208, 146),
+		lowB = Color3.fromRGB(224, 192, 128),
+		high = Color3.fromRGB(212, 174, 106),
+		high2 = Color3.fromRGB(190, 140, 86),
+		dock = Color3.fromRGB(206, 166, 110),
+		water = Color3.fromRGB(104, 222, 228),
+		totemIdle = Color3.fromRGB(90, 138, 148),
+		totemActive = Color3.fromRGB(255, 214, 120),
+		vaultClosed = Color3.fromRGB(92, 76, 64),
+		vaultOpen = Color3.fromRGB(255, 204, 96),
+		guardian = Color3.fromRGB(240, 190, 84),
+		cloudBridge = Color3.fromRGB(250, 244, 252),
+	},
+	RoyaumeGlace = {
+		lowA = Color3.fromRGB(228, 240, 250),
+		lowB = Color3.fromRGB(212, 230, 244),
+		high = Color3.fromRGB(186, 214, 240),
+		high2 = Color3.fromRGB(144, 178, 214),
+		dock = Color3.fromRGB(170, 196, 220),
+		water = Color3.fromRGB(132, 224, 246),
+		totemIdle = Color3.fromRGB(128, 150, 186),
+		totemActive = Color3.fromRGB(160, 236, 220),
+		vaultClosed = Color3.fromRGB(78, 98, 128),
+		vaultOpen = Color3.fromRGB(170, 240, 230),
+		guardian = Color3.fromRGB(196, 230, 246),
+		cloudBridge = Color3.fromRGB(250, 244, 252),
+	},
+	IlesCelestes = {
+		lowA = Color3.fromRGB(228, 240, 252),
+		lowB = Color3.fromRGB(218, 232, 250),
+		high = Color3.fromRGB(244, 228, 244),
+		high2 = Color3.fromRGB(190, 196, 228),
+		dock = Color3.fromRGB(224, 208, 190),
+		water = Color3.fromRGB(206, 238, 255),
+		totemIdle = Color3.fromRGB(150, 168, 200),
+		totemActive = Color3.fromRGB(255, 232, 150),
+		vaultClosed = Color3.fromRGB(104, 112, 146),
+		vaultOpen = Color3.fromRGB(255, 226, 138),
+		guardian = Color3.fromRGB(252, 242, 222),
+		cloudBridge = Color3.fromRGB(250, 228, 242),
+	},
+	MondeVolcanique = {
+		lowA = Color3.fromRGB(74, 66, 74),
+		lowB = Color3.fromRGB(64, 58, 68),
+		high = Color3.fromRGB(96, 82, 84),
+		high2 = Color3.fromRGB(54, 48, 58),
+		dock = Color3.fromRGB(110, 88, 82),
+		water = Color3.fromRGB(250, 130, 52),
+		totemIdle = Color3.fromRGB(100, 78, 72),
+		totemActive = Color3.fromRGB(255, 144, 60),
+		vaultClosed = Color3.fromRGB(44, 38, 46),
+		vaultOpen = Color3.fromRGB(255, 158, 68),
+		guardian = Color3.fromRGB(92, 68, 64),
+		cloudBridge = Color3.fromRGB(250, 244, 252),
+	},
+}
+
+IslandBuilder.PALETTES = PALETTES
 
 local function colorFromList(rgb: { number }): Color3
 	return Color3.fromRGB(rgb[1], rgb[2], rgb[3])
@@ -124,18 +238,13 @@ local function buildQuay(parent: Instance): Model
 	quay:SetAttribute("Length", 70)
 	quay:SetAttribute("TopY", 5.02)
 
-	-- Wooden deck along the train side (x from 4 to 13), top at y = 5.02 so it never z-fights the
-	-- platform (top y = 5) and stays flush with the train floor.
 	newPart("QuayDeck", Vector3.new(9, 0.6, 70), CFrame.new(8.5, 4.72, -25), COLORS.quayDeck, quay)
-	-- Coral safety strip on the train side.
 	newPart("QuayEdge", Vector3.new(0.5, 0.3, 70), CFrame.new(4.25, 5.17, -25), COLORS.quayEdge, quay)
 
-	-- Flag pole with the (future player name) fanion and the quay number board.
 	newPart("QuayFlagPole", Vector3.new(0.4, 8, 0.4), CFrame.new(15.2, 9, -42), COLORS.quayMetal, quay)
 	newPart("QuayFlag", Vector3.new(2.6, 1.8, 0.2), CFrame.new(16.75, 11.9, -42), COLORS.quayEdge, quay)
 	newPart("QuayNumberBoard", Vector3.new(2.4, 1.6, 0.2), CFrame.new(15.2, 8.4, -41.7), COLORS.cream, quay)
 
-	-- Two lamp posts and a bench.
 	for _, z in { -8, -52 } do
 		local suffix = if z == -8 then "1" else "2"
 		newPart("QuayLampPost_" .. suffix, Vector3.new(0.4, 7.4, 0.4), CFrame.new(13.6, 8.7, z), COLORS.quayMetal, quay)
@@ -150,7 +259,6 @@ local function buildQuay(parent: Instance): Model
 	return quay
 end
 
--- Compact station-module quay used for quays 2 to 8 (quay 1 keeps the detailed phase 2 model).
 local function buildModuleQuay(parent: Instance, number: number): Model
 	local quay = Instance.new("Model")
 	quay.Name = "Quay_" .. tostring(number)
@@ -189,7 +297,6 @@ local function buildStation(
 	local station = Instance.new("Model")
 	station.Name = "Station"
 
-	-- Platform top at y = 5, flush with the train floor and the island surface.
 	newPart("Platform", Vector3.new(40, 5, 70), CFrame.new(0, 2.5, -25), COLORS.platform, station)
 
 	local spawn = Instance.new("SpawnLocation")
@@ -220,10 +327,8 @@ local function buildStation(
 	return station, spawn, board, prompt, joinPrompt, quay, quays
 end
 
--- Hand-designed Forêt island: 160 x 160 stud voxel terrain from BiomeDefs.Foret.island.
--- Each grid column is one block whose height comes from the plan level (0, 1 or 2).
-local function buildTerrain(island: Model)
-	local plan = FOREST.island
+local function buildTerrain(island: Model, def: BiomeDefs.BiomeDef, palette: Palette)
+	local plan = def.island
 	local originX = plan.center.x - plan.width / 2
 	local originZ = plan.center.z - plan.depth / 2
 	local levels: { [string]: number } = { ["."] = 0, ["1"] = 1, ["2"] = 2 }
@@ -237,11 +342,11 @@ local function buildTerrain(island: Model)
 			local height = plan.levelHeight * (level + 1)
 			local color: Color3
 			if level == 0 then
-				color = if (row + column) % 2 == 0 then COLORS.grassA else COLORS.grassB
+				color = if (row + column) % 2 == 0 then palette.lowA else palette.lowB
 			elseif level == 1 then
-				color = COLORS.grassHigh
+				color = palette.high
 			else
-				color = COLORS.rock
+				color = palette.high2
 			end
 			local cube = newPart(
 				string.format("Ground_%d_%d", column - 1, row - 1),
@@ -255,90 +360,93 @@ local function buildTerrain(island: Model)
 	end
 end
 
-local function buildIsland(parent: Instance): (
-	Model,
-	BasePart,
-	ProximityPrompt,
-	{ NodeHandle },
-	ChestHandle,
-	{ ChestHandle },
-	{ TotemHandle },
-	BasePart,
-	BasePart,
-	Model
-)
+local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRecord
+	local palette = PALETTES[def.id] or PALETTES.Foret
+	local secret = BiomeSecrets.get(def.id) :: any
 	local island = Instance.new("Model")
-	island.Name = "Island"
-	island:SetAttribute("BiomeId", FOREST.id)
-	island:SetAttribute("BiomeName", FOREST.name)
-	island:SetAttribute("Width", FOREST.island.width)
-	island:SetAttribute("Depth", FOREST.island.depth)
-	island:SetAttribute("Grid", FOREST.island.grid)
-	island:SetAttribute("Cell", FOREST.island.cell)
+	island.Name = if def.id == "Foret" then "Island" else "Island_" .. def.id
+	island:SetAttribute("BiomeId", def.id)
+	island:SetAttribute("BiomeName", def.name)
+	island:SetAttribute("Width", def.island.width)
+	island:SetAttribute("Depth", def.island.depth)
+	island:SetAttribute("Grid", def.island.grid)
+	island:SetAttribute("Cell", def.island.cell)
+	island:SetAttribute("Active", def.id == "Foret")
 
-	buildTerrain(island)
+	buildTerrain(island, def, palette)
 
-	-- Dock between the rail end and the island (top at y = 5).
-	newPart("Dock", Vector3.new(8, 4, 60), CFrame.new(FOREST.dock.x, FOREST.dock.y, FOREST.dock.z), COLORS.dock, island)
+	newPart("Dock", Vector3.new(8, 4, 60), CFrame.new(def.dock.x, def.dock.y, def.dock.z), palette.dock, island)
 
-	-- Luminous stream along the east side of the clearing.
-	local streamFrom = FOREST.stream.from
-	local streamTo = FOREST.stream.to
+	local streamFrom = def.stream.from
+	local streamTo = def.stream.to
 	local streamLength = streamTo.z - streamFrom.z
 	local stream = newPart(
 		"Stream",
 		Vector3.new(6, 0.12, streamLength),
 		CFrame.new(streamFrom.x, streamFrom.y + 0.06, (streamFrom.z + streamTo.z) / 2),
-		COLORS.water,
+		palette.water,
 		island
 	)
 	stream.Transparency = 0.25
 	stream.CanCollide = false
 	stream.Locked = true
 
+	if def.id ~= "Foret" then
+		local waterfall = newPart(
+			"Waterfall",
+			Vector3.new(6, 7, 0.8),
+			CFrame.new(def.waterfall.x, def.waterfall.y, def.waterfall.z),
+			palette.water,
+			island
+		)
+		waterfall.Transparency = 0.35
+		waterfall.CanCollide = false
+		waterfall.Locked = true
+	end
+
 	local nodes: { NodeHandle } = {}
-	for _, def in FOREST.resources do
-		local color = colorFromList(def.color)
+	for _, nodeDef in def.resources do
+		local color = colorFromList(nodeDef.color)
 		local nodePart = newPart(
-			def.nodeName,
+			nodeDef.nodeName,
 			Vector3.new(4, 4, 4),
-			CFrame.new(def.position.x, def.position.y, def.position.z),
+			CFrame.new(nodeDef.position.x, nodeDef.position.y, nodeDef.position.z),
 			color,
 			island
 		)
 		nodePart:SetAttribute("HitsLeft", PROTOTYPE.NodeMaxHits)
-		nodePart:SetAttribute("ResourceId", def.id)
-		nodePart:SetAttribute("Rare", def.rare)
-		local prompt = newPrompt(nodePart, "Récolter", def.name, PROTOTYPE.HarvestHoldSeconds, 8)
+		nodePart:SetAttribute("ResourceId", nodeDef.id)
+		nodePart:SetAttribute("Rare", nodeDef.rare)
+		local prompt = newPrompt(nodePart, "Récolter", nodeDef.name, PROTOTYPE.HarvestHoldSeconds, 8)
 		local node: NodeHandle = {
 			part = nodePart,
 			prompt = prompt,
-			resourceName = def.name,
-			resourceId = def.id,
+			resourceName = nodeDef.name,
+			resourceId = nodeDef.id,
 			maxHits = PROTOTYPE.NodeMaxHits,
 			color = color,
-			rare = def.rare == true,
+			rare = nodeDef.rare == true,
 		}
 		table.insert(nodes, node)
 	end
 
 	local chests: { ChestHandle } = {}
-	for _, def in FOREST.chests do
+	for _, chestDef in def.chests do
 		local chestPart = newPart(
-			def.id,
+			chestDef.id,
 			Vector3.new(4, 3, 2),
-			CFrame.new(def.position.x, def.position.y, def.position.z),
-			if def.hidden then COLORS.chestHidden else COLORS.chest,
+			CFrame.new(chestDef.position.x, chestDef.position.y, chestDef.position.z),
+			if chestDef.hidden then COLORS.chestHidden else COLORS.chest,
 			island
 		)
-		chestPart:SetAttribute("Kind", def.kind)
-		chestPart:SetAttribute("Hidden", def.hidden)
-		local chestPrompt = newPrompt(chestPart, "Ouvrir", def.name, 0.5, 8)
+		chestPart:SetAttribute("Kind", chestDef.kind)
+		chestPart:SetAttribute("Hidden", chestDef.hidden)
+		local chestPrompt = newPrompt(chestPart, "Ouvrir", chestDef.name, 0.5, 8)
 		local handle: ChestHandle = {
-			id = def.id,
-			kind = def.kind,
-			name = def.name,
-			hidden = def.hidden,
+			id = chestDef.id,
+			kind = chestDef.kind,
+			name = chestDef.name,
+			hidden = chestDef.hidden,
 			part = chestPart,
 			prompt = chestPrompt,
 		}
@@ -348,57 +456,201 @@ local function buildIsland(parent: Instance): (
 	local returnBoard = newPart(
 		"ReturnBoard",
 		Vector3.new(3, 4, 0.5),
-		CFrame.new(FOREST.returnBoard.x, FOREST.returnBoard.y, FOREST.returnBoard.z),
+		CFrame.new(def.returnBoard.x, def.returnBoard.y, def.returnBoard.z),
 		COLORS.board,
 		island
 	)
 	local returnPrompt = newPrompt(returnBoard, "Rentrer à la gare", "Tableau de retour", 1, 10)
 
-	-- Secret of the Sylve: 3 totems, the Vault and Moussarbre (hidden until solved).
+	-- Biome secret: 3 activators, the Vault and the guardian (hidden until solved).
 	local totems: { TotemHandle } = {}
-	for _, def in FOREST.totems do
+	for _, totemDef in def.totems do
 		local totemPart = newPart(
-			def.partName,
+			totemDef.partName,
 			Vector3.new(2, 5, 2),
-			CFrame.new(def.position.x, def.position.y, def.position.z),
-			COLORS.totemIdle,
+			CFrame.new(totemDef.position.x, totemDef.position.y, totemDef.position.z),
+			palette.totemIdle,
 			island
 		)
-		totemPart:SetAttribute("TotemIndex", def.index)
+		totemPart:SetAttribute("TotemIndex", totemDef.index)
 		totemPart:SetAttribute("Activated", false)
-		local totemPrompt = newPrompt(totemPart, "Activer", string.format("Totem de la Sylve %d/3", def.index), 1, 8)
-		local handle: TotemHandle = { index = def.index, part = totemPart, prompt = totemPrompt }
+		local totemPrompt = newPrompt(
+			totemPart,
+			"Activer",
+			string.format("%s %d/%d", secret.promptName, totemDef.index, #def.totems),
+			1,
+			8
+		)
+		local handle: TotemHandle = { index = totemDef.index, part = totemPart, prompt = totemPrompt }
 		table.insert(totems, handle)
+	end
+
+	local extras: { ExtraHandle } = {}
+	local extraDef = def.extraMechanism
+	if extraDef ~= nil then
+		for index = 1, #extraDef.partNames do
+			local position = extraDef.positions[index]
+			if position ~= nil then
+				local part = newPart(
+					extraDef.partNames[index],
+					Vector3.new(2, 3, 2),
+					CFrame.new(position.x, position.y, position.z),
+					palette.totemIdle,
+					island
+				)
+				part:SetAttribute("ExtraKind", extraDef.kind)
+				part:SetAttribute("ExtraIndex", index)
+				part:SetAttribute("Activated", false)
+				local prompt = newPrompt(
+					part,
+					if extraDef.kind == "Cloche" then "Faire sonner" else "Activer",
+					string.format("%s %d/%d", extraDef.promptName, index, #extraDef.partNames),
+					0.6,
+					8
+				)
+				table.insert(extras, {
+					kind = extraDef.kind,
+					index = index,
+					name = extraDef.partNames[index],
+					part = part,
+					prompt = prompt,
+				})
+			end
+		end
+	end
+
+	local cloudBridges: { BasePart } = {}
+	if def.id == "IlesCelestes" then
+		for index = 1, 3 do
+			local bridge = newPart(
+				"CloudBridge_" .. index,
+				Vector3.new(4, 0.6, 8),
+				CFrame.new(108, 5, 596 + (index - 1) * 8),
+				palette.cloudBridge,
+				island
+			)
+			bridge.Transparency = 1
+			bridge.CanCollide = false
+			bridge.CanQuery = false
+			bridge:SetAttribute("Appeared", false)
+			table.insert(cloudBridges, bridge)
+		end
 	end
 
 	local vault = newPart(
 		"Vault",
 		Vector3.new(5, 4, 2),
-		CFrame.new(FOREST.vault.x, FOREST.vault.y, FOREST.vault.z),
-		COLORS.vaultClosed,
+		CFrame.new(def.vault.x, def.vault.y, def.vault.z),
+		palette.vaultClosed,
 		island
 	)
 	vault:SetAttribute("Open", false)
 
-	local moussarbre = newPart(
-		"Moussarbre",
+	local guardianName = if def.id == "Foret" then "Moussarbre" else "Guardian"
+	local guardian = newPart(
+		guardianName,
 		Vector3.new(4, 6, 4),
-		CFrame.new(FOREST.moussarbre.x, FOREST.moussarbre.y, FOREST.moussarbre.z),
-		COLORS.moussarbre,
+		CFrame.new(def.moussarbre.x, def.moussarbre.y, def.moussarbre.z),
+		palette.guardian,
 		island
 	)
-	moussarbre.CanCollide = false
-	moussarbre:SetAttribute("Awake", false)
+	guardian.CanCollide = false
+	guardian.Transparency = 1
+	guardian:SetAttribute("Awake", false)
+	guardian:SetAttribute("GuardianId", secret.guardianId)
+	guardian:SetAttribute("GuardianName", secret.guardianName)
 
-	local kit = ForestKit.buildAll(island)
+	local kit: Model
+	if def.id == "Foret" then
+		kit = ForestKit.buildAll(island)
+	else
+		local built = BiomeKit.buildAll(island, def.id)
+		kit = built :: Model
+	end
 
 	island.Parent = parent
-	return island, returnBoard, returnPrompt, nodes, chests[1], chests, totems, vault, moussarbre, kit
+	return {
+		island = island,
+		def = def,
+		returnPart = returnBoard,
+		returnPrompt = returnPrompt,
+		nodes = nodes,
+		chest = chests[1],
+		chests = chests,
+		totems = totems,
+		extras = extras,
+		cloudBridges = cloudBridges,
+		vault = vault,
+		guardian = guardian,
+		moussarbre = guardian,
+		kit = kit,
+	}
+end
+
+local function forEachVisualPart(node: Instance, callback: (BasePart) -> ())
+	for _, child in node:GetChildren() do
+		if child:IsA("BasePart") then
+			callback(child)
+		elseif child:IsA("Model") or child:IsA("Folder") then
+			-- Echo rigs are owned by CreatureService (hidden/shown per active biome and slot).
+			if not (child:IsA("Folder") and child.Name == "Echoes") then
+				forEachVisualPart(child, callback)
+			end
+		end
+	end
+end
+
+local function forEachPrompt(node: Instance, callback: (ProximityPrompt) -> ())
+	for _, child in node:GetChildren() do
+		if child:IsA("ProximityPrompt") then
+			callback(child)
+		elseif child:IsA("Model") or child:IsA("Folder") or child:IsA("BasePart") then
+			if not (child:IsA("Folder") and child.Name == "Echoes") then
+				forEachPrompt(child, callback)
+			end
+		end
+	end
+end
+
+local function setIslandVisible(record: IslandRecord, visible: boolean)
+	forEachVisualPart(record.island, function(part: BasePart)
+		if visible then
+			local baseTransparency = part:GetAttribute("BaseTransparency")
+			local baseCollide = part:GetAttribute("BaseCollide")
+			local baseQuery = part:GetAttribute("BaseQuery")
+			part.Transparency = if type(baseTransparency) == "number" then baseTransparency else 0
+			part.CanCollide = if type(baseCollide) == "boolean" then baseCollide else true
+			part.CanQuery = if type(baseQuery) == "boolean" then baseQuery else true
+		else
+			if part:GetAttribute("BaseTransparency") == nil then
+				part:SetAttribute("BaseTransparency", part.Transparency)
+				part:SetAttribute("BaseCollide", part.CanCollide)
+				part:SetAttribute("BaseQuery", part.CanQuery)
+			end
+			part.Transparency = 1
+			part.CanCollide = false
+			part.CanQuery = false
+		end
+	end)
+	forEachPrompt(record.island, function(prompt: ProximityPrompt)
+		prompt.Enabled = visible
+	end)
+	record.island:SetAttribute("Active", visible)
 end
 
 function IslandBuilder.build(parent: Instance?): World
 	local container = parent or workspace
-	for _, name in { "Station", "Island", "GrayBoxWorld" } do
+	for _, name in
+		{
+			"Station",
+			"Island",
+			"GrayBoxWorld",
+			"Island_Desert",
+			"Island_RoyaumeGlace",
+			"Island_IlesCelestes",
+			"Island_MondeVolcanique",
+		}
+	do
 		local existing = container:FindFirstChild(name)
 		if existing ~= nil then
 			existing:Destroy()
@@ -410,29 +662,78 @@ function IslandBuilder.build(parent: Instance?): World
 	model.Parent = container
 
 	local station, spawn, departPart, departPrompt, joinPrompt, quay, quays = buildStation(model)
-	local island, returnPart, returnPrompt, nodes, chest, chests, totems, vault, moussarbre, kit = buildIsland(model)
 
-	return {
+	local islands: { [string]: IslandRecord } = {}
+	for _, biomeId in BiomeDefs.IDS do
+		local def = BiomeDefs.get(biomeId)
+		if def ~= nil then
+			local record = buildIsland(model, def)
+			islands[biomeId] = record
+			if biomeId ~= "Foret" then
+				setIslandVisible(record, false)
+			end
+		end
+	end
+	local forest = islands.Foret
+
+	local world: World = {
 		model = model,
 		station = station,
 		quay = quay,
 		quays = quays,
-		island = island,
+		island = forest.island,
+		islands = islands,
+		activeBiomeId = "Foret",
+		biome = forest.def,
+		setBiome = nil :: any,
 		spawn = spawn,
 		departPart = departPart,
 		departPrompt = departPrompt,
-		returnPart = returnPart,
-		returnPrompt = returnPrompt,
+		returnPart = forest.returnPart,
+		returnPrompt = forest.returnPrompt,
 		joinPart = departPart,
 		joinPrompt = joinPrompt,
-		nodes = nodes,
-		chest = chest,
-		chests = chests,
-		totems = totems,
-		vault = vault,
-		moussarbre = moussarbre,
-		kit = kit,
+		nodes = forest.nodes,
+		chest = forest.chest,
+		chests = forest.chests,
+		totems = forest.totems,
+		extras = forest.extras,
+		vault = forest.vault,
+		moussarbre = forest.guardian,
+		kit = forest.kit,
 	}
+
+	world.setBiome = function(self: World, biomeId: string): boolean
+		local record = if type(biomeId) == "string" then self.islands[biomeId] else nil
+		if record == nil then
+			return false
+		end
+		if self.activeBiomeId ~= biomeId then
+			local previous = self.islands[self.activeBiomeId]
+			if previous ~= nil then
+				setIslandVisible(previous, false)
+			end
+			setIslandVisible(record, true)
+		end
+		self.activeBiomeId = biomeId
+		self.biome = record.def
+		self.island = record.island
+		self.nodes = record.nodes
+		self.chest = record.chest
+		self.chests = record.chests
+		self.totems = record.totems
+		self.extras = record.extras
+		self.vault = record.vault
+		self.moussarbre = record.guardian
+		self.kit = record.kit
+		self.returnPart = record.returnPart
+		self.returnPrompt = record.returnPrompt
+		return true
+	end
+
+	-- Ensure the initial active island is visible/aliased (Forêt already is).
+	world:setBiome("Foret")
+	return world
 end
 
 return IslandBuilder

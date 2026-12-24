@@ -155,37 +155,40 @@ function BestiaryScreen.new(audio: any?, loc: any?): Screen
 
 	local completion =
 		newLabel("Completion", panel, UDim2.fromOffset(24, 36), UDim2.new(1, -40, 0, 20), Enum.Font.GothamBold, 14, INK)
-	completion.Text = t("legacy.bestiary.completion", { found = 0, total = 10 }, "0/10 espèces découvertes")
+	completion.Text = t("legacy.bestiary.completion", { found = 0, total = 25 }, "0/25 espèces découvertes")
 
 	local counts =
 		newLabel("Counts", panel, UDim2.fromOffset(24, 56), UDim2.new(1, -40, 0, 16), Enum.Font.Gotham, 12, MUTED)
 	counts.Text = t(
 		"legacy.bestiary.counts",
-		{ found = 0, total = 10, tamed = 0, chroma = 0 },
-		"Découverts 0/10 · Apprivoisés 0 · Chroma 0"
+		{ found = 0, total = 25, tamed = 0, chroma = 0 },
+		"Découverts 0/25 · Apprivoisés 0 · Chroma 0"
 	)
 
-	local biome1 = newLabel(
-		"BiomeCount_1",
-		panel,
-		UDim2.fromOffset(24, 76),
-		UDim2.new(0.5, -30, 0, 16),
-		Enum.Font.Gotham,
-		11,
-		MUTED
-	)
-	biome1.Text = "Forêt de Sylve : 0/5"
-	local biome2 = newLabel(
-		"BiomeCount_2",
-		panel,
-		UDim2.fromOffset(196, 76),
-		UDim2.new(0.5, -30, 0, 16),
-		Enum.Font.Gotham,
-		11,
-		MUTED
-	)
-	biome2.Text = "Désert de cristal : 0/5"
-
+	local biomeLabels: { TextLabel } = {}
+	local biomeDefaults = {
+		{ name = "Foret", label = "Forêt de Sylve : 0/5" },
+		{ name = "Desert", label = "Désert de cristal : 0/5" },
+		{ name = "RoyaumeGlace", label = "Royaume glacé : 0/5" },
+		{ name = "IlesCelestes", label = "Îles célestes : 0/5" },
+		{ name = "MondeVolcanique", label = "Monde volcanique : 0/5" },
+	}
+	for index, info in biomeDefaults do
+		local column = (index - 1) % 3
+		local line = math.floor((index - 1) / 3)
+		local label = newLabel(
+			"BiomeCount_" .. index,
+			panel,
+			UDim2.fromOffset(24 + column * 116, 75 + line * 14),
+			UDim2.fromOffset(112, 14),
+			Enum.Font.Gotham,
+			10,
+			MUTED
+		)
+		label.Text = info.label
+		label.TextTruncate = Enum.TextTruncate.AtEnd
+		table.insert(biomeLabels, label)
+	end
 	type Row = {
 		frame: Frame,
 		name: TextLabel,
@@ -197,7 +200,7 @@ function BestiaryScreen.new(audio: any?, loc: any?): Screen
 	for index = 1, ROW_COUNT do
 		local frame = Instance.new("Frame")
 		frame.Name = "SpeciesRow_" .. index
-		frame.Position = UDim2.fromOffset(12, 102 + (index - 1) * 76)
+		frame.Position = UDim2.fromOffset(12, 106 + (index - 1) * 74)
 		frame.Size = UDim2.fromOffset(356, 70)
 		frame.BackgroundColor3 = ROW_BG
 		frame.BackgroundTransparency = 0.02
@@ -276,7 +279,7 @@ function BestiaryScreen.new(audio: any?, loc: any?): Screen
 	)
 	pageLabel.TextXAlignment = Enum.TextXAlignment.Center
 	pageLabel.TextYAlignment = Enum.TextYAlignment.Center
-	pageLabel.Text = t("common.page", { current = 1, total = 2 }, "Page 1/2")
+	pageLabel.Text = t("common.page", { current = 1, total = 5 }, "Page 1/5")
 
 	local nextButton = Instance.new("TextButton")
 	nextButton.Name = "NextPage"
@@ -323,23 +326,17 @@ function BestiaryScreen.new(audio: any?, loc: any?): Screen
 		nextButton.Text = t("legacy.quests.next", nil, "Suiv. ›")
 		completion.Text = view.completionText
 		counts.Text = view.countsText
-		if view.biomeCounts[1] ~= nil then
-			biome1.Text = view.biomeCounts[1].text
-		else
-			biome1.Text = t(
-				"legacy.bestiary.biomeCount",
-				{ biome = t("biome.Foret", nil, "Forêt de Sylve"), found = 0, total = 5 },
-				"Forêt de Sylve : 0/5"
-			)
-		end
-		if view.biomeCounts[2] ~= nil then
-			biome2.Text = view.biomeCounts[2].text
-		else
-			biome2.Text = t(
-				"legacy.bestiary.biomeCount",
-				{ biome = t("biome.Desert", nil, "Désert de cristal"), found = 0, total = 5 },
-				"Désert de cristal : 0/5"
-			)
+		for index, info in biomeDefaults do
+			local label = biomeLabels[index]
+			if view.biomeCounts[index] ~= nil then
+				label.Text = view.biomeCounts[index].text
+			else
+				label.Text = t(
+					"legacy.bestiary.biomeCount",
+					{ biome = t("biome." .. info.name, nil, info.label), found = 0, total = 5 },
+					info.label
+				)
+			end
 		end
 		local pages = math.max(1, math.ceil(#view.species / ROW_COUNT))
 		page = math.clamp(page, 1, pages)
