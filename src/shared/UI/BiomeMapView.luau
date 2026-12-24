@@ -50,7 +50,7 @@ local NODE_DEFS: { any } = {
 		y = 0.58,
 		tone = "ice",
 		resources = { "GlaceBleue", "NeigeTassee", "MineraiDeGivre", "EclatDAurore" },
-		echoes = {},
+		echoes = { "Floconne", "Givri", "Givrelin", "Yétika", "Stellacorne" },
 		coreId = "NoyauDAmbre",
 		ticketId = "BilletDeGivre",
 		conditionKey = "map.conditionCoreTicket",
@@ -62,7 +62,7 @@ local NODE_DEFS: { any } = {
 		y = 0.28,
 		tone = "sky",
 		resources = { "BoisFlottant", "PlumeDeNuage", "EtherLeger", "EclatDEtoile" },
-		echoes = {},
+		echoes = { "Nuagibus", "Zéphyrin", "Astroblou", "Aérocerf", "Éthérion" },
 		coreId = "NoyauDeGivre",
 		ticketId = "BilletDesNuages",
 		conditionKey = "map.conditionCoreTicket",
@@ -74,7 +74,7 @@ local NODE_DEFS: { any } = {
 		y = 0.66,
 		tone = "fire",
 		resources = { "Basalte", "Soufre", "BraiseVive", "CoeurDeMagma" },
-		echoes = {},
+		echoes = { "Brasix", "Brasio", "Pyrofée", "Magmarok", "Volkanos" },
 		coreId = "NoyauDEther",
 		ticketId = "BilletDeBraise",
 		conditionKey = "map.conditionCoreTicket",
@@ -90,10 +90,10 @@ function BiomeMapView.nodes(snapshot: any): { MapNode }
 	local nodes: { MapNode } = {}
 	for _, def in NODE_DEFS do
 		local unlocked = def.id == "Foret" or (type(unlocks) == "table" and unlocks[def.id] == true)
-		local playable = def.id == "Foret"
+		local playable = true
 		local conditionKey = def.conditionKey
-		if unlocked and not playable then
-			conditionKey = "map.conditionWorldSoon"
+		if unlocked then
+			conditionKey = "map.conditionOpen"
 		end
 		table.insert(nodes, {
 			id = def.id,

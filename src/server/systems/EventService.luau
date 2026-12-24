@@ -1,9 +1,11 @@
 --!strict
--- Event system v0 (phase 3, Forêt): Pluie de spores. Tracks the event on the server while the
--- convoy is Exploring, mirrors Event* attributes on the island, updates the ambience through
--- EnvironmentController and broadcasts milestones. HarvestService asks for the yield multiplier
--- and reports each harvest hit; at the end, 5 cooperative harvests grant 1 Sève Cristalline to
--- every player (cargo cap respected). Timing comes from EventRules (deterministic per expedition).
+-- Event system: one deterministic island event per biome (Forêt Pluie de spores, Désert Tempête
+-- de sable, Royaume glacé Aurore boréale, Îles célestes Île au trésor éphémère, Monde volcanique
+-- Éruption imminente). Tracks the event on the server while the convoy is Exploring, mirrors
+-- Event* attributes on the active island, updates ambience through EnvironmentController and
+-- broadcasts milestones. HarvestService asks for the yield multiplier and reports each harvest
+-- hit; at the end, 5 cooperative harvests grant the biome reward to every member (cargo cap
+-- respected). Forêt keeps its original messages and values.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -34,6 +36,38 @@ local EventService: Lifecycle.System = {
 	name = "EventService",
 }
 
+local REWARD_NAMES: { [string]: string } = {
+	SporeRain = "Sève Cristalline",
+	Sandstorm = "Cœur de Soleil",
+	Aurora = "Éclat d'Aurore",
+	GoldenIsland = "Éclat d'Étoile",
+	Eruption = "Braise Vive",
+}
+
+local WARNING_TEXT: { [string]: string } = {
+	SporeRain = "Alerte : une Pluie de spores approche dans 5 s.",
+	Sandstorm = "Alerte : une Tempête de sable approche dans 5 s.",
+	Aurora = "Alerte : une Aurore boréale approche dans 5 s.",
+	GoldenIsland = "Alerte : une Île au trésor éphémère approche dans 5 s.",
+	Eruption = "Alerte : une Éruption imminente approche dans 5 s.",
+}
+
+local ACTIVE_TEXT: { [string]: string } = {
+	SporeRain = "Pluie de spores ! Rendement des Sporange ×2 pendant 60 s.",
+	Sandstorm = "Tempête de sable ! Rendement des Éclat de Quartz ×2 pendant 75 s.",
+	Aurora = "Aurore boréale ! Rendement des Éclat d'Aurore ×2 pendant 70 s.",
+	GoldenIsland = "Île au trésor éphémère ! Rendement des Éther Léger ×2 pendant 90 s.",
+	Eruption = "Éruption imminente ! Rendement des Braise Vive ×2 pendant 80 s.",
+}
+
+local FINISHED_TEXT: { [string]: string } = {
+	SporeRain = "Pluie de spores terminée.",
+	Sandstorm = "Tempête de sable terminée.",
+	Aurora = "Aurore boréale terminée.",
+	GoldenIsland = "Île au trésor éphémère terminée.",
+	Eruption = "Éruption imminente terminée.",
+}
+
 EventService.init = function(context)
 	local world = context.world :: IslandBuilder.World
 	local guard = context.guard :: any
@@ -41,6 +75,7 @@ EventService.init = function(context)
 	local connections: { RBXScriptConnection } = {}
 	local state: EventRules.State? = nil
 	local harvestCount = 0
+	local eventBiomeId = "Foret"
 
 	local function broadcast(text: string, kind: string)
 		for _, player in Players:GetPlayers() do
@@ -63,19 +98,27 @@ EventService.init = function(context)
 		return state.phase
 	end
 
+	local function currentConfig(): EventRules.Config
+		local biomeId = if state ~= nil then eventBiomeId else (world.activeBiomeId or "Foret")
+		return EventRules.forBiome(biomeId)
+	end
+
 	local function syncAttributes()
+		local biomeId = if state ~= nil then eventBiomeId else (world.activeBiomeId or "Foret")
+		local config = EventRules.forBiome(biomeId)
 		local island = world.island
 		local phase = currentPhase()
 		local remaining = if state ~= nil and not state.finished then math.max(0, state.remaining) else 0
-		island:SetAttribute("EventId", EventRules.SPORE_RAIN.id)
-		island:SetAttribute("EventName", EventRules.SPORE_RAIN.name)
+		island:SetAttribute("EventId", config.id)
+		island:SetAttribute("EventName", config.name)
 		island:SetAttribute("EventPhase", phase)
 		island:SetAttribute("EventRemaining", remaining)
 		island:SetAttribute("EventTriggerDelay", if state ~= nil then state.triggerDelay else 0)
-		island:SetAttribute("EventMultiplier", if phase == "Active" then EventRules.SPORE_RAIN.multiplier else 1)
+		island:SetAttribute("EventMultiplier", if phase == "Active" then config.multiplier else 1)
 		island:SetAttribute("EventHarvestCount", harvestCount)
-		island:SetAttribute("EventRewardThreshold", EventRules.SPORE_RAIN.rewardThreshold)
-		EnvironmentController.apply(island, phase)
+		island:SetAttribute("EventRewardThreshold", config.rewardThreshold)
+		island:SetAttribute("EventBiomeId", biomeId)
+		EnvironmentController.apply(island, phase, biomeId)
 	end
 
 	local function mutateProfile(player: Player, mutate: (any) -> ())
@@ -94,9 +137,12 @@ EventService.init = function(context)
 	end
 
 	local function grantReward()
-		local amount = EventRules.rewardAmount(harvestCount)
+		local config = currentConfig()
+		local amount = EventRules.rewardAmount(harvestCount, config.id)
+		local rewardName = REWARD_NAMES[config.id] or config.rewardResource
+		local finishedText = FINISHED_TEXT[config.id] or (config.name .. " terminée.")
 		if amount <= 0 then
-			broadcast("Pluie de spores terminée.", "info")
+			broadcast(finishedText, "info")
 			return
 		end
 		local capacity = cargoCapacity()
@@ -107,7 +153,7 @@ EventService.init = function(context)
 			local result = { added = 0, lost = 0 }
 			local progression: any = nil
 			mutateProfile(player, function(profile)
-				local cargo = HarvestRules.addToCargo(profile, EventRules.SPORE_RAIN.rewardResource, amount, capacity)
+				local cargo = HarvestRules.addToCargo(profile, config.rewardResource, amount, capacity)
 				result.added = cargo.added
 				result.lost = cargo.lost
 				progression = ProgressionRules.applyXp(profile, 60, "event")
@@ -117,16 +163,17 @@ EventService.init = function(context)
 		end
 		local quest: any = context.quest
 		local progressionApi: any = context.progression
+		local finishedLabel = string.gsub(finishedText, "%.$", "")
 		for _, player in recipients do
 			local result = outcome[player]
 			if result ~= nil and result.added > 0 then
 				guard:notify(player, {
-					text = string.format("Pluie de spores terminée : +%d Sève Cristalline.", amount),
+					text = string.format("%s : +%d %s.", finishedLabel, result.added, rewardName),
 					kind = "gain",
 				})
 			else
 				guard:notify(player, {
-					text = "Pluie de spores terminée : soute pleine, récompense perdue.",
+					text = string.format("%s : soute pleine, récompense perdue.", finishedLabel),
 					kind = "warn",
 				})
 			end
@@ -139,38 +186,54 @@ EventService.init = function(context)
 				quest.onEventSuccess(player)
 			end
 		end
-		logger.info("Spore rain reward granted", { harvestCount = harvestCount, amount = amount })
+		logger.info("Island event reward granted", {
+			eventId = config.id,
+			harvestCount = harvestCount,
+			amount = amount,
+		})
 	end
 
 	local function handleTransition(phase: string)
+		local config = currentConfig()
 		syncAttributes()
 		local audio: any = context.audio
 		if phase == "Warning" then
-			broadcast("Alerte : une Pluie de spores approche dans 5 s.", "info")
+			broadcast(WARNING_TEXT[config.id] or string.format("Alerte : %s approche dans 5 s.", config.name), "info")
 			if audio ~= nil then
 				audio:play("event_warning")
 			end
-			logger.info("Spore rain warning")
+			logger.info("Island event warning", { eventId = config.id })
 		elseif phase == "Active" then
-			broadcast("Pluie de spores ! Rendement des Sporange ×2 pendant 60 s.", "gain")
+			broadcast(
+				ACTIVE_TEXT[config.id]
+					or string.format("%s ! Rendement ×2 pendant %d s.", config.name, config.activeSeconds),
+				"gain"
+			)
 			if audio ~= nil then
 				audio:play("event_active")
 			end
-			logger.info("Spore rain active")
+			logger.info("Island event active", { eventId = config.id })
 		elseif phase == "Ending" then
 			if audio ~= nil then
 				audio:play("event_ending")
 			end
 			grantReward()
-			logger.info("Spore rain ending", { harvestCount = harvestCount })
+			logger.info("Island event ending", { eventId = config.id, harvestCount = harvestCount })
 		end
 	end
 
 	local function startExpedition(seed: number)
-		state = EventRules.new(seed)
+		eventBiomeId = world.activeBiomeId or "Foret"
+		local config = EventRules.forBiome(eventBiomeId)
+		state = EventRules.new(seed, eventBiomeId)
 		harvestCount = 0
 		syncAttributes()
-		logger.info("Spore rain scheduled", { seed = seed, delay = state.triggerDelay })
+		logger.info("Island event scheduled", {
+			eventId = config.id,
+			biome = eventBiomeId,
+			seed = seed,
+			delay = state.triggerDelay,
+		})
 	end
 
 	local function finishExpedition()
@@ -210,7 +273,7 @@ EventService.init = function(context)
 	context.eventStart = startExpedition
 	context.eventHandleTransition = handleTransition
 	syncAttributes()
-	logger.info("Event system initialized", { eventId = EventRules.SPORE_RAIN.id })
+	logger.info("Event system initialized", { events = #EventRules.EVENTS })
 end
 
 EventService.start = function(context)

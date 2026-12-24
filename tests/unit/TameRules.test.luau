@@ -150,7 +150,7 @@ return function(t)
 	end)
 
 	t:test("rigs stay in the 12-25 parts / budget rule and 10 active creatures fit 9 000 triangles", function()
-		t:equal(#CreatureDefs.ALL, 10)
+		t:equal(#CreatureDefs.ALL, 25)
 		for _, def in CreatureDefs.ALL do
 			local rarity = TameRules.RARITIES[def.rarity]
 			t:isTrue(rarity ~= nil, "known rarity " .. tostring(def.rarity))
@@ -168,12 +168,21 @@ return function(t)
 			t:isTrue(CreatureDefs.get(id).biome == "Foret")
 			t:isTrue(CreatureDefs.get(id).spawn ~= nil, "Forêt spawn point for " .. id)
 		end
-		local desert = 0
-		for _, id in CreatureDefs.DESERT do
-			t:isTrue(CreatureDefs.get(id) ~= nil and CreatureDefs.get(id).biome == "Desert")
-			desert += 1
+		local biomeLists = {
+			Desert = CreatureDefs.DESERT,
+			RoyaumeGlace = CreatureDefs.ROYAUMEGLACE,
+			IlesCelestes = CreatureDefs.ILESCELESTES,
+			MondeVolcanique = CreatureDefs.MONDEVOLCANIQUE,
+		}
+		for biomeId, list in biomeLists do
+			local count = 0
+			for _, id in list do
+				t:isTrue(CreatureDefs.get(id) ~= nil and CreatureDefs.get(id).biome == biomeId)
+				t:isTrue(CreatureDefs.get(id).spawn ~= nil, biomeId .. " spawn point for " .. id)
+				count += 1
+			end
+			t:equal(count, 5, biomeId .. " has 5 Echoes")
 		end
-		t:equal(desert, 5)
 
 		-- Canonical worst-case mix of 10 active creatures: 2C + 2C + 1R + 1E + 1L ×? Use the 5
 		-- Forêt species twice (a biome can only show 5 species; test both a 10-legendary-free
@@ -196,6 +205,14 @@ return function(t)
 		end
 		t:isTrue(total <= CreatureDefs.ACTIVE_BUDGET, "10 active <= 9000 tris: " .. total)
 		t:isTrue(TameRules.ACTIVE_LIMIT == 10)
+		-- Every biome's 5 species doubled (max 10 active on an island) fit the 9 000 budget too.
+		for biomeId in biomeLists do
+			local rosterTotal = 0
+			for _, def in CreatureDefs.forBiome(biomeId) do
+				rosterTotal += def.triangles * 2
+			end
+			t:isTrue(rosterTotal <= CreatureDefs.ACTIVE_BUDGET, biomeId .. " 10 active <= 9000 tris: " .. rosterTotal)
+		end
 
 		-- Animation poses: bounded idle, hopping party, chroma trail/hue.
 		local idle = TameRules.animPose("idle", 1.3, false)

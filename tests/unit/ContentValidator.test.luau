@@ -42,22 +42,19 @@ local function contains(list, fragment: string): boolean
 end
 
 return function(t)
-	t:test("real content passes: 25 quests, 10 Echoes, 34 recipes, 45 icons, 21 cues and FR/EN keys", function()
+	t:test("real content passes: 25 quests, 25 Echoes, 34 recipes, 45 icons, 25 cues and 5 biomes", function()
 		local bundle = baseBundle()
 		local result = ContentValidator.validate(bundle)
 		t:isTrue(result.ok, table.concat(result.errors, "\n"))
 		t:equal(#result.errors, 0)
-		t:equal(result.stats.biomes, 1)
+		t:equal(result.stats.biomes, 5)
 		t:equal(result.stats.quests, 25)
-		t:equal(result.stats.creatures, 10)
+		t:equal(result.stats.creatures, 25)
 		t:equal(result.stats.recipes, 34)
 		t:equal(result.stats.icons, 45)
-		t:equal(result.stats.audioCues, 21)
-		t:isTrue(result.stats.stringsChecked >= 170)
-		-- Biome 2-5 content is not built yet and is reported as warnings, not errors.
-		t:equal(#result.warnings, 7)
-		t:isTrue(contains(result.warnings, "plan not defined yet for Desert"))
-		t:isTrue(contains(result.warnings, "RoyaumeGlace has no Echo list yet"))
+		t:equal(result.stats.audioCues, 25)
+		t:isTrue(result.stats.stringsChecked >= 220)
+		t:equal(#result.warnings, 0, table.concat(result.warnings, "\n"))
 		t:isFalse(ContentValidator.validate(nil).ok)
 	end)
 

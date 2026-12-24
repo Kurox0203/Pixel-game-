@@ -19,6 +19,21 @@ ExpositionRules.ECHO_RARITY = {
 	Miragelle = "Rare",
 	Dunodon = "Epic",
 	Solarion = "Legendary",
+	Floconne = "Common",
+	Givri = "Common",
+	Givrelin = "Rare",
+	Yetika = "Epic",
+	Stellacorne = "Legendary",
+	Nuagibus = "Common",
+	Zephirin = "Common",
+	Astroblou = "Rare",
+	Aerocerf = "Epic",
+	Etherion = "Legendary",
+	Brasix = "Common",
+	Brasio = "Common",
+	Pyrofee = "Rare",
+	Magmarok = "Epic",
+	Volkanos = "Legendary",
 }
 
 ExpositionRules.RARITY_COLORS = {
