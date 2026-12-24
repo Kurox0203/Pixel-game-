@@ -57,6 +57,8 @@ jobs:
         run: lune run scripts/verify-project.luau
       - name: Audit asset budgets (BLOCK EXPRESS)
         run: lune run scripts/audit-assets.luau
+      - name: Audit voxel model catalog (BLOCK EXPRESS)
+        run: lune run scripts/audit-assets.luau --manifest assets/BLOCK_EXPRESS/models/models-manifest.json
       - name: Validate BLOCK EXPRESS content
         run: lune run scripts/validate-content.luau
       - name: Audit exploits and guarded remotes (BLOCK EXPRESS)
