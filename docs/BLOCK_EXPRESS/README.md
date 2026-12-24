@@ -40,6 +40,7 @@ Tout est préparé pour le PC dans [GUIDE_TEST_STUDIO.md](GUIDE_TEST_STUDIO.md) 
 | [Partie 4 — Interface, phases, publication](GDD_4_UI_PHASES_PUBLICATION.md) | §10 Interface, §11 Plan de développement en 10 phases, §12 Livrables et plan de publication |
 | [Annexe — Budget de polygones](ANNEXE_BUDGET_POLYGONES.md) | Triangles par asset et par scène, technique des 4 teintes par voxel, palettes, atlas, contrôle |
 | [Pipeline d'assets — GeoMeshy (Rhai)](PIPELINE_ASSETS.md) | Source Rhai → GLB du coffre, script de rebuild, réglages d'import Studio |
+| [Modèles voxel GeoMeshy — galerie et audit](MODELES_VOXEL.html) | 127 modèles refaits (Rhai → GLB + aperçus), manifeste, budgets, limites ; guide et audit dans [MODELES_VOXEL.md](MODELES_VOXEL.md) |
 | [Démo — Coffre voxel 1 / 2 / 4 / 16 teintes](demo/README.md) | Comparaison rendue : 1 couleur, 2 teintes, 4 teintes, 16 teintes par face, référence haute densité |
 | [Phase 1 — Prototype jouable](PHASE_1_PROTOTYPE.md) | Boucle gare → trajet → île → récolte → retour : code, commandes, limites, test Studio |
 | [Sauvegarde v1 — Profils (phase 2)](SAVE_V1.md) | ProfileTemplate, Migrations, ProfileStoreAdapter, TrainService, ProfileStore Wally, tests |

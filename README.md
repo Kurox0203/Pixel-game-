@@ -10,7 +10,11 @@ volcanique), 25 Échos, 20 ressources, 20 nœuds + 5 nœuds rares + 5 grandes ve
 sauvegarde persistante. **62 tâches sur 84** sont cochées dans
 [`docs/BLOCK_EXPRESS/roadmap.html`](docs/BLOCK_EXPRESS/roadmap.html) ; les 22 restantes
 attendent un PC/Studio, des appareils réels ou des joueurs (voir
-[`ETAT_FINAL.md`](docs/BLOCK_EXPRESS/ETAT_FINAL.md)).
+[`ETAT_FINAL.md`](docs/BLOCK_EXPRESS/ETAT_FINAL.md)). Les **127 modèles 3D** du jeu sont refaits
+en voxel avec GeoMeshy (sources Rhai, GLB et aperçus dans
+[`assets/BLOCK_EXPRESS/models/`](assets/BLOCK_EXPRESS/models/) ; galerie de revue :
+[`docs/BLOCK_EXPRESS/MODELES_VOXEL.html`](docs/BLOCK_EXPRESS/MODELES_VOXEL.html)) ; ils ne sont
+pas encore importés dans Roblox Studio.
 
 ## Mise en route sur PC
 
@@ -38,7 +42,7 @@ précisément à les réaliser sur PC.
 | Dossier | Rôle |
 | --- | --- |
 | `src/server`, `src/client`, `src/shared`, `src/assets` | Code Luau structuré et mappé par Rojo (`default.project.json`). |
-| `assets/` | Assets BLOCK EXPRESS hors Rojo : coffre GLB + source Rhai, 25 WAV + manifeste, 45 icônes SVG + logo + carte + manifeste, manifeste de budgets. |
+| `assets/` | Assets BLOCK EXPRESS hors Rojo : coffre GLB + source Rhai, 127 modèles voxel GeoMeshy (`models/` : sources Rhai, GLB, aperçus, manifeste), 25 WAV + manifeste, 45 icônes SVG + logo + carte + manifeste, manifeste de budgets. |
 | `src/shared/Core` | `Logger`, `Signal`, `Lifecycle` — Luau pur, testable sous Lune. |
 | `src/shared/MapGen` | Génération procédurale déterministe de cartes (salles, couloirs, spawns). |
 | `src/shared/Game`, `src/shared/Config` | `RailPath` (courbe échantillonnée par longueur d'arc, testée sous Lune) et `GameConfig` (constantes du prototype). |
@@ -52,7 +56,7 @@ précisément à les réaliser sur PC.
 | `.agents/skills/sculta` | Guide d'utilisation de Sculta (modélisation 3D headless) pour les agents. |
 | `.github/workflows` | CI, tests cloud, release brouillon, publication production, sauvegarde. |
 | `docs/` | Architecture, installation, Open Cloud, développement, tests, CI/CD, versioning, dépannage. |
-| `docs/BLOCK_EXPRESS` | Conception complète du jeu BLOCK EXPRESS (GDD en 4 parties, annexe budgets, démo coffre, pipeline d'assets), guide de test Studio, état final et roadmap HTML. |
+| `docs/BLOCK_EXPRESS` | Conception complète du jeu BLOCK EXPRESS (GDD en 4 parties, annexe budgets, démo coffre, pipeline d'assets), galerie des modèles voxel GeoMeshy, guide de test Studio, état final et roadmap HTML. |
 
 ## Ce qui est automatisé
 
@@ -97,6 +101,7 @@ luau-lsp analyze --platform=roblox --sourcemap=sourcemap.json --definitions=.cac
 lune run scripts/verify-project.luau
 lune run scripts/validate-content.luau
 lune run scripts/audit-assets.luau
+lune run scripts/audit-assets.luau --manifest assets/BLOCK_EXPRESS/models/models-manifest.json
 lune run scripts/audit-exploits.luau
 lune run tests/run-unit.luau
 lune run tests/run-save.luau
@@ -130,6 +135,7 @@ décrite pas à pas dans [`docs/SETUP.md`](docs/SETUP.md).
 - [`docs/BLOCK_EXPRESS/GUIDE_TEST_STUDIO.md`](docs/BLOCK_EXPRESS/GUIDE_TEST_STUDIO.md) — guide PC pas à pas : imports, uploads WAV/SVG, checklist des 3 passes de QA, préparation de la publication.
 - [`docs/BLOCK_EXPRESS/ETAT_FINAL.md`](docs/BLOCK_EXPRESS/ETAT_FINAL.md) — état final : 62/84 tâches, livrables, vérifications, assets prêts, tâches bloquées sans PC, limites connues.
 - [`docs/BLOCK_EXPRESS/roadmap.html`](docs/BLOCK_EXPRESS/roadmap.html) — étagère de développement et mini rapport.
+- [`docs/BLOCK_EXPRESS/MODELES_VOXEL.html`](docs/BLOCK_EXPRESS/MODELES_VOXEL.html) — galerie statique des 127 modèles voxel GeoMeshy (aperçus, GLB, sources Rhai) ; guide et audit dans [`MODELES_VOXEL.md`](docs/BLOCK_EXPRESS/MODELES_VOXEL.md).
 - [`docs/BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md`](docs/BLOCK_EXPRESS/ANNEXE_BUDGET_POLYGONES.md) — budgets de triangles, de MeshParts et de textures, règle des 4 teintes par voxel.
 - [`docs/BLOCK_EXPRESS/demo/README.md`](docs/BLOCK_EXPRESS/demo/README.md) — démo comparative du coffre voxel : 1 couleur, 2 teintes ou 4 teintes par face.
 - [`.agents/skills/sculta/SKILL.md`](.agents/skills/sculta/SKILL.md) — guide d'utilisation de Sculta
@@ -145,7 +151,7 @@ jobs `Quality` et `Build (Rojo)`) :
 - **102 tests headless** (29 suites, faux moteur Lune : boucle serveur, biomes 2–5, phase 4 veines/maillets, UI phase 8, robustesse phase 9, audit d'exploits/fuites, écrans historiques FR/EN) : OK ;
 - `tests/run-save.luau` : 31 tests, OK ; `tests/run-mock.luau` : 9 tests, OK ;
 - `scripts/validate-content.luau` : 5 biomes, 25 quêtes, 25 Échos, 34 recettes, 45 icônes, 25 cues audio, 0 erreur, 0 avertissement ;
-- `scripts/audit-assets.luau` : coffre GLB, 25 WAV, 47 SVG, 12 PNG et streaming valides ;
+- `scripts/audit-assets.luau` : coffre GLB, 25 WAV, 47 SVG, 12 PNG et streaming valides ; **127 modèles voxel GeoMeshy** audités (1 MeshPart chacun, 0 erreur, 114 avertissements de cible indicative, 0 dépassement de max strict) ;
 - `scripts/audit-exploits.luau` : remotes gardés, 0 erreur ;
 - `scripts/verify-project.luau` : contrôles OK sauf 2 erreurs préexistantes `.env.local` (fichiers d'environnement présents dans le workspace, absents du dépôt) ;
 - builds Rojo `build/place.rbxl` (jeu complet 5 biomes) et `build/test-place.rbxl` : OK ;

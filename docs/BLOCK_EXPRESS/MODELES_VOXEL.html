@@ -1,0 +1,2781 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BLOCK EXPRESS — Modèles voxel GeoMeshy</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: #101720;
+    --panel: #18222e;
+    --panel-2: #1f2c3a;
+    --line: #2f4152;
+    --text: #eef4f8;
+    --muted: #a7b8c6;
+    --teal: #58d6c2;
+    --coral: #ff8a6b;
+    --gold: #ffd166;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  a { color: var(--teal); }
+  header.hero { padding: 28px 24px 20px; background: linear-gradient(135deg, #13212c, #172a36 55%, #1c2433); border-bottom: 1px solid var(--line); }
+  .wrap { max-width: 1500px; margin: 0 auto; }
+  .eyebrow { margin: 0 0 4px; color: var(--coral); font-weight: 700; letter-spacing: .1em; text-transform: uppercase; font-size: .78rem; }
+  h1 { margin: 0 0 8px; font-size: clamp(1.6rem, 3vw, 2.4rem); line-height: 1.15; }
+  .lead { margin: 0 0 16px; max-width: 980px; color: var(--muted); font-size: 1.02rem; }
+  .stats { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; padding: 0; list-style: none; }
+  .stats li { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; font-size: .9rem; }
+  .stats strong { color: var(--teal); font-size: 1.1rem; }
+  .callout { background: #24221b; border: 1px solid #66562c; border-left: 4px solid var(--gold); border-radius: 8px; padding: 10px 14px; margin: 0 0 16px; color: #f3e6c4; max-width: 1100px; font-size: .93rem; }
+  nav.toc { display: flex; flex-wrap: wrap; gap: 8px; }
+  nav.toc a { display: inline-flex; align-items: center; gap: 6px; text-decoration: none; color: var(--text); background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; font-size: .88rem; }
+  nav.toc a:hover, nav.toc a:focus-visible { border-color: var(--teal); color: var(--teal); }
+  nav.toc span { color: var(--muted); font-size: .78rem; }
+  main { padding: 8px 24px 56px; }
+  .group { padding-top: 28px; scroll-margin-top: 12px; }
+  .group-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; margin-bottom: 14px; border-bottom: 1px solid var(--line); padding-bottom: 8px; }
+  .group-head h2 { margin: 0; font-size: 1.35rem; }
+  .group-head p { margin: 0; color: var(--muted); font-size: .93rem; }
+  .count { display: inline-block; margin-left: 6px; padding: 1px 9px; border-radius: 999px; background: var(--panel-2); color: var(--teal); font-size: .82rem; vertical-align: middle; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 440px), 1fr)); gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; scroll-margin-top: 12px; display: flex; flex-direction: column; }
+  .card:target { border-color: var(--teal); box-shadow: 0 0 0 2px rgba(88, 214, 194, .3); }
+  .preview { display: block; background: #0c1219; line-height: 0; }
+  .preview img { width: 100%; height: auto; aspect-ratio: 1680 / 484; object-fit: contain; display: block; }
+  .preview-zoom img { aspect-ratio: 10 / 7; }
+  .card-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+  .card-head { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; justify-content: space-between; }
+  .card-head h3 { margin: 0; font-size: 1.04rem; }
+  .card-head code { color: var(--muted); font-size: .78rem; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; }
+  .badge { border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; font-size: .74rem; background: var(--panel-2); color: var(--muted); }
+  .badge-cat { color: var(--teal); border-color: #2c5d5a; }
+  .badge-tri { color: #d7e5ef; }
+  .rarity-common { color: #c8d5df; }
+  .rarity-rare { color: #6db7ff; border-color: #2b4f70; }
+  .rarity-epic { color: #d3a0ff; border-color: #573a70; }
+  .rarity-legendary { color: var(--gold); border-color: #6f5a24; }
+  .badge-biome { color: #ffb69e; border-color: #6a4437; }
+  .notes { margin: 0; color: var(--muted); font-size: .86rem; }
+  .meta { margin: 0; color: #7f95a6; font-size: .78rem; }
+  .links { margin: 4px 0 0; display: flex; flex-wrap: wrap; gap: 12px; font-size: .86rem; font-weight: 600; }
+  .links a { text-decoration: none; border-bottom: 1px solid transparent; }
+  .links a:hover, .links a:focus-visible { border-bottom-color: currentColor; }
+  footer { border-top: 1px solid var(--line); padding: 22px 24px 40px; color: var(--muted); font-size: .88rem; }
+  footer h2 { color: var(--text); font-size: 1.05rem; margin: 0 0 10px; }
+  table.budget { border-collapse: collapse; margin: 8px 0 16px; font-size: .84rem; }
+  table.budget th, table.budget td { border: 1px solid var(--line); padding: 4px 10px; text-align: left; }
+  table.budget th { background: var(--panel-2); }
+  footer code { color: var(--teal); }
+  @media print {
+    header.hero { background: #fff; color: #000; }
+    .card, .stats li, nav.toc a { break-inside: avoid; }
+  }
+</style>
+</head>
+<body>
+<header class="hero">
+  <div class="wrap">
+    <p class="eyebrow">BLOCK EXPRESS · revue visuelle</p>
+    <h1>Modèles voxel refaits avec GeoMeshy</h1>
+    <p class="lead">Tous les modèles 3D du jeu passent en voxel GeoMeshy : sources Rhai, GLB et aperçus 4 vues. Ouvre un aperçu ou le lien GLB pour regarder le modèle hors de Roblox Studio, puis envoie tes retours (silhouette, couleurs, proportions, détails).</p>
+    <ul class="stats">
+      <li><strong>127</strong> modèles GLB</li>
+      <li><strong>11</strong> familles</li>
+      <li><strong>107 148</strong> triangles au total</li>
+      <li><strong>11.1 Mo</strong> de GLB</li>
+      <li><strong>0</strong> dépassement de budget max</li>
+    </ul>
+    <p class="callout">⚠️ <strong>Pas encore importés dans Roblox Studio.</strong> Cette page sert à valider le rendu des modèles (Rhai → GLB + aperçus GeoMeshy). L’intégration en MeshParts dans le jeu viendra après tes retours.</p>
+    <nav class="toc" aria-label="Familles de modèles">
+      <a href="#foret">🌲 Forêt <span>15</span></a>
+      <a href="#desert">🏜️ Désert <span>8</span></a>
+      <a href="#royaume_glace">❄️ Royaume glacé <span>8</span></a>
+      <a href="#iles_celestes">☁️ Îles célestes <span>8</span></a>
+      <a href="#monde_volcanique">🌋 Monde volcanique <span>8</span></a>
+      <a href="#echos">🐾 Échos <span>25</span></a>
+      <a href="#train">🚂 Train <span>7</span></a>
+      <a href="#gare">🚉 Gare et quai <span>2</span></a>
+      <a href="#territoires">🗺️ Territoires <span>5</span></a>
+      <a href="#ressources">⛏️ Ressources <span>25</span></a>
+      <a href="#secrets">🗿 Secrets et interactifs <span>16</span></a>
+      <a href="#budgets">Budgets</a>
+    </nav>
+  </div>
+</header>
+<main class="wrap">
+    <section class="group" id="foret">
+      <div class="group-head">
+        <h2>🌲 Forêt — kit de décor <span class="count">15</span></h2>
+        <p>Arbres géants, champignons, rochers, coffres et quai du biome Forêt.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="arbre_geant_sylve">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/arbre_geant_sylve.glb" title="Ouvrir le GLB arbre_geant_sylve">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/arbre_geant_sylve.png" alt="Aperçu de Arbre géant de Sylve">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Arbre géant de Sylve</h3>
+              <code>arbre_geant_sylve</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">giant_tree</span> <span class="badge badge-tri">348 tris</span></div>
+            <p class="notes">Tronc en 4 sections, 4 racines, branches, canopée 10 blocs, mousse et feuilles pendantes. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">13.9 × 25.7 × 13.3 studs · 10 couleurs · 37.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/arbre_geant_sylve.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/arbre_geant_sylve.rhai">Rhai</a>
+              <a href="#arbre_geant_sylve">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="arbre_geant_ancien">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/arbre_geant_ancien.glb" title="Ouvrir le GLB arbre_geant_ancien">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/arbre_geant_ancien.png" alt="Aperçu de Arbre géant ancien">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Arbre géant ancien</h3>
+              <code>arbre_geant_ancien</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">giant_tree</span> <span class="badge badge-tri">348 tris</span></div>
+            <p class="notes">Variante ancienne : 3 branches, 10 blocs de canopée, mousse et 2 suspensions. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">12.5 × 25.5 × 11.3 studs · 9 couleurs · 37.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/arbre_geant_ancien.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/arbre_geant_ancien.rhai">Rhai</a>
+              <a href="#arbre_geant_ancien">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="champignon_geant_sporange">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/champignon_geant_sporange.glb" title="Ouvrir le GLB champignon_geant_sporange">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/champignon_geant_sporange.png" alt="Aperçu de Champignon géant Sporange">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Champignon géant Sporange</h3>
+              <code>champignon_geant_sporange</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">giant_mushroom</span> <span class="badge badge-tri">240 tris</span></div>
+            <p class="notes">Chapeau orange à 6 taches, lames et lueur de spores. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">9.2 × 11.6 × 9.2 studs · 8 couleurs · 26.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/champignon_geant_sporange.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/champignon_geant_sporange.rhai">Rhai</a>
+              <a href="#champignon_geant_sporange">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="champignon_geant_bois">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/champignon_geant_bois.glb" title="Ouvrir le GLB champignon_geant_bois">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/champignon_geant_bois.png" alt="Aperçu de Champignon géant de bois">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Champignon géant de bois</h3>
+              <code>champignon_geant_bois</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">giant_mushroom</span> <span class="badge badge-tri">240 tris</span></div>
+            <p class="notes">Variante à 5 taches, chapeau clair et une lueur. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">8.6 × 11.25 × 8.6 studs · 8 couleurs · 26.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/champignon_geant_bois.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/champignon_geant_bois.rhai">Rhai</a>
+              <a href="#champignon_geant_bois">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="arbre_standard_sylve">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/arbre_standard_sylve.glb" title="Ouvrir le GLB arbre_standard_sylve">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/arbre_standard_sylve.png" alt="Aperçu de Arbre standard de Sylve">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Arbre standard de Sylve</h3>
+              <code>arbre_standard_sylve</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">standard_tree</span> <span class="badge badge-tri">84 tris</span></div>
+            <p class="notes">Petit arbre à 3 étages. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.6 × 9.05 × 3.4 studs · 6 couleurs · 9.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/arbre_standard_sylve.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/arbre_standard_sylve.rhai">Rhai</a>
+              <a href="#arbre_standard_sylve">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="buisson_mousse">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/buisson_mousse.glb" title="Ouvrir le GLB buisson_mousse">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/buisson_mousse.png" alt="Aperçu de Buisson de mousse">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Buisson de mousse</h3>
+              <code>buisson_mousse</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">standard_tree</span> <span class="badge badge-tri">84 tris</span></div>
+            <p class="notes">Buisson 3 blocs et mousse. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.1 × 3.05 × 3.2 studs · 5 couleurs · 9.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/buisson_mousse.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/buisson_mousse.rhai">Rhai</a>
+              <a href="#buisson_mousse">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="rocher_mousse">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/rocher_mousse.glb" title="Ouvrir le GLB rocher_mousse">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/rocher_mousse.png" alt="Aperçu de Rocher moussu">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Rocher moussu</h3>
+              <code>rocher_mousse</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">basalt_rock</span> <span class="badge badge-tri">120 tris</span></div>
+            <p class="notes">Rocher 4 blocs et plaque de mousse. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.5 × 3.7 × 3.8 studs · 6 couleurs · 13.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/rocher_mousse.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/rocher_mousse.rhai">Rhai</a>
+              <a href="#rocher_mousse">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="fleur_lumen">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/fleur_lumen.glb" title="Ouvrir le GLB fleur_lumen">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/fleur_lumen.png" alt="Aperçu de Fleur lumen">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Fleur lumen</h3>
+              <code>fleur_lumen</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Tige et corolle lumineuse. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">1.5 × 2.05 × 0.95 studs · 5 couleurs · 8.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/fleur_lumen.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/fleur_lumen.rhai">Rhai</a>
+              <a href="#fleur_lumen">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="panneau_sylve">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/panneau_sylve.glb" title="Ouvrir le GLB panneau_sylve">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/panneau_sylve.png" alt="Aperçu de Panneau de la Sylve">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Panneau de la Sylve</h3>
+              <code>panneau_sylve</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Poteau et panneau peint. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.8 × 3.15 × 0.4 studs · 5 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/panneau_sylve.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/panneau_sylve.rhai">Rhai</a>
+              <a href="#panneau_sylve">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="totem_sylve">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/totem_sylve.glb" title="Ouvrir le GLB totem_sylve">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/totem_sylve.png" alt="Aperçu de Totem de la Sylve">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Totem de la Sylve</h3>
+              <code>totem_sylve</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">204 tris</span></div>
+            <p class="notes">Totem décoratif à tête et yeux lumineux. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.65 × 6.85 × 2.35 studs · 9 couleurs · 22.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/totem_sylve.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/totem_sylve.rhai">Rhai</a>
+              <a href="#totem_sylve">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="voute_sylve">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/voute_sylve.glb" title="Ouvrir le GLB voute_sylve">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/voute_sylve.png" alt="Aperçu de Voûte de la Sylve">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Voûte de la Sylve</h3>
+              <code>voute_sylve</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">228 tris</span></div>
+            <p class="notes">Cadre, porte, anneau et barre dorés. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.6 × 5.1 × 2.2 studs · 8 couleurs · 24.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/voute_sylve.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/voute_sylve.rhai">Rhai</a>
+              <a href="#voute_sylve">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="moussarbre_kit">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/moussarbre_kit.glb" title="Ouvrir le GLB moussarbre_kit">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/moussarbre_kit.png" alt="Aperçu de Moussarbre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Moussarbre</h3>
+              <code>moussarbre_kit</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">288 tris</span></div>
+            <p class="notes">Tronc, couronne, bras et yeux de Moussarbre. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">6.8 × 10.35 × 6.8 studs · 9 couleurs · 31.3 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/moussarbre_kit.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/moussarbre_kit.rhai">Rhai</a>
+              <a href="#moussarbre_kit">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="coffre_chemin">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/coffre_chemin.glb" title="Ouvrir le GLB coffre_chemin">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/coffre_chemin.png" alt="Aperçu de Coffre du chemin (kit)">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Coffre du chemin (kit)</h3>
+              <code>coffre_chemin</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">chest</span> <span class="badge badge-tri">240 tris</span></div>
+            <p class="notes">Coffre bois et or à 2 pieds. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.35 × 2.68 × 2.23 studs · 7 couleurs · 26.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/coffre_chemin.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/coffre_chemin.rhai">Rhai</a>
+              <a href="#coffre_chemin">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="coffre_cache">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/coffre_cache.glb" title="Ouvrir le GLB coffre_cache">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/coffre_cache.png" alt="Aperçu de Coffre caché (kit)">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Coffre caché (kit)</h3>
+              <code>coffre_cache</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">chest</span> <span class="badge badge-tri">252 tris</span></div>
+            <p class="notes">Coffre violet et mousse. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.15 × 2.77 × 2.23 studs · 10 couleurs · 27.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/coffre_cache.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/coffre_cache.rhai">Rhai</a>
+              <a href="#coffre_cache">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="quai_biome_foret">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/foret/quai_biome_foret.glb" title="Ouvrir le GLB quai_biome_foret">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/foret/quai_biome_foret.png" alt="Aperçu de Quai de biome Forêt">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Quai de biome Forêt</h3>
+              <code>quai_biome_foret</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">biome_dock</span> <span class="badge badge-tri">660 tris</span></div>
+            <p class="notes">Tablier, planches, poteaux, 2 lampes, fanion, panneau, banc et rambardes. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">8.2 × 7.6 × 20 studs · 10 couleurs · 70.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/quai_biome_foret.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/foret/quai_biome_foret.rhai">Rhai</a>
+              <a href="#quai_biome_foret">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="desert">
+      <div class="group-head">
+        <h2>🏜️ Désert — kit de décor <span class="count">8</span></h2>
+        <p>Cristaux, arches de grès, cactus, palmiers et lanternes des dunes.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="desert_cristal_spire">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/desert/desert_cristal_spire.glb" title="Ouvrir le GLB desert_cristal_spire">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/desert/desert_cristal_spire.png" alt="Aperçu de Flèche de cristal">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Flèche de cristal</h3>
+              <code>desert_cristal_spire</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">crystal_arch</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Flèche de quartz à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.6 × 8.6 × 4.6 studs · 8 couleurs · 19.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_cristal_spire.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_cristal_spire.rhai">Rhai</a>
+              <a href="#desert_cristal_spire">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="desert_arche_gres">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/desert/desert_arche_gres.glb" title="Ouvrir le GLB desert_arche_gres">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/desert/desert_arche_gres.png" alt="Aperçu de Arche de grès">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Arche de grès</h3>
+              <code>desert_arche_gres</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">crystal_arch</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Arche de grès à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.8 × 6.21 × 2.2 studs · 5 couleurs · 19.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_arche_gres.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_arche_gres.rhai">Rhai</a>
+              <a href="#desert_arche_gres">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="desert_cactus_verre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/desert/desert_cactus_verre.glb" title="Ouvrir le GLB desert_cactus_verre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/desert/desert_cactus_verre.png" alt="Aperçu de Cactus de verre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cactus de verre</h3>
+              <code>desert_cactus_verre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Cactus à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.28 × 3.23 × 2.1 studs · 4 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_cactus_verre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_cactus_verre.rhai">Rhai</a>
+              <a href="#desert_cactus_verre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="desert_pilier_soleil">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/desert/desert_pilier_soleil.glb" title="Ouvrir le GLB desert_pilier_soleil">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/desert/desert_pilier_soleil.png" alt="Aperçu de Pilier du soleil">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Pilier du soleil</h3>
+              <code>desert_pilier_soleil</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">crystal_arch</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Pilier à 5 blocs coiffé d'un cristal. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.4 × 8.07 × 3.4 studs · 6 couleurs · 19.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_pilier_soleil.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_pilier_soleil.rhai">Rhai</a>
+              <a href="#desert_pilier_soleil">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="desert_dune_doree">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/desert/desert_dune_doree.glb" title="Ouvrir le GLB desert_dune_doree">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/desert/desert_dune_doree.png" alt="Aperçu de Dune dorée">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Dune dorée</h3>
+              <code>desert_dune_doree</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">standard_tree</span> <span class="badge badge-tri">120 tris</span></div>
+            <p class="notes">Dune sculptée à 4 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.5 × 2.42 × 3.5 studs · 7 couleurs · 13.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_dune_doree.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_dune_doree.rhai">Rhai</a>
+              <a href="#desert_dune_doree">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="desert_lanterne_caravane">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/desert/desert_lanterne_caravane.glb" title="Ouvrir le GLB desert_lanterne_caravane">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/desert/desert_lanterne_caravane.png" alt="Aperçu de Lanterne de caravane">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Lanterne de caravane</h3>
+              <code>desert_lanterne_caravane</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Lanterne à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">1.15 × 4.06 × 1.15 studs · 5 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_lanterne_caravane.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_lanterne_caravane.rhai">Rhai</a>
+              <a href="#desert_lanterne_caravane">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="desert_obelise_quartz">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/desert/desert_obelise_quartz.glb" title="Ouvrir le GLB desert_obelise_quartz">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/desert/desert_obelise_quartz.png" alt="Aperçu de Obélisque de quartz">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Obélisque de quartz</h3>
+              <code>desert_obelise_quartz</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">crystal_arch</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Obélisque à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.2 × 9.06 × 3.2 studs · 8 couleurs · 19.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_obelise_quartz.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_obelise_quartz.rhai">Rhai</a>
+              <a href="#desert_obelise_quartz">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="desert_palmier_verre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/desert/desert_palmier_verre.glb" title="Ouvrir le GLB desert_palmier_verre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/desert/desert_palmier_verre.png" alt="Aperçu de Palmier de verre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Palmier de verre</h3>
+              <code>desert_palmier_verre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">standard_tree</span> <span class="badge badge-tri">120 tris</span></div>
+            <p class="notes">Palmier à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.65 × 5.17 × 4.25 studs · 7 couleurs · 13.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_palmier_verre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/desert/desert_palmier_verre.rhai">Rhai</a>
+              <a href="#desert_palmier_verre">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="royaume_glace">
+      <div class="group-head">
+        <h2>❄️ Royaume glacé — kit de décor <span class="count">8</span></h2>
+        <p>Pics de glacier, arche de givre, sapin de neige et cristaux d'aurore.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="glace_pic_glacier">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_pic_glacier.glb" title="Ouvrir le GLB glace_pic_glacier">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/royaume_glace/glace_pic_glacier.png" alt="Aperçu de Pic de glacier">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Pic de glacier</h3>
+              <code>glace_pic_glacier</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">ice_stalagmite</span> <span class="badge badge-tri">204 tris</span></div>
+            <p class="notes">Pic de glace à 6 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.38 × 9.37 × 4.3 studs · 6 couleurs · 22.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_pic_glacier.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_pic_glacier.rhai">Rhai</a>
+              <a href="#glace_pic_glacier">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="glace_arche_givre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_arche_givre.glb" title="Ouvrir le GLB glace_arche_givre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/royaume_glace/glace_arche_givre.png" alt="Aperçu de Arche de givre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Arche de givre</h3>
+              <code>glace_arche_givre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">ice_stalagmite</span> <span class="badge badge-tri">216 tris</span></div>
+            <p class="notes">Arche de glace à 6 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">6 × 6.36 × 2.2 studs · 5 couleurs · 23.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_arche_givre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_arche_givre.rhai">Rhai</a>
+              <a href="#glace_arche_givre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="glace_sapin_neige">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_sapin_neige.glb" title="Ouvrir le GLB glace_sapin_neige">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/royaume_glace/glace_sapin_neige.png" alt="Aperçu de Sapin de neige">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Sapin de neige</h3>
+              <code>glace_sapin_neige</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">standard_tree</span> <span class="badge badge-tri">120 tris</span></div>
+            <p class="notes">Sapin à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.92 × 5.17 × 2.92 studs · 7 couleurs · 13.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_sapin_neige.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_sapin_neige.rhai">Rhai</a>
+              <a href="#glace_sapin_neige">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="glace_cristal_aurore">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_cristal_aurore.glb" title="Ouvrir le GLB glace_cristal_aurore">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/royaume_glace/glace_cristal_aurore.png" alt="Aperçu de Cristal d'aurore">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cristal d'aurore</h3>
+              <code>glace_cristal_aurore</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">ice_stalagmite</span> <span class="badge badge-tri">204 tris</span></div>
+            <p class="notes">Grappe de glace à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 6.92 × 3.6 studs · 6 couleurs · 22.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_cristal_aurore.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_cristal_aurore.rhai">Rhai</a>
+              <a href="#glace_cristal_aurore">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="glace_bloc_gele">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_bloc_gele.glb" title="Ouvrir le GLB glace_bloc_gele">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/royaume_glace/glace_bloc_gele.png" alt="Aperçu de Bloc gelé">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Bloc gelé</h3>
+              <code>glace_bloc_gele</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">ice_stalagmite</span> <span class="badge badge-tri">192 tris</span></div>
+            <p class="notes">Bloc de glace à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.2 × 4.15 × 3.4 studs · 7 couleurs · 21.1 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_bloc_gele.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_bloc_gele.rhai">Rhai</a>
+              <a href="#glace_bloc_gele">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="glace_lanterne">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_lanterne.glb" title="Ouvrir le GLB glace_lanterne">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/royaume_glace/glace_lanterne.png" alt="Aperçu de Lanterne des Cimes">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Lanterne des Cimes</h3>
+              <code>glace_lanterne</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Lanterne à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">1.2 × 4.06 × 1.2 studs · 6 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_lanterne.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_lanterne.rhai">Rhai</a>
+              <a href="#glace_lanterne">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="glace_pont_givre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_pont_givre.glb" title="Ouvrir le GLB glace_pont_givre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/royaume_glace/glace_pont_givre.png" alt="Aperçu de Pont de givre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Pont de givre</h3>
+              <code>glace_pont_givre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">ice_stalagmite</span> <span class="badge badge-tri">216 tris</span></div>
+            <p class="notes">Bloc de pont à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5 × 2.03 × 2.78 studs · 5 couleurs · 23.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_pont_givre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_pont_givre.rhai">Rhai</a>
+              <a href="#glace_pont_givre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="glace_stelle_runique">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_stelle_runique.glb" title="Ouvrir le GLB glace_stelle_runique">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/royaume_glace/glace_stelle_runique.png" alt="Aperçu de Stèle runique">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Stèle runique</h3>
+              <code>glace_stelle_runique</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Stèle à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">1.9 × 3.15 × 1.25 studs · 6 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_stelle_runique.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/royaume_glace/glace_stelle_runique.rhai">Rhai</a>
+              <a href="#glace_stelle_runique">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="iles_celestes">
+      <div class="group-head">
+        <h2>☁️ Îles célestes — kit de décor <span class="count">8</span></h2>
+        <p>Îlots de nuage, arches du ciel, cascade, cloche et arbre flottant.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="celestes_ilot_nuage">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_ilot_nuage.glb" title="Ouvrir le GLB celestes_ilot_nuage">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/iles_celestes/celestes_ilot_nuage.png" alt="Aperçu de Îlot de nuage">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Îlot de nuage</h3>
+              <code>celestes_ilot_nuage</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">cloud_islet</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Îlot flottant à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">7.1 × 4.75 × 5.9 studs · 7 couleurs · 19.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_ilot_nuage.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_ilot_nuage.rhai">Rhai</a>
+              <a href="#celestes_ilot_nuage">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="celestes_arche_ciel">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_arche_ciel.glb" title="Ouvrir le GLB celestes_arche_ciel">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/iles_celestes/celestes_arche_ciel.png" alt="Aperçu de Arche du ciel">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Arche du ciel</h3>
+              <code>celestes_arche_ciel</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">cloud_islet</span> <span class="badge badge-tri">192 tris</span></div>
+            <p class="notes">Arche de nuage à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">6 × 7.8 × 3 studs · 6 couleurs · 21.1 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_arche_ciel.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_arche_ciel.rhai">Rhai</a>
+              <a href="#celestes_arche_ciel">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="celestes_cascade_nuage">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_cascade_nuage.glb" title="Ouvrir le GLB celestes_cascade_nuage">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/iles_celestes/celestes_cascade_nuage.png" alt="Aperçu de Cascade de nuage">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cascade de nuage</h3>
+              <code>celestes_cascade_nuage</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">cloud_islet</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Cascade à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">6.1 × 4.75 × 4.55 studs · 8 couleurs · 19.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_cascade_nuage.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_cascade_nuage.rhai">Rhai</a>
+              <a href="#celestes_cascade_nuage">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="celestes_lanterne_etoile">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_lanterne_etoile.glb" title="Ouvrir le GLB celestes_lanterne_etoile">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/iles_celestes/celestes_lanterne_etoile.png" alt="Aperçu de Lanterne étoilée">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Lanterne étoilée</h3>
+              <code>celestes_lanterne_etoile</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Lanterne à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">1.05 × 3.36 × 1.05 studs · 5 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_lanterne_etoile.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_lanterne_etoile.rhai">Rhai</a>
+              <a href="#celestes_lanterne_etoile">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="celestes_cloche_decor">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_cloche_decor.glb" title="Ouvrir le GLB celestes_cloche_decor">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/iles_celestes/celestes_cloche_decor.png" alt="Aperçu de Cloche de vent (décor)">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cloche de vent (décor)</h3>
+              <code>celestes_cloche_decor</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Cloche décorative à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">1.67 × 2.24 × 0.98 studs · 4 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_cloche_decor.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_cloche_decor.rhai">Rhai</a>
+              <a href="#celestes_cloche_decor">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="celestes_arbre_flottant">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_arbre_flottant.glb" title="Ouvrir le GLB celestes_arbre_flottant">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/iles_celestes/celestes_arbre_flottant.png" alt="Aperçu de Arbre flottant">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Arbre flottant</h3>
+              <code>celestes_arbre_flottant</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">standard_tree</span> <span class="badge badge-tri">120 tris</span></div>
+            <p class="notes">Arbre à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.71 × 5.2 × 2.5 studs · 6 couleurs · 13.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_arbre_flottant.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_arbre_flottant.rhai">Rhai</a>
+              <a href="#celestes_arbre_flottant">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="celestes_pont_nuage">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_pont_nuage.glb" title="Ouvrir le GLB celestes_pont_nuage">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/iles_celestes/celestes_pont_nuage.png" alt="Aperçu de Pont de nuage">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Pont de nuage</h3>
+              <code>celestes_pont_nuage</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">cloud_islet</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Îlot-pont à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">9.2 × 2.65 × 3.4 studs · 7 couleurs · 19.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_pont_nuage.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_pont_nuage.rhai">Rhai</a>
+              <a href="#celestes_pont_nuage">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="celestes_borne_vent">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_borne_vent.glb" title="Ouvrir le GLB celestes_borne_vent">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/iles_celestes/celestes_borne_vent.png" alt="Aperçu de Borne de vent">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Borne de vent</h3>
+              <code>celestes_borne_vent</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Borne à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">1.93 × 2.57 × 0.95 studs · 5 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_borne_vent.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/iles_celestes/celestes_borne_vent.rhai">Rhai</a>
+              <a href="#celestes_borne_vent">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="monde_volcanique">
+      <div class="group-head">
+        <h2>🌋 Monde volcanique — kit de décor <span class="count">8</span></h2>
+        <p>Basalte, geyser de cendres, obsidienne, soufre et lave.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="volcan_pic_basalte">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_pic_basalte.glb" title="Ouvrir le GLB volcan_pic_basalte">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/monde_volcanique/volcan_pic_basalte.png" alt="Aperçu de Pic de basalte">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Pic de basalte</h3>
+              <code>volcan_pic_basalte</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">basalt_rock</span> <span class="badge badge-tri">168 tris</span></div>
+            <p class="notes">Pic de basalte à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.6 × 7.4 × 3.2 studs · 6 couleurs · 18.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_pic_basalte.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_pic_basalte.rhai">Rhai</a>
+              <a href="#volcan_pic_basalte">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="volcan_geyser_cendre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_geyser_cendre.glb" title="Ouvrir le GLB volcan_geyser_cendre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/monde_volcanique/volcan_geyser_cendre.png" alt="Aperçu de Geyser de cendres">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Geyser de cendres</h3>
+              <code>volcan_geyser_cendre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">basalt_rock</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Geyser à 4 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.4 × 5.36 × 3.5 studs · 8 couleurs · 19.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_geyser_cendre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_geyser_cendre.rhai">Rhai</a>
+              <a href="#volcan_geyser_cendre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="volcan_arche_obsidienne">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_arche_obsidienne.glb" title="Ouvrir le GLB volcan_arche_obsidienne">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/monde_volcanique/volcan_arche_obsidienne.png" alt="Aperçu de Arche d'obsidienne">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Arche d'obsidienne</h3>
+              <code>volcan_arche_obsidienne</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">basalt_rock</span> <span class="badge badge-tri">192 tris</span></div>
+            <p class="notes">Arche à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.6 × 7.03 × 2.4 studs · 6 couleurs · 21.1 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_arche_obsidienne.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_arche_obsidienne.rhai">Rhai</a>
+              <a href="#volcan_arche_obsidienne">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="volcan_cristal_soufre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_cristal_soufre.glb" title="Ouvrir le GLB volcan_cristal_soufre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/monde_volcanique/volcan_cristal_soufre.png" alt="Aperçu de Cristal de soufre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cristal de soufre</h3>
+              <code>volcan_cristal_soufre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">crystal_arch</span> <span class="badge badge-tri">192 tris</span></div>
+            <p class="notes">Cristal à 5 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.7 × 6 × 3.8 studs · 7 couleurs · 21.1 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_cristal_soufre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_cristal_soufre.rhai">Rhai</a>
+              <a href="#volcan_cristal_soufre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="volcan_stelle_magma">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_stelle_magma.glb" title="Ouvrir le GLB volcan_stelle_magma">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/monde_volcanique/volcan_stelle_magma.png" alt="Aperçu de Stèle de magma">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Stèle de magma</h3>
+              <code>volcan_stelle_magma</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Stèle à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">1.15 × 2.72 × 0.85 studs · 5 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_stelle_magma.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_stelle_magma.rhai">Rhai</a>
+              <a href="#volcan_stelle_magma">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="volcan_lanterne_forge">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_lanterne_forge.glb" title="Ouvrir le GLB volcan_lanterne_forge">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/monde_volcanique/volcan_lanterne_forge.png" alt="Aperçu de Lanterne de forge">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Lanterne de forge</h3>
+              <code>volcan_lanterne_forge</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">small_prop</span> <span class="badge badge-tri">72 tris</span></div>
+            <p class="notes">Lanterne à 2 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">0.98 × 2.83 × 0.98 studs · 3 couleurs · 8.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_lanterne_forge.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_lanterne_forge.rhai">Rhai</a>
+              <a href="#volcan_lanterne_forge">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="volcan_bloc_lave">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_bloc_lave.glb" title="Ouvrir le GLB volcan_bloc_lave">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/monde_volcanique/volcan_bloc_lave.png" alt="Aperçu de Bloc de lave">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Bloc de lave</h3>
+              <code>volcan_bloc_lave</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">basalt_rock</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Bloc refroidi à 4 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.05 × 3.39 × 3.42 studs · 7 couleurs · 19.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_bloc_lave.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_bloc_lave.rhai">Rhai</a>
+              <a href="#volcan_bloc_lave">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="volcan_cheminee">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_cheminee.glb" title="Ouvrir le GLB volcan_cheminee">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/monde_volcanique/volcan_cheminee.png" alt="Aperçu de Cheminée de lave">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cheminée de lave</h3>
+              <code>volcan_cheminee</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">basalt_rock</span> <span class="badge badge-tri">180 tris</span></div>
+            <p class="notes">Cheminée à 4 blocs. — source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3 × 7.25 × 3 studs · 9 couleurs · 19.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_cheminee.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/monde_volcanique/volcan_cheminee.rhai">Rhai</a>
+              <a href="#volcan_cheminee">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="echos">
+      <div class="group-head">
+        <h2>🐾 Échos — 25 créatures <span class="count">25</span></h2>
+        <p>Les 25 Échos des cinq biomes, du Commun au Légendaire.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="brindille">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/brindille.glb" title="Ouvrir le GLB brindille">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/brindille.png" alt="Aperçu de Brindille">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Brindille</h3>
+              <code>brindille</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">444 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Écho Commun — Forêt · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.55 × 5.74 × 4.45 studs · 11 couleurs · 47.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/brindille.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/brindille.rhai">Rhai</a>
+              <a href="#brindille">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="sporrin">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/sporrin.glb" title="Ouvrir le GLB sporrin">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/sporrin.png" alt="Aperçu de Sporrin">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Sporrin</h3>
+              <code>sporrin</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">420 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Écho Commun — Forêt · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.7 × 5.49 × 4.75 studs · 10 couleurs · 45.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/sporrin.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/sporrin.rhai">Rhai</a>
+              <a href="#sporrin">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="chantelune">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/chantelune.glb" title="Ouvrir le GLB chantelune">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/chantelune.png" alt="Aperçu de Chantelune">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Chantelune</h3>
+              <code>chantelune</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_rare</span> <span class="badge badge-tri">540 tris</span> <span class="badge badge-rarity rarity-rare">Rare</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Écho Rare — Forêt · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.78 × 4.77 × 3.79 studs · 11 couleurs · 57.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/chantelune.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/chantelune.rhai">Rhai</a>
+              <a href="#chantelune">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="sylvocorne">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/sylvocorne.glb" title="Ouvrir le GLB sylvocorne">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/sylvocorne.png" alt="Aperçu de Sylvocorne">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Sylvocorne</h3>
+              <code>sylvocorne</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_epic</span> <span class="badge badge-tri">792 tris</span> <span class="badge badge-rarity rarity-epic">Épique</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Écho Épique — Forêt · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.34 × 6.54 × 5.62 studs · 10 couleurs · 84.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/sylvocorne.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/sylvocorne.rhai">Rhai</a>
+              <a href="#sylvocorne">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="moussarbre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/moussarbre.glb" title="Ouvrir le GLB moussarbre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/moussarbre.png" alt="Aperçu de Moussarbre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Moussarbre</h3>
+              <code>moussarbre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_legendary</span> <span class="badge badge-tri">1008 tris</span> <span class="badge badge-rarity rarity-legendary">Légendaire</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Écho Légendaire — Forêt · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">6.22 × 8.9 × 4.2 studs · 13 couleurs · 107.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/moussarbre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/moussarbre.rhai">Rhai</a>
+              <a href="#moussarbre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="cristou">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/cristou.glb" title="Ouvrir le GLB cristou">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/cristou.png" alt="Aperçu de Cristou">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cristou</h3>
+              <code>cristou</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">432 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Écho Commun — Désert · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.28 × 2.97 × 4.59 studs · 9 couleurs · 46.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/cristou.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/cristou.rhai">Rhai</a>
+              <a href="#cristou">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="sablix">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/sablix.glb" title="Ouvrir le GLB sablix">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/sablix.png" alt="Aperçu de Sablix">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Sablix</h3>
+              <code>sablix</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">372 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Écho Commun — Désert · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.85 × 2.01 × 5.91 studs · 7 couleurs · 40.1 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/sablix.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/sablix.rhai">Rhai</a>
+              <a href="#sablix">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="miragelle">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/miragelle.glb" title="Ouvrir le GLB miragelle">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/miragelle.png" alt="Aperçu de Miragelle">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Miragelle</h3>
+              <code>miragelle</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_rare</span> <span class="badge badge-tri">516 tris</span> <span class="badge badge-rarity rarity-rare">Rare</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Écho Rare — Désert · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.36 × 5.96 × 5.91 studs · 10 couleurs · 55.3 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/miragelle.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/miragelle.rhai">Rhai</a>
+              <a href="#miragelle">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="dunodon">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/dunodon.glb" title="Ouvrir le GLB dunodon">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/dunodon.png" alt="Aperçu de Dunodon">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Dunodon</h3>
+              <code>dunodon</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_epic</span> <span class="badge badge-tri">684 tris</span> <span class="badge badge-rarity rarity-epic">Épique</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Écho Épique — Désert · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.12 × 5.25 × 6.01 studs · 11 couleurs · 73.0 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/dunodon.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/dunodon.rhai">Rhai</a>
+              <a href="#dunodon">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="solarion">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/solarion.glb" title="Ouvrir le GLB solarion">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/solarion.png" alt="Aperçu de Solarion">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Solarion</h3>
+              <code>solarion</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_legendary</span> <span class="badge badge-tri">1128 tris</span> <span class="badge badge-rarity rarity-legendary">Légendaire</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Écho Légendaire — Désert · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.58 × 8.36 × 8.58 studs · 10 couleurs · 119.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/solarion.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/solarion.rhai">Rhai</a>
+              <a href="#solarion">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="floconne">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/floconne.glb" title="Ouvrir le GLB floconne">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/floconne.png" alt="Aperçu de Floconne">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Floconne</h3>
+              <code>floconne</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">444 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Écho Commun — Royaume glacé · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.22 × 5.48 × 4.41 studs · 9 couleurs · 47.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/floconne.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/floconne.rhai">Rhai</a>
+              <a href="#floconne">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="givri">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/givri.glb" title="Ouvrir le GLB givri">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/givri.png" alt="Aperçu de Givri">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Givri</h3>
+              <code>givri</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">384 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Écho Commun — Royaume glacé · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.78 × 4.19 × 4.1 studs · 11 couleurs · 41.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/givri.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/givri.rhai">Rhai</a>
+              <a href="#givri">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="givrelin">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/givrelin.glb" title="Ouvrir le GLB givrelin">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/givrelin.png" alt="Aperçu de Givrelin">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Givrelin</h3>
+              <code>givrelin</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_rare</span> <span class="badge badge-tri">528 tris</span> <span class="badge badge-rarity rarity-rare">Rare</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Écho Rare — Royaume glacé · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.14 × 5.67 × 6.26 studs · 10 couleurs · 56.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/givrelin.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/givrelin.rhai">Rhai</a>
+              <a href="#givrelin">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="yetika">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/yetika.glb" title="Ouvrir le GLB yetika">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/yetika.png" alt="Aperçu de Yetika">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Yetika</h3>
+              <code>yetika</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_epic</span> <span class="badge badge-tri">756 tris</span> <span class="badge badge-rarity rarity-epic">Épique</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Écho Épique — Royaume glacé · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.06 × 6.07 × 3.68 studs · 10 couleurs · 80.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/yetika.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/yetika.rhai">Rhai</a>
+              <a href="#yetika">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="stellacorne">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/stellacorne.glb" title="Ouvrir le GLB stellacorne">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/stellacorne.png" alt="Aperçu de Stellacorne">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Stellacorne</h3>
+              <code>stellacorne</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_legendary</span> <span class="badge badge-tri">1152 tris</span> <span class="badge badge-rarity rarity-legendary">Légendaire</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Écho Légendaire — Royaume glacé · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.28 × 8.73 × 7.45 studs · 10 couleurs · 122.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/stellacorne.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/stellacorne.rhai">Rhai</a>
+              <a href="#stellacorne">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="nuagibus">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/nuagibus.glb" title="Ouvrir le GLB nuagibus">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/nuagibus.png" alt="Aperçu de Nuagibus">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Nuagibus</h3>
+              <code>nuagibus</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">372 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Écho Commun — Îles célestes · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.1 × 3.61 × 5.7 studs · 9 couleurs · 40.1 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/nuagibus.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/nuagibus.rhai">Rhai</a>
+              <a href="#nuagibus">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="zephirin">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/zephirin.glb" title="Ouvrir le GLB zephirin">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/zephirin.png" alt="Aperçu de Zephirin">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Zephirin</h3>
+              <code>zephirin</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">396 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Écho Commun — Îles célestes · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.55 × 4.29 × 3.67 studs · 6 couleurs · 42.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/zephirin.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/zephirin.rhai">Rhai</a>
+              <a href="#zephirin">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="astroblou">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/astroblou.glb" title="Ouvrir le GLB astroblou">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/astroblou.png" alt="Aperçu de Astroblou">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Astroblou</h3>
+              <code>astroblou</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_rare</span> <span class="badge badge-tri">492 tris</span> <span class="badge badge-rarity rarity-rare">Rare</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Écho Rare — Îles célestes · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.15 × 4.44 × 3.21 studs · 5 couleurs · 52.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/astroblou.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/astroblou.rhai">Rhai</a>
+              <a href="#astroblou">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="aerocerf">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/aerocerf.glb" title="Ouvrir le GLB aerocerf">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/aerocerf.png" alt="Aperçu de Aerocerf">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Aerocerf</h3>
+              <code>aerocerf</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_epic</span> <span class="badge badge-tri">732 tris</span> <span class="badge badge-rarity rarity-epic">Épique</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Écho Épique — Îles célestes · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5.95 × 6.68 × 5.93 studs · 8 couleurs · 78.1 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/aerocerf.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/aerocerf.rhai">Rhai</a>
+              <a href="#aerocerf">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="etherion">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/etherion.glb" title="Ouvrir le GLB etherion">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/etherion.png" alt="Aperçu de Etherion">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Etherion</h3>
+              <code>etherion</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_legendary</span> <span class="badge badge-tri">1056 tris</span> <span class="badge badge-rarity rarity-legendary">Légendaire</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Écho Légendaire — Îles célestes · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">7 × 7.18 × 8.15 studs · 8 couleurs · 112.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/etherion.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/etherion.rhai">Rhai</a>
+              <a href="#etherion">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="brasio">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/brasio.glb" title="Ouvrir le GLB brasio">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/brasio.png" alt="Aperçu de Brasio">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Brasio</h3>
+              <code>brasio</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">384 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Écho Commun — Monde volcanique · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5 × 4.98 × 3.88 studs · 6 couleurs · 41.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/brasio.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/brasio.rhai">Rhai</a>
+              <a href="#brasio">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="brasix">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/brasix.glb" title="Ouvrir le GLB brasix">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/brasix.png" alt="Aperçu de Brasix">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Brasix</h3>
+              <code>brasix</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_common</span> <span class="badge badge-tri">396 tris</span> <span class="badge badge-rarity rarity-common">Commun</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Écho Commun — Monde volcanique · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.15 × 2.57 × 6.15 studs · 7 couleurs · 42.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/brasix.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/brasix.rhai">Rhai</a>
+              <a href="#brasix">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="pyrofee">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/pyrofee.glb" title="Ouvrir le GLB pyrofee">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/pyrofee.png" alt="Aperçu de Pyrofee">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Pyrofee</h3>
+              <code>pyrofee</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_rare</span> <span class="badge badge-tri">492 tris</span> <span class="badge badge-rarity rarity-rare">Rare</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Écho Rare — Monde volcanique · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">2.89 × 3.03 × 7.46 studs · 6 couleurs · 52.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/pyrofee.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/pyrofee.rhai">Rhai</a>
+              <a href="#pyrofee">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="magmarok">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/magmarok.glb" title="Ouvrir le GLB magmarok">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/magmarok.png" alt="Aperçu de Magmarok">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Magmarok</h3>
+              <code>magmarok</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_epic</span> <span class="badge badge-tri">744 tris</span> <span class="badge badge-rarity rarity-epic">Épique</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Écho Épique — Monde volcanique · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.89 × 5.13 × 2.67 studs · 6 couleurs · 79.3 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/magmarok.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/magmarok.rhai">Rhai</a>
+              <a href="#magmarok">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="volkanos">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/echos/volkanos.glb" title="Ouvrir le GLB volkanos">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/echos/volkanos.png" alt="Aperçu de Volkanos">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Volkanos</h3>
+              <code>volkanos</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">echo_legendary</span> <span class="badge badge-tri">1092 tris</span> <span class="badge badge-rarity rarity-legendary">Légendaire</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Écho Légendaire — Monde volcanique · source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">8.5 × 8.28 × 3.55 studs · 7 couleurs · 116.0 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/volkanos.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/echos/volkanos.rhai">Rhai</a>
+              <a href="#volkanos">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="train">
+      <div class="group-head">
+        <h2>🚂 Train — locomotive et 6 wagons <span class="count">7</span></h2>
+        <p>Locomotive T0 Vapeur de Bois et les six wagons thématiques.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="locomotive_t0">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/train/locomotive_t0.glb" title="Ouvrir le GLB locomotive_t0">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/train/locomotive_t0_zoom.png" alt="Aperçu de Locomotive Vapeur de Bois (T0)">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Locomotive Vapeur de Bois (T0)</h3>
+              <code>locomotive_t0</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">locomotive_t0</span> <span class="badge badge-tri">2184 tris</span></div>
+            <p class="notes">Locomotive à vapeur T0 bleu nuit et laiton : roues voxel, bielles, chaudière à bandes, abri vitré, cheminée et phare.</p>
+            <p class="meta">8.3 × 10.31 × 14.43 studs · 13 couleurs · 231.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/train/locomotive_t0.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/train/locomotive_t0.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/train/locomotive_t0.rhai">Rhai</a>
+              <a href="#locomotive_t0">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="wagon_maison">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/train/wagon_maison.glb" title="Ouvrir le GLB wagon_maison">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_maison_zoom.png" alt="Aperçu de Wagon — Maison">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Wagon — Maison</h3>
+              <code>wagon_maison</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">wagon</span> <span class="badge badge-tri">1428 tris</span></div>
+            <p class="notes">Wagon Maison autonome : coque, toit, fenêtres, portes et aménagement intérieur spécifique.</p>
+            <p class="meta">8.14 × 6.61 × 14.2 studs · 16 couleurs · 151.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_maison.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_maison.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_maison.rhai">Rhai</a>
+              <a href="#wagon_maison">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="wagon_atelier">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/train/wagon_atelier.glb" title="Ouvrir le GLB wagon_atelier">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_atelier_zoom.png" alt="Aperçu de Wagon — Atelier">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Wagon — Atelier</h3>
+              <code>wagon_atelier</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">wagon</span> <span class="badge badge-tri">1476 tris</span></div>
+            <p class="notes">Wagon Atelier autonome : coque, toit, fenêtres, portes et aménagement intérieur spécifique.</p>
+            <p class="meta">8.14 × 6.61 × 14.2 studs · 14 couleurs · 156.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_atelier.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_atelier.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_atelier.rhai">Rhai</a>
+              <a href="#wagon_atelier">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="wagon_stockage">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/train/wagon_stockage.glb" title="Ouvrir le GLB wagon_stockage">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_stockage_zoom.png" alt="Aperçu de Wagon — Stockage">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Wagon — Stockage</h3>
+              <code>wagon_stockage</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">wagon</span> <span class="badge badge-tri">1596 tris</span></div>
+            <p class="notes">Wagon Stockage autonome : coque, toit, fenêtres, portes et aménagement intérieur spécifique.</p>
+            <p class="meta">8.14 × 6.61 × 14.2 studs · 15 couleurs · 169.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_stockage.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_stockage.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_stockage.rhai">Rhai</a>
+              <a href="#wagon_stockage">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="wagon_laboratoire">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/train/wagon_laboratoire.glb" title="Ouvrir le GLB wagon_laboratoire">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_laboratoire_zoom.png" alt="Aperçu de Wagon — Laboratoire">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Wagon — Laboratoire</h3>
+              <code>wagon_laboratoire</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">wagon</span> <span class="badge badge-tri">1596 tris</span></div>
+            <p class="notes">Wagon Laboratoire autonome : coque, toit, fenêtres, portes et aménagement intérieur spécifique.</p>
+            <p class="meta">8.14 × 6.61 × 14.2 studs · 16 couleurs · 169.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_laboratoire.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_laboratoire.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_laboratoire.rhai">Rhai</a>
+              <a href="#wagon_laboratoire">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="wagon_jardin">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/train/wagon_jardin.glb" title="Ouvrir le GLB wagon_jardin">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_jardin_zoom.png" alt="Aperçu de Wagon — Jardin">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Wagon — Jardin</h3>
+              <code>wagon_jardin</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">wagon</span> <span class="badge badge-tri">1596 tris</span></div>
+            <p class="notes">Wagon Jardin autonome : coque, toit, fenêtres, portes et aménagement intérieur spécifique.</p>
+            <p class="meta">8.14 × 6.61 × 14.2 studs · 19 couleurs · 169.2 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_jardin.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_jardin.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_jardin.rhai">Rhai</a>
+              <a href="#wagon_jardin">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="wagon_exposition">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/train/wagon_exposition.glb" title="Ouvrir le GLB wagon_exposition">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_exposition_zoom.png" alt="Aperçu de Wagon — Exposition">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Wagon — Exposition</h3>
+              <code>wagon_exposition</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">wagon</span> <span class="badge badge-tri">1572 tris</span></div>
+            <p class="notes">Wagon Exposition autonome : coque, toit, fenêtres, portes et aménagement intérieur spécifique.</p>
+            <p class="meta">8.14 × 6.61 × 14.2 studs · 17 couleurs · 166.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_exposition.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/train/wagon_exposition.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/train/wagon_exposition.rhai">Rhai</a>
+              <a href="#wagon_exposition">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="gare">
+      <div class="group-head">
+        <h2>🚉 Gare et quai <span class="count">2</span></h2>
+        <p>Hall de gare complet et module de quai.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="gare_station">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/gare/gare_station.glb" title="Ouvrir le GLB gare_station">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/gare/gare_station_zoom.png" alt="Aperçu de Gare — Hall, quais et auvent">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Gare — Hall, quais et auvent</h3>
+              <code>gare_station</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">station_building</span> <span class="badge badge-tri">3996 tris</span></div>
+            <p class="notes">Gare complète : quai en pierre et bois, hall à colombages, toit étagé, horloge, auvent, tableau des départs, lampadaires, bancs et dalle de spawn.</p>
+            <p class="meta">36.5 × 14.6 × 65.7 studs · 21 couleurs · 422.3 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/gare/gare_station.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/gare/gare_station.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/gare/gare_station.rhai">Rhai</a>
+              <a href="#gare_station">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="quai_gare">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/gare/quai_gare.glb" title="Ouvrir le GLB quai_gare">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/gare/quai_gare_zoom.png" alt="Aperçu de Quai — Élément de gare">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Quai — Élément de gare</h3>
+              <code>quai_gare</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">station_module</span> <span class="badge badge-tri">396 tris</span></div>
+            <p class="notes">Module de quai 9 × 70 : tablier, bord corail, mât et fanion, panneau, deux lampadaires, banc et bollards.</p>
+            <p class="meta">10.3 × 9.79 × 70 studs · 10 couleurs · 42.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/gare/quai_gare.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/gare/quai_gare.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/gare/quai_gare.rhai">Rhai</a>
+              <a href="#quai_gare">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="territoires">
+      <div class="group-head">
+        <h2>🗺️ Territoires — 5 îles <span class="count">5</span></h2>
+        <p>Terrains voxel des cinq biomes, fidèles au heightPlan du jeu.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="ile_foret">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/territoires/ile_foret.glb" title="Ouvrir le GLB ile_foret">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_foret_zoom.png" alt="Aperçu de Île — Forêt">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Île — Forêt</h3>
+              <code>ile_foret</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">island_terrain</span> <span class="badge badge-tri">11460 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Terrain voxel 20 × 20 du biome Forêt, fidèle au heightPlan du jeu, avec dock, ruisseau, cascade et accents propres au biome.</p>
+            <p class="meta">169.45 × 22.93 × 160.8 studs · 37 couleurs · 1209.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_foret.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_foret.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_foret.rhai">Rhai</a>
+              <a href="#ile_foret">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="ile_desert">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/territoires/ile_desert.glb" title="Ouvrir le GLB ile_desert">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_desert_zoom.png" alt="Aperçu de Île — Désert">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Île — Désert</h3>
+              <code>ile_desert</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">island_terrain</span> <span class="badge badge-tri">11796 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Terrain voxel 20 × 20 du biome Désert, fidèle au heightPlan du jeu, avec dock, ruisseau, cascade et accents propres au biome.</p>
+            <p class="meta">169.45 × 19.46 × 160.8 studs · 38 couleurs · 1245.0 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_desert.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_desert.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_desert.rhai">Rhai</a>
+              <a href="#ile_desert">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="ile_royaume_glace">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/territoires/ile_royaume_glace.glb" title="Ouvrir le GLB ile_royaume_glace">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_royaume_glace_zoom.png" alt="Aperçu de Île — Royaume glacé">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Île — Royaume glacé</h3>
+              <code>ile_royaume_glace</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">island_terrain</span> <span class="badge badge-tri">11448 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Terrain voxel 20 × 20 du biome Royaume glacé, fidèle au heightPlan du jeu, avec dock, ruisseau, cascade et accents propres au biome.</p>
+            <p class="meta">169.45 × 20.77 × 160.8 studs · 30 couleurs · 1208.3 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_royaume_glace.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_royaume_glace.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_royaume_glace.rhai">Rhai</a>
+              <a href="#ile_royaume_glace">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="ile_iles_celestes">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/territoires/ile_iles_celestes.glb" title="Ouvrir le GLB ile_iles_celestes">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_iles_celestes_zoom.png" alt="Aperçu de Île — Îles célestes">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Île — Îles célestes</h3>
+              <code>ile_iles_celestes</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">island_terrain</span> <span class="badge badge-tri">11604 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Terrain voxel 20 × 20 du biome Îles célestes, fidèle au heightPlan du jeu, avec dock, ruisseau, cascade et accents propres au biome.</p>
+            <p class="meta">169.45 × 21.24 × 160.8 studs · 33 couleurs · 1224.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_iles_celestes.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_iles_celestes.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_iles_celestes.rhai">Rhai</a>
+              <a href="#ile_iles_celestes">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="ile_monde_volcanique">
+          <a class="preview preview-zoom" href="../../assets/BLOCK_EXPRESS/models/territoires/ile_monde_volcanique.glb" title="Ouvrir le GLB ile_monde_volcanique">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_monde_volcanique_zoom.png" alt="Aperçu de Île — Monde volcanique">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Île — Monde volcanique</h3>
+              <code>ile_monde_volcanique</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">island_terrain</span> <span class="badge badge-tri">11556 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Terrain voxel 20 × 20 du biome Monde volcanique, fidèle au heightPlan du jeu, avec dock, ruisseau, cascade et accents propres au biome.</p>
+            <p class="meta">169.45 × 20.5 × 160.8 studs · 32 couleurs · 1219.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_monde_volcanique.glb" download>⬇ GLB</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/previews/territoires/ile_monde_volcanique.png">4 vues</a>
+              <a href="../../assets/BLOCK_EXPRESS/models/territoires/ile_monde_volcanique.rhai">Rhai</a>
+              <a href="#ile_monde_volcanique">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="ressources">
+      <div class="group-head">
+        <h2>⛏️ Ressources — 20 nœuds et 5 veines <span class="count">25</span></h2>
+        <p>Nœuds communs, nœuds rares et grandes veines co-op.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="node_bois_de_sylve">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_bois_de_sylve.glb" title="Ouvrir le GLB node_bois_de_sylve">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_bois_de_sylve.png" alt="Aperçu de Bois de Sylve">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Bois de Sylve</h3>
+              <code>node_bois_de_sylve</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Nœud commun de Forêt — Bois de Sylve, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 2.88 × 3.2 studs · 7 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_bois_de_sylve.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_bois_de_sylve.rhai">Rhai</a>
+              <a href="#node_bois_de_sylve">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_sporange">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_sporange.glb" title="Ouvrir le GLB node_sporange">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_sporange.png" alt="Aperçu de Sporange">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Sporange</h3>
+              <code>node_sporange</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Nœud commun de Forêt — Sporange, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.2 × 2.8 × 3.4 studs · 7 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_sporange.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_sporange.rhai">Rhai</a>
+              <a href="#node_sporange">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_fibre_de_mousse">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_fibre_de_mousse.glb" title="Ouvrir le GLB node_fibre_de_mousse">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_fibre_de_mousse.png" alt="Aperçu de Fibre de Mousse">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Fibre de Mousse</h3>
+              <code>node_fibre_de_mousse</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">120 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Nœud commun de Forêt — Fibre de Mousse, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.8 × 2.48 × 3.6 studs · 5 couleurs · 13.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_fibre_de_mousse.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_fibre_de_mousse.rhai">Rhai</a>
+              <a href="#node_fibre_de_mousse">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_seve_cristalline">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_seve_cristalline.glb" title="Ouvrir le GLB node_seve_cristalline">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_seve_cristalline.png" alt="Aperçu de Sève Cristalline">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Sève Cristalline</h3>
+              <code>node_seve_cristalline</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">rare_node</span> <span class="badge badge-tri">216 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Nœud rare de Forêt — Sève Cristalline, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">5 × 4.8 × 4.45 studs · 8 couleurs · 23.6 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_seve_cristalline.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_seve_cristalline.rhai">Rhai</a>
+              <a href="#node_seve_cristalline">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="veine_foret">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/veine_foret.glb" title="Ouvrir le GLB veine_foret">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/veine_foret.png" alt="Aperçu de Grande veine — Sève Cristalline">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Grande veine — Sève Cristalline</h3>
+              <code>veine_foret</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">coop_vein</span> <span class="badge badge-tri">408 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Grande veine co-op de Forêt (Sève Cristalline) : gros amas voxel et éclats rares.</p>
+            <p class="meta">7.6 × 7.7 × 7.3 studs · 11 couleurs · 43.9 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_foret.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_foret.rhai">Rhai</a>
+              <a href="#veine_foret">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_sable_de_verre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_sable_de_verre.glb" title="Ouvrir le GLB node_sable_de_verre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_sable_de_verre.png" alt="Aperçu de Sable de Verre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Sable de Verre</h3>
+              <code>node_sable_de_verre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Nœud commun de Désert — Sable de Verre, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 3.05 × 3.8 studs · 7 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_sable_de_verre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_sable_de_verre.rhai">Rhai</a>
+              <a href="#node_sable_de_verre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_eclat_d_ambre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_ambre.glb" title="Ouvrir le GLB node_eclat_d_ambre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_eclat_d_ambre.png" alt="Aperçu de Éclat d'Ambre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Éclat d'Ambre</h3>
+              <code>node_eclat_d_ambre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Nœud commun de Désert — Éclat d'Ambre, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.8 × 2.95 × 3.4 studs · 6 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_ambre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_ambre.rhai">Rhai</a>
+              <a href="#node_eclat_d_ambre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_eclat_de_quartz">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_de_quartz.glb" title="Ouvrir le GLB node_eclat_de_quartz">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_eclat_de_quartz.png" alt="Aperçu de Éclat de Quartz">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Éclat de Quartz</h3>
+              <code>node_eclat_de_quartz</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Nœud commun de Désert — Éclat de Quartz, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.8 × 3.4 × 3.4 studs · 6 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_de_quartz.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_de_quartz.rhai">Rhai</a>
+              <a href="#node_eclat_de_quartz">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_coeur_de_soleil">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_coeur_de_soleil.glb" title="Ouvrir le GLB node_coeur_de_soleil">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_coeur_de_soleil.png" alt="Aperçu de Cœur de Soleil">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cœur de Soleil</h3>
+              <code>node_coeur_de_soleil</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">rare_node</span> <span class="badge badge-tri">216 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Nœud rare de Désert — Cœur de Soleil, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.8 × 5.03 × 4.6 studs · 6 couleurs · 23.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_coeur_de_soleil.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_coeur_de_soleil.rhai">Rhai</a>
+              <a href="#node_coeur_de_soleil">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="veine_desert">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/veine_desert.glb" title="Ouvrir le GLB veine_desert">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/veine_desert.png" alt="Aperçu de Grande veine — Cœur de Soleil">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Grande veine — Cœur de Soleil</h3>
+              <code>veine_desert</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">coop_vein</span> <span class="badge badge-tri">384 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Grande veine co-op de Désert (Cœur de Soleil) : gros amas voxel et éclats rares.</p>
+            <p class="meta">7.3 × 7.45 × 7.3 studs · 8 couleurs · 41.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_desert.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_desert.rhai">Rhai</a>
+              <a href="#veine_desert">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_glace_bleue">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_glace_bleue.glb" title="Ouvrir le GLB node_glace_bleue">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_glace_bleue.png" alt="Aperçu de Glace Bleue">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Glace Bleue</h3>
+              <code>node_glace_bleue</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Nœud commun de Royaume glacé — Glace Bleue, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 3.1 × 3.8 studs · 6 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_glace_bleue.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_glace_bleue.rhai">Rhai</a>
+              <a href="#node_glace_bleue">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_neige_tassee">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_neige_tassee.glb" title="Ouvrir le GLB node_neige_tassee">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_neige_tassee.png" alt="Aperçu de Neige Tassée">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Neige Tassée</h3>
+              <code>node_neige_tassee</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">120 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Nœud commun de Royaume glacé — Neige Tassée, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 2.46 × 3.8 studs · 6 couleurs · 13.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_neige_tassee.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_neige_tassee.rhai">Rhai</a>
+              <a href="#node_neige_tassee">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_minerai_de_givre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_minerai_de_givre.glb" title="Ouvrir le GLB node_minerai_de_givre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_minerai_de_givre.png" alt="Aperçu de Minerai de Givre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Minerai de Givre</h3>
+              <code>node_minerai_de_givre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Nœud commun de Royaume glacé — Minerai de Givre, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.9 × 3.23 × 3.6 studs · 6 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_minerai_de_givre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_minerai_de_givre.rhai">Rhai</a>
+              <a href="#node_minerai_de_givre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_eclat_d_aurore">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_aurore.glb" title="Ouvrir le GLB node_eclat_d_aurore">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_eclat_d_aurore.png" alt="Aperçu de Éclat d'Aurore">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Éclat d'Aurore</h3>
+              <code>node_eclat_d_aurore</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">rare_node</span> <span class="badge badge-tri">216 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Nœud rare de Royaume glacé — Éclat d'Aurore, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.6 × 5.05 × 4.4 studs · 8 couleurs · 23.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_aurore.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_aurore.rhai">Rhai</a>
+              <a href="#node_eclat_d_aurore">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="veine_royaume_glace">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/veine_royaume_glace.glb" title="Ouvrir le GLB veine_royaume_glace">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/veine_royaume_glace.png" alt="Aperçu de Grande veine — Éclat d'Aurore">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Grande veine — Éclat d'Aurore</h3>
+              <code>veine_royaume_glace</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">coop_vein</span> <span class="badge badge-tri">384 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Grande veine co-op de Royaume glacé (Éclat d'Aurore) : gros amas voxel et éclats rares.</p>
+            <p class="meta">6.45 × 7.55 × 6.35 studs · 10 couleurs · 41.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_royaume_glace.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_royaume_glace.rhai">Rhai</a>
+              <a href="#veine_royaume_glace">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_bois_flottant">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_bois_flottant.glb" title="Ouvrir le GLB node_bois_flottant">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_bois_flottant.png" alt="Aperçu de Bois Flottant">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Bois Flottant</h3>
+              <code>node_bois_flottant</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Nœud commun de Îles célestes — Bois Flottant, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 2.6 × 3.8 studs · 9 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_bois_flottant.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_bois_flottant.rhai">Rhai</a>
+              <a href="#node_bois_flottant">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_plume_de_nuage">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_plume_de_nuage.glb" title="Ouvrir le GLB node_plume_de_nuage">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_plume_de_nuage.png" alt="Aperçu de Plume de Nuage">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Plume de Nuage</h3>
+              <code>node_plume_de_nuage</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Nœud commun de Îles célestes — Plume de Nuage, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 3.45 × 3.8 studs · 5 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_plume_de_nuage.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_plume_de_nuage.rhai">Rhai</a>
+              <a href="#node_plume_de_nuage">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_ether_leger">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_ether_leger.glb" title="Ouvrir le GLB node_ether_leger">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_ether_leger.png" alt="Aperçu de Éther Léger">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Éther Léger</h3>
+              <code>node_ether_leger</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Nœud commun de Îles célestes — Éther Léger, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 3.58 × 3.8 studs · 7 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_ether_leger.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_ether_leger.rhai">Rhai</a>
+              <a href="#node_ether_leger">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_eclat_d_etoile">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_etoile.glb" title="Ouvrir le GLB node_eclat_d_etoile">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_eclat_d_etoile.png" alt="Aperçu de Éclat d'Étoile">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Éclat d'Étoile</h3>
+              <code>node_eclat_d_etoile</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">rare_node</span> <span class="badge badge-tri">216 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Nœud rare de Îles célestes — Éclat d'Étoile, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.8 × 4.7 × 4.6 studs · 6 couleurs · 23.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_etoile.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_eclat_d_etoile.rhai">Rhai</a>
+              <a href="#node_eclat_d_etoile">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="veine_iles_celestes">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/veine_iles_celestes.glb" title="Ouvrir le GLB veine_iles_celestes">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/veine_iles_celestes.png" alt="Aperçu de Grande veine — Éclat d'Étoile">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Grande veine — Éclat d'Étoile</h3>
+              <code>veine_iles_celestes</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">coop_vein</span> <span class="badge badge-tri">384 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Grande veine co-op de Îles célestes (Éclat d'Étoile) : gros amas voxel et éclats rares.</p>
+            <p class="meta">7.5 × 7.5 × 6.7 studs · 10 couleurs · 41.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_iles_celestes.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_iles_celestes.rhai">Rhai</a>
+              <a href="#veine_iles_celestes">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_basalte">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_basalte.glb" title="Ouvrir le GLB node_basalte">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_basalte.png" alt="Aperçu de Basalte">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Basalte</h3>
+              <code>node_basalte</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Nœud commun de Monde volcanique — Basalte, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 3.13 × 3.8 studs · 5 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_basalte.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_basalte.rhai">Rhai</a>
+              <a href="#node_basalte">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_soufre">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_soufre.glb" title="Ouvrir le GLB node_soufre">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_soufre.png" alt="Aperçu de Soufre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Soufre</h3>
+              <code>node_soufre</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Nœud commun de Monde volcanique — Soufre, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">3.9 × 3.04 × 3.6 studs · 6 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_soufre.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_soufre.rhai">Rhai</a>
+              <a href="#node_soufre">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_braise_vive">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_braise_vive.glb" title="Ouvrir le GLB node_braise_vive">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_braise_vive.png" alt="Aperçu de Braise Vive">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Braise Vive</h3>
+              <code>node_braise_vive</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">resource_node</span> <span class="badge badge-tri">132 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Nœud commun de Monde volcanique — Braise Vive, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4 × 2.08 × 3.8 studs · 6 couleurs · 14.8 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_braise_vive.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_braise_vive.rhai">Rhai</a>
+              <a href="#node_braise_vive">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="node_coeur_de_magma">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/node_coeur_de_magma.glb" title="Ouvrir le GLB node_coeur_de_magma">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/node_coeur_de_magma.png" alt="Aperçu de Cœur de Magma">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cœur de Magma</h3>
+              <code>node_coeur_de_magma</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">rare_node</span> <span class="badge badge-tri">216 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Nœud rare de Monde volcanique — Cœur de Magma, source GeoMeshy Rhai, 1 MeshPart.</p>
+            <p class="meta">4.8 × 4.97 × 4.6 studs · 8 couleurs · 23.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_coeur_de_magma.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/node_coeur_de_magma.rhai">Rhai</a>
+              <a href="#node_coeur_de_magma">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="veine_monde_volcanique">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/ressources/veine_monde_volcanique.glb" title="Ouvrir le GLB veine_monde_volcanique">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/ressources/veine_monde_volcanique.png" alt="Aperçu de Grande veine — Cœur de Magma">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Grande veine — Cœur de Magma</h3>
+              <code>veine_monde_volcanique</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">coop_vein</span> <span class="badge badge-tri">384 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Grande veine co-op de Monde volcanique (Cœur de Magma) : gros amas voxel et éclats rares.</p>
+            <p class="meta">6.4 × 7.55 × 6.2 studs · 9 couleurs · 41.4 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_monde_volcanique.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/ressources/veine_monde_volcanique.rhai">Rhai</a>
+              <a href="#veine_monde_volcanique">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="secrets">
+      <div class="group-head">
+        <h2>🗿 Secrets et interactifs <span class="count">16</span></h2>
+        <p>Totems, voûtes, gardiens de biome et cloche de vent.</p>
+      </div>
+      <div class="grid">
+        <article class="card" id="totem_foret">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/totem_foret.glb" title="Ouvrir le GLB totem_foret">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/totem_foret.png" alt="Aperçu de Totem — Forêt">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Totem — Forêt</h3>
+              <code>totem_foret</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">252 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Totem activateur du biome Forêt, voxel sculpté et accents lumineux.</p>
+            <p class="meta">2.48 × 5.21 × 1.8 studs · 11 couleurs · 27.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_foret.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_foret.rhai">Rhai</a>
+              <a href="#totem_foret">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="voute_foret">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/voute_foret.glb" title="Ouvrir le GLB voute_foret">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/voute_foret.png" alt="Aperçu de Voûte — Forêt">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Voûte — Forêt</h3>
+              <code>voute_foret</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">300 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Voûte de récompense du biome Forêt, cadre et porte ornementés.</p>
+            <p class="meta">4.56 × 4.94 × 1.76 studs · 10 couleurs · 32.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_foret.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_foret.rhai">Rhai</a>
+              <a href="#voute_foret">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="gardien_foret">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_foret.glb" title="Ouvrir le GLB gardien_foret">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/gardien_foret.png" alt="Aperçu de Gardien — Moussarbre">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Gardien — Moussarbre</h3>
+              <code>gardien_foret</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">288 tris</span> <span class="badge badge-biome">Forêt</span></div>
+            <p class="notes">Gardien Moussarbre du biome Forêt, version voxel détaillée.</p>
+            <p class="meta">4.35 × 6.68 × 4.35 studs · 8 couleurs · 31.3 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_foret.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_foret.rhai">Rhai</a>
+              <a href="#gardien_foret">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="totem_desert">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/totem_desert.glb" title="Ouvrir le GLB totem_desert">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/totem_desert.png" alt="Aperçu de Totem — Désert">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Totem — Désert</h3>
+              <code>totem_desert</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">264 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Totem activateur du biome Désert, voxel sculpté et accents lumineux.</p>
+            <p class="meta">2.08 × 5.57 × 1.8 studs · 11 couleurs · 28.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_desert.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_desert.rhai">Rhai</a>
+              <a href="#totem_desert">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="voute_desert">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/voute_desert.glb" title="Ouvrir le GLB voute_desert">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/voute_desert.png" alt="Aperçu de Voûte — Désert">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Voûte — Désert</h3>
+              <code>voute_desert</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">276 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Voûte de récompense du biome Désert, cadre et porte ornementés.</p>
+            <p class="meta">4.6 × 4.42 × 1.76 studs · 12 couleurs · 30.0 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_desert.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_desert.rhai">Rhai</a>
+              <a href="#voute_desert">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="gardien_desert">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_desert.glb" title="Ouvrir le GLB gardien_desert">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/gardien_desert.png" alt="Aperçu de Gardien — Solarion">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Gardien — Solarion</h3>
+              <code>gardien_desert</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">300 tris</span> <span class="badge badge-biome">Désert</span></div>
+            <p class="notes">Gardien Solarion du biome Désert, version voxel détaillée.</p>
+            <p class="meta">3.33 × 5.77 × 6.67 studs · 10 couleurs · 32.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_desert.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_desert.rhai">Rhai</a>
+              <a href="#gardien_desert">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="totem_royaume_glace">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/totem_royaume_glace.glb" title="Ouvrir le GLB totem_royaume_glace">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/totem_royaume_glace.png" alt="Aperçu de Totem — Royaume glacé">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Totem — Royaume glacé</h3>
+              <code>totem_royaume_glace</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">252 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Totem activateur du biome Royaume glacé, voxel sculpté et accents lumineux.</p>
+            <p class="meta">2.02 × 5.48 × 1.8 studs · 9 couleurs · 27.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_royaume_glace.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_royaume_glace.rhai">Rhai</a>
+              <a href="#totem_royaume_glace">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="voute_royaume_glace">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/voute_royaume_glace.glb" title="Ouvrir le GLB voute_royaume_glace">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/voute_royaume_glace.png" alt="Aperçu de Voûte — Royaume glacé">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Voûte — Royaume glacé</h3>
+              <code>voute_royaume_glace</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">300 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Voûte de récompense du biome Royaume glacé, cadre et porte ornementés.</p>
+            <p class="meta">4.56 × 4.48 × 1.76 studs · 12 couleurs · 32.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_royaume_glace.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_royaume_glace.rhai">Rhai</a>
+              <a href="#voute_royaume_glace">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="gardien_royaume_glace">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_royaume_glace.glb" title="Ouvrir le GLB gardien_royaume_glace">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/gardien_royaume_glace.png" alt="Aperçu de Gardien — Stellacorne">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Gardien — Stellacorne</h3>
+              <code>gardien_royaume_glace</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">300 tris</span> <span class="badge badge-biome">Royaume glacé</span></div>
+            <p class="notes">Gardien Stellacorne du biome Royaume glacé, version voxel détaillée.</p>
+            <p class="meta">2.01 × 6.68 × 4.74 studs · 11 couleurs · 32.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_royaume_glace.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_royaume_glace.rhai">Rhai</a>
+              <a href="#gardien_royaume_glace">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="totem_iles_celestes">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/totem_iles_celestes.glb" title="Ouvrir le GLB totem_iles_celestes">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/totem_iles_celestes.png" alt="Aperçu de Totem — Îles célestes">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Totem — Îles célestes</h3>
+              <code>totem_iles_celestes</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">276 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Totem activateur du biome Îles célestes, voxel sculpté et accents lumineux.</p>
+            <p class="meta">2.35 × 5.23 × 2.02 studs · 11 couleurs · 30.0 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_iles_celestes.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_iles_celestes.rhai">Rhai</a>
+              <a href="#totem_iles_celestes">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="voute_iles_celestes">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/voute_iles_celestes.glb" title="Ouvrir le GLB voute_iles_celestes">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/voute_iles_celestes.png" alt="Aperçu de Voûte — Îles célestes">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Voûte — Îles célestes</h3>
+              <code>voute_iles_celestes</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">288 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Voûte de récompense du biome Îles célestes, cadre et porte ornementés.</p>
+            <p class="meta">4.56 × 5.04 × 1.76 studs · 12 couleurs · 31.3 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_iles_celestes.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_iles_celestes.rhai">Rhai</a>
+              <a href="#voute_iles_celestes">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="gardien_iles_celestes">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_iles_celestes.glb" title="Ouvrir le GLB gardien_iles_celestes">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/gardien_iles_celestes.png" alt="Aperçu de Gardien — Éthérion">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Gardien — Éthérion</h3>
+              <code>gardien_iles_celestes</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">300 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Gardien Éthérion du biome Îles célestes, version voxel détaillée.</p>
+            <p class="meta">4.08 × 6.57 × 5.68 studs · 10 couleurs · 32.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_iles_celestes.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_iles_celestes.rhai">Rhai</a>
+              <a href="#gardien_iles_celestes">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="totem_monde_volcanique">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/totem_monde_volcanique.glb" title="Ouvrir le GLB totem_monde_volcanique">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/totem_monde_volcanique.png" alt="Aperçu de Totem — Monde volcanique">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Totem — Monde volcanique</h3>
+              <code>totem_monde_volcanique</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">264 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Totem activateur du biome Monde volcanique, voxel sculpté et accents lumineux.</p>
+            <p class="meta">2.02 × 5.29 × 1.81 studs · 9 couleurs · 28.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_monde_volcanique.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/totem_monde_volcanique.rhai">Rhai</a>
+              <a href="#totem_monde_volcanique">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="voute_monde_volcanique">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/voute_monde_volcanique.glb" title="Ouvrir le GLB voute_monde_volcanique">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/voute_monde_volcanique.png" alt="Aperçu de Voûte — Monde volcanique">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Voûte — Monde volcanique</h3>
+              <code>voute_monde_volcanique</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">300 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Voûte de récompense du biome Monde volcanique, cadre et porte ornementés.</p>
+            <p class="meta">4.56 × 4.8 × 1.76 studs · 12 couleurs · 32.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_monde_volcanique.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/voute_monde_volcanique.rhai">Rhai</a>
+              <a href="#voute_monde_volcanique">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="gardien_monde_volcanique">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_monde_volcanique.glb" title="Ouvrir le GLB gardien_monde_volcanique">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/gardien_monde_volcanique.png" alt="Aperçu de Gardien — Volkanos">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Gardien — Volkanos</h3>
+              <code>gardien_monde_volcanique</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">300 tris</span> <span class="badge badge-biome">Monde volcanique</span></div>
+            <p class="notes">Gardien Volkanos du biome Monde volcanique, version voxel détaillée.</p>
+            <p class="meta">5.1 × 6.75 × 2.64 studs · 9 couleurs · 32.5 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_monde_volcanique.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/gardien_monde_volcanique.rhai">Rhai</a>
+              <a href="#gardien_monde_volcanique">#</a>
+            </p>
+          </div>
+        </article>
+        <article class="card" id="cloche_vent">
+          <a class="preview" href="../../assets/BLOCK_EXPRESS/models/secrets/cloche_vent.glb" title="Ouvrir le GLB cloche_vent">
+            <img loading="lazy" src="../../assets/BLOCK_EXPRESS/models/previews/secrets/cloche_vent.png" alt="Aperçu de Cloche de vent — Îles célestes">
+          </a>
+          <div class="card-body">
+            <div class="card-head">
+              <h3>Cloche de vent — Îles célestes</h3>
+              <code>cloche_vent</code>
+            </div>
+            <div class="badges"><span class="badge badge-cat">interactive</span> <span class="badge badge-tri">264 tris</span> <span class="badge badge-biome">Îles célestes</span></div>
+            <p class="notes">Cloche de vent du biome Îles célestes : poteau, cloche et ruban voxel.</p>
+            <p class="meta">1.95 × 3.29 × 1.73 studs · 11 couleurs · 28.7 Ko · 1 MeshPart</p>
+            <p class="links">
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/cloche_vent.glb" download>⬇ GLB</a>
+              
+              <a href="../../assets/BLOCK_EXPRESS/models/secrets/cloche_vent.rhai">Rhai</a>
+              <a href="#cloche_vent">#</a>
+            </p>
+          </div>
+        </article>
+      </div>
+    </section>
+    <section class="group" id="budgets">
+      <div class="group-head">
+        <h2>📊 Récapitulatif par catégorie</h2>
+        <p>Triangles mesurés dans les GLB. Les budgets cibles/max sont ceux de <code>src/shared/Game/AssetBudget.luau</code>.</p>
+      </div>
+      <table class="budget">
+        <thead><tr><th>Catégorie</th><th>Modèles</th><th>Triangles</th></tr></thead>
+        <tbody>
+          <tr><td><code>interactive</code></td><td>19</td><td>5 244</td></tr>
+          <tr><td><code>resource_node</code></td><td>15</td><td>1 956</td></tr>
+          <tr><td><code>small_prop</code></td><td>11</td><td>792</td></tr>
+          <tr><td><code>echo_common</code></td><td>10</td><td>4 044</td></tr>
+          <tr><td><code>basalt_rock</code></td><td>6</td><td>1 020</td></tr>
+          <tr><td><code>standard_tree</code></td><td>6</td><td>648</td></tr>
+          <tr><td><code>wagon</code></td><td>6</td><td>9 264</td></tr>
+          <tr><td><code>coop_vein</code></td><td>5</td><td>1 944</td></tr>
+          <tr><td><code>crystal_arch</code></td><td>5</td><td>912</td></tr>
+          <tr><td><code>echo_epic</code></td><td>5</td><td>3 708</td></tr>
+          <tr><td><code>echo_legendary</code></td><td>5</td><td>5 436</td></tr>
+          <tr><td><code>echo_rare</code></td><td>5</td><td>2 568</td></tr>
+          <tr><td><code>ice_stalagmite</code></td><td>5</td><td>1 032</td></tr>
+          <tr><td><code>island_terrain</code></td><td>5</td><td>57 864</td></tr>
+          <tr><td><code>rare_node</code></td><td>5</td><td>1 080</td></tr>
+          <tr><td><code>cloud_islet</code></td><td>4</td><td>732</td></tr>
+          <tr><td><code>chest</code></td><td>2</td><td>492</td></tr>
+          <tr><td><code>giant_mushroom</code></td><td>2</td><td>480</td></tr>
+          <tr><td><code>giant_tree</code></td><td>2</td><td>696</td></tr>
+          <tr><td><code>biome_dock</code></td><td>1</td><td>660</td></tr>
+          <tr><td><code>locomotive_t0</code></td><td>1</td><td>2 184</td></tr>
+          <tr><td><code>station_building</code></td><td>1</td><td>3 996</td></tr>
+          <tr><td><code>station_module</code></td><td>1</td><td>396</td></tr>
+        </tbody>
+      </table>
+      <p class="meta">Manifeste complet : <a href="../../assets/BLOCK_EXPRESS/models/models-manifest.json">models-manifest.json</a> · Guide : <a href="MODELES_VOXEL.md">MODELES_VOXEL.md</a> · Commande d’audit : <code>lune run scripts/audit-assets.luau --manifest assets/BLOCK_EXPRESS/models/models-manifest.json</code></p>
+    </section>
+</main>
+<footer>
+  <div class="wrap">
+    <h2>Comment relire un modèle</h2>
+    <p>Chaque carte donne un aperçu GeoMeshy 4 vues, le GLB (à ouvrir dans un visualiseur glTF ou Blender) et la source <code>.rhai</code>. Les sources sont dans <code>assets/BLOCK_EXPRESS/models/&lt;famille&gt;/</code>, les aperçus dans <code>assets/BLOCK_EXPRESS/models/previews/&lt;famille&gt;/</code>.</p>
+  </div>
+</footer>
+</body>
+</html>
