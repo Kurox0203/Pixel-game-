@@ -106,6 +106,18 @@ local function newProfile(): Profile
 		exposition = { slots = {} },
 		cosmetics = { prismes = 0, owned = {}, title = "" },
 		stats = { expeditions = 0, harvests = 0, tames = 0, chests = 0 },
+		-- Phase 8 UI preferences (see Shared.UI.SettingsRules); trackedQuestId feeds the HUD.
+		ui = {
+			language = "fr",
+			animations = true,
+			reducedParticles = false,
+			cameraShake = true,
+			quality = "Auto",
+			volumeMaster = 1,
+			volumeMusic = 1,
+			volumeSfx = 1,
+			trackedQuestId = "",
+		},
 	}
 end
 

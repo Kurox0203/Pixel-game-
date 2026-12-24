@@ -1,6 +1,8 @@
 --!strict
--- Client entry point. Starts the prototype controllers (train ride lock, HUD) and the screens
--- (Train, Quêtes, Atelier/Améliorations/Voyages/Jardin, Bestiaire, audio).
+-- Client entry point. Starts the prototype controllers (train ride lock, audio, emotes), the
+-- legacy screens (Train, Quêtes, Atelier/Améliorations, Bestiaire) and the phase 8 UI layer:
+-- UIStateController, UILocalizationController, NotificationController, ScreenManager, the final
+-- HUD and the new final screens (Menu, Inventaire, Carte, Boutique, Paramètres, Départs, Butin).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -8,6 +10,10 @@ local Logger = require(Shared:WaitForChild("Core"):WaitForChild("Logger"))
 local TrainRideController = require(script.Controllers.TrainRideController)
 local AudioController = require(script.Controllers.AudioController)
 local EmoteController = require(script.Controllers.EmoteController)
+local UIStateController = require(script.Controllers.UIStateController)
+local UILocalizationController = require(script.Controllers.UILocalizationController)
+local NotificationController = require(script.Controllers.NotificationController)
+local ScreenManager = require(script.Controllers.ScreenManager)
 local HarvestHud = require(script.Screens.HarvestHud)
 local TrainScreen = require(script.Screens.TrainScreen)
 local QuestScreen = require(script.Screens.QuestScreen)
@@ -20,14 +26,11 @@ logger.info("Client bootstrap started", { placeId = game.PlaceId })
 local rideController = TrainRideController.new()
 rideController:start()
 
-local hud = HarvestHud.new()
-hud:start()
+local audio = AudioController.new()
+audio:start()
 
 local trainScreen = TrainScreen.new()
 trainScreen:start()
-
-local audio = AudioController.new()
-audio:start()
 
 local questScreen = QuestScreen.new(audio)
 questScreen:start()
@@ -41,6 +44,34 @@ bestiaryScreen:start()
 local emoteController = EmoteController.new(audio)
 emoteController:start()
 
+-- Phase 8 UI layer.
+local loc = UILocalizationController.new("fr")
+local state = UIStateController.new()
+local ctx: any = {
+	loc = loc,
+	state = state,
+	audio = audio,
+}
+local notifications = NotificationController.new(ctx)
+ctx.notifications = notifications
+ctx.notify = function(text: string, kind: string?)
+	notifications:push({ text = text, kind = kind or "info" })
+end
+state:start()
+notifications:start()
+local manager = ScreenManager.new(ctx, {
+	legacy = {
+		train = trainScreen,
+		quests = questScreen,
+		upgrades = upgradeScreen,
+		bestiary = bestiaryScreen,
+		emotes = emoteController,
+	},
+})
+manager:start()
+local hud = HarvestHud.new(ctx)
+hud:start()
+
 logger.info("Client prototype started", {
 	rideController = true,
 	hud = true,
@@ -50,4 +81,23 @@ logger.info("Client prototype started", {
 	bestiaryScreen = true,
 	emoteController = true,
 	audio = true,
+	uiState = true,
+	localization = state.settings.language,
+	screens = 7,
 })
+
+return {
+	ctx = ctx,
+	manager = manager,
+	state = state,
+	loc = loc,
+	notifications = notifications,
+	hud = hud,
+	audio = audio,
+	trainScreen = trainScreen,
+	questScreen = questScreen,
+	upgradeScreen = upgradeScreen,
+	bestiaryScreen = bestiaryScreen,
+	emoteController = emoteController,
+	rideController = rideController,
+}

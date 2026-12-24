@@ -19,6 +19,7 @@ local QuestService = require(script.systems.QuestService)
 local CreatureService = require(script.systems.CreatureService)
 local BoardingService = require(script.systems.BoardingService)
 local SocialService = require(script.systems.SocialService)
+local UIService = require(script.systems.UIService)
 
 local logger = Logger.new("Server")
 local lifecycle = Lifecycle.new({
@@ -45,6 +46,7 @@ lifecycle:register(QuestService)
 lifecycle:register(CreatureService)
 lifecycle:register(BoardingService)
 lifecycle:register(SocialService)
+lifecycle:register(UIService)
 
 local ok, err = pcall(function()
 	lifecycle:init()

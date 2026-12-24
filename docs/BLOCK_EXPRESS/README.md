@@ -10,11 +10,15 @@ assemblage du train, île Forêt (secret, événement, quêtes), Échos et Labor
 progression, 12 quêtes, jardin, quotidien, Bestiaire, puis **phase 7 multijoueur** (tableau des
 départs, convoi 8 joueurs, bonus de convoi, droits chef/passagers, émotes, coups de cœur,
 invitations, déconnexions, 8 quais, `RemoteGuard` final ; voir
-[PHASE7_MULTIPLAYER.md](PHASE7_MULTIPLAYER.md)). Les **biomes 2–5** restent des données
-(déblocages, recettes, bestiaire, simulation T0 → T5) sans île jouable ni expédition réelle.
-Restent hors périmètre sans PC : tests Roblox Studio/visuel, tactile, gamepad, multi-clients
-réel, upload audio réel et testeurs réels. Les phases 8 à 10 (interface finale, optimisation,
-publication) ne sont pas commencées.
+[PHASE7_MULTIPLAYER.md](PHASE7_MULTIPLAYER.md)). **Phase 8 interface** livrée en grande partie :
+thème et composants, 7 nouveaux écrans finaux, 4 écrans historiques intégrés, HUD final,
+notifications, réglages persistants FR/EN, boutique, tableau des départs, butin automatique,
+45 icônes SVG + logo + carte (voir [PHASE8_UI.md](PHASE8_UI.md)) ; restent la traduction
+complète des 4 écrans historiques et le test de compréhension avec 3 nouveaux joueurs. Les
+**biomes 2–5** restent des données (déblocages, recettes, bestiaire, simulation T0 → T5) sans île
+jouable ni expédition réelle. Restent hors périmètre sans PC : tests Roblox Studio/visuel,
+tactile, gamepad, multi-clients réel, upload audio/icônes réel, uploads Roblox et testeurs
+réels. Les phases 9 et 10 (optimisation, publication) ne sont pas commencées.
 
 ## Sommaire
 
@@ -38,6 +42,7 @@ publication) ne sont pas commencées.
 | [Forêt — quêtes de ligne 1 à 5 (phase 3)](FOREST_QUESTS.md) | QuestDefs/QuestRules/QuestService, événements serveur, récompenses, claims idempotents |
 | [Phase 6 — progression, crafting, quêtes, jardin et quotidien](PHASE6_PROGRESSION.md) | 35 recettes, XP/rangs, 12 quêtes + secondaires + quotidiennes, Jardin, récompenses quotidiennes, UpgradeScreen, Bestiaire dédié, tests |
 | [Phase 7 — multijoueur, convoi et social](PHASE7_MULTIPLAYER.md) | 8 quais, tableau des départs, embarquement 30 s/immédiat, bonus +5 %/passager plafonné +25 %, droits, compteurs coopératifs, émotes, cœurs, invitations, RemoteGuard final, tests |
+| [Phase 8 — interface finale](PHASE8_UI.md) | Thème, composants, 7 nouveaux écrans + 4 historiques intégrés, HUD, notifications, UIService, réglages FR/EN persistants, boutique, départs, butin automatique, 45 icônes SVG + logo + carte, tests matrice 4 profils |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)

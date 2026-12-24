@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="440" viewBox="0 0 640 440" role="img" aria-label="Carte des biomes">
+  <rect x="4" y="4" width="632" height="432" rx="18" fill="#fbf4e6" stroke="#1d2433" stroke-width="4"/>
+  <text x="24" y="38" font-family="Georgia, serif" font-size="22" font-weight="700" fill="#1d2433">Carte des 5 biomes</text>
+  <path d="M 24 410 C 170 372 260 430 386 398 C 490 372 548 412 616 386" fill="none" stroke="#7fb6d9" stroke-width="10" opacity="0.55"/>
+  <path d="M 96 330 L 214 210 L 330 320 L 420 170 L 470 345" fill="none" stroke="#1d2433" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M 96 330 L 214 210 L 330 320 L 420 170 L 470 345" fill="none" stroke="#f6ecd9" stroke-width="3" stroke-dasharray="10 10"/>
+  <circle cx="96" cy="330" r="34" fill="#4f8a5b" stroke="#1d2433" stroke-width="4"/>
+  <text x="96" y="336" text-anchor="middle" font-family="Georgia, serif" font-size="15" font-weight="700" fill="#f6ecd9">FOR</text>
+  <text x="96" y="388" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#1d2433">Forêt de Sylve</text>
+  <circle cx="214" cy="210" r="34" fill="#7fb6d9" stroke="#1d2433" stroke-width="4"/>
+  <text x="214" y="216" text-anchor="middle" font-family="Georgia, serif" font-size="15" font-weight="700" fill="#f6ecd9">GIV</text>
+  <text x="214" y="268" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#1d2433">Givre d'Argent</text>
+  <circle cx="330" cy="320" r="34" fill="#5b8fc9" stroke="#1d2433" stroke-width="4"/>
+  <text x="330" y="326" text-anchor="middle" font-family="Georgia, serif" font-size="15" font-weight="700" fill="#f6ecd9">NUA</text>
+  <text x="330" y="378" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#1d2433">Îles des Nuages</text>
+  <circle cx="420" cy="170" r="34" fill="#d96b3c" stroke="#1d2433" stroke-width="4"/>
+  <text x="420" y="176" text-anchor="middle" font-family="Georgia, serif" font-size="15" font-weight="700" fill="#f6ecd9">FOU</text>
+  <text x="420" y="228" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#1d2433">Fournaise d'Aurore</text>
+  <circle cx="470" cy="345" r="34" fill="#7a5cc4" stroke="#1d2433" stroke-width="4"/>
+  <text x="470" y="351" text-anchor="middle" font-family="Georgia, serif" font-size="15" font-weight="700" fill="#f6ecd9">SYL</text>
+  <text x="470" y="403" text-anchor="middle" font-family="sans-serif" font-size="14" fill="#1d2433">Cœur de la Sylve</text>
+</svg>

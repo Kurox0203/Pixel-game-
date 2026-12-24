@@ -230,17 +230,33 @@ end
 -- Enums
 -- ---------------------------------------------------------------------------
 
+-- Enums are cached per type and per item so repeated accesses (Enum.KeyCode.G) compare equal by
+-- reference, like in Roblox; tests can compare key codes and input types safely.
+local enumCache = {}
 local Enum = setmetatable({}, {
 	__index = function(_, enumName)
-		return setmetatable({}, {
+		local cached = enumCache[enumName]
+		if cached ~= nil then
+			return cached
+		end
+		local items = {}
+		local enumType = setmetatable({}, {
 			__index = function(_, itemName)
-				return setmetatable({ Name = itemName, EnumType = enumName }, {
-					__tostring = function(item)
-						return enumName .. "." .. item.Name
+				local existing = items[itemName]
+				if existing ~= nil then
+					return existing
+				end
+				local item = setmetatable({ Name = itemName, EnumType = enumName }, {
+					__tostring = function(value)
+						return enumName .. "." .. value.Name
 					end,
 				})
+				items[itemName] = item
+				return item
 			end,
 		})
+		enumCache[enumName] = enumType
+		return enumType
 	end,
 })
 
@@ -274,9 +290,17 @@ local CLASS_PARENT = {
 	TextButton = "Instance",
 	UICorner = "Instance",
 	UIStroke = "Instance",
+	UIScale = "Instance",
+	UIPadding = "Instance",
+	UIListLayout = "Instance",
+	UIGridLayout = "Instance",
+	ImageLabel = "Instance",
+	ScrollingFrame = "Instance",
+	SelectionGroup = "Instance",
 	ParticleEmitter = "Instance",
 	Sound = "Instance",
 	SoundService = "Instance",
+	UserInputService = "Instance",
 }
 
 local PART_CLASSES = { BasePart = true, Part = true, SpawnLocation = true }
@@ -287,6 +311,7 @@ local EVENTS_BY_CLASS = {
 	Players = { "PlayerAdded", "PlayerRemoving" },
 	RunService = { "Heartbeat", "RenderStepped" },
 	TextButton = { "Activated", "MouseButton1Click" },
+	UserInputService = { "InputBegan", "InputEnded", "InputChanged" },
 }
 
 local function classIsA(className, ancestor)
@@ -595,6 +620,11 @@ function Host.new()
 		latency = 0,
 		invites = 0,
 		lastInvitedPlayer = nil,
+		purchases = 0,
+		lastPurchasedPlayer = nil,
+		lastProductId = nil,
+		purchaseFails = false,
+		guiInsetTop = 0,
 	}, Host)
 	self.Vector3 = Vector3
 	self.CFrame = CFrame
@@ -642,6 +672,26 @@ function Host.new()
 			return true
 		end,
 	}
+	self.userInputService = self:newInstance("UserInputService")
+	self.userInputService.Name = "UserInputService"
+	self.userInputService.Parent = self.game
+	self.guiService = {
+		SelectedObject = nil,
+		GetGuiInset = function()
+			return Vector2.new(0, self.guiInsetTop or 0), Vector2.new(0, 0)
+		end,
+	}
+	self.marketplaceService = {
+		PromptProductPurchase = function(_self, player, productId)
+			if self.purchaseFails then
+				error("purchase unavailable")
+			end
+			self.purchases += 1
+			self.lastPurchasedPlayer = player
+			self.lastProductId = productId
+			return true
+		end,
+	}
 	self.services = {
 		ReplicatedStorage = self.replicatedStorage,
 		ServerScriptService = self.serverScriptService,
@@ -650,6 +700,9 @@ function Host.new()
 		RunService = self.runService,
 		SoundService = self.soundService,
 		SocialService = self.socialService,
+		UserInputService = self.userInputService,
+		GuiService = self.guiService,
+		MarketplaceService = self.marketplaceService,
 	}
 	self.heartbeat = self.runService.Heartbeat
 	self.renderStepped = self.runService.RenderStepped
@@ -671,6 +724,11 @@ function Host:newInstance(className, parent)
 		if className ~= "Frame" then
 			props.Text = ""
 		end
+	elseif className == "UIScale" then
+		props.Scale = 1
+	elseif className == "ImageLabel" then
+		props.Visible = true
+		props.Image = ""
 	end
 	local events = {}
 	local eventNames = EVENTS_BY_CLASS[className]
@@ -813,6 +871,17 @@ function Host:fireRemote(player, eventName, ...)
 	else
 		deliver()
 	end
+end
+
+-- Simulates a keyboard or gamepad button press on UserInputService.InputBegan.
+function Host:pressKey(keyName, gameProcessed)
+	local keyCode = Enum.KeyCode[keyName]
+	self.userInputService.InputBegan:Fire({
+		KeyCode = keyCode,
+		UserInputType = if string.sub(tostring(keyName), 1, 6) == "Button"
+			then Enum.UserInputType.Gamepad1
+			else Enum.UserInputType.Keyboard,
+	}, gameProcessed == true)
 end
 
 function Host:step(dt)
