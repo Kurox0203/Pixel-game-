@@ -9,6 +9,7 @@ local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local HarvestRules = require(ReplicatedStorage.Shared.Game.HarvestRules)
 local LootRules = require(ReplicatedStorage.Shared.Game.LootRules)
+local ProgressionRules = require(ReplicatedStorage.Shared.Game.ProgressionRules)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
 local Validators = require(script.Parent.Parent.Security.Validators)
 local TrainService = require(script.Parent.TrainService)
@@ -167,16 +168,19 @@ HarvestService.init = function(context)
 		local yield =
 			HarvestRules.computeYield(HarvestRules.BASE_RESOURCE_YIELD, stats.yieldBonusPercent, eventMultiplier)
 		local cargoResult: any = { added = 0, lost = 0, total = 0, full = false }
+		local mailletBonus = 0
 		mutateProfile(player, function(profile)
-			cargoResult = HarvestRules.addToCargo(profile, node.resourceId, yield, stats.cargoCapacity)
-			profile.stats.harvests = (tonumber(profile.stats.harvests) or 0) + 1
+			local harvests = (tonumber(profile.stats.harvests) or 0) + 1
+			profile.stats.harvests = harvests
+			local toolTier = math.max(0, math.floor(tonumber(profile.items.toolTier) or 0))
+			if toolTier >= 2 and harvests % 3 == 0 then
+				mailletBonus = 1
+			end
+			cargoResult = HarvestRules.addToCargo(profile, node.resourceId, yield + mailletBonus, stats.cargoCapacity)
 		end)
+		local finalYield = yield + mailletBonus
 		if event ~= nil then
 			event.onHarvest(player, node.resourceId)
-		end
-		local quest: any = context.quest
-		if quest ~= nil then
-			quest.onHarvest(player, node.resourceId, yield)
 		end
 
 		local text =
@@ -195,6 +199,13 @@ HarvestService.init = function(context)
 			text = text,
 			kind = if cargoResult.lost > 0 then "warn" else "gain",
 		})
+		local quest: any = context.quest
+		if quest ~= nil then
+			quest.onHarvest(player, node.resourceId, finalYield)
+			if node.rare == true then
+				quest.onRareHarvest(player)
+			end
+		end
 	end
 
 	local function onChestTriggered(chestIndex: number, player: Player)
@@ -228,6 +239,7 @@ HarvestService.init = function(context)
 
 		local stats = activeTrainStats()
 		local lootResult: any = nil
+		local chestProgression: any = nil
 		mutateProfile(player, function(profile)
 			local chestCount = tonumber(profile.stats.chests) or 0
 			local seed = player.UserId * 31 + chestIndex * 977 + chestCount * 13
@@ -262,6 +274,7 @@ HarvestService.init = function(context)
 				table.insert(parts, string.format("Appât de Sylve ×%d", loot.baits))
 			end
 			profile.stats.chests = chestCount + 1
+			chestProgression = ProgressionRules.applyXp(profile, 30, "chest")
 			local summary = if #parts > 0 then table.concat(parts, ", ") else "rien à prendre"
 			if lostTotal > 0 then
 				summary ..= string.format(" — Soute pleine, %d perdu%s", lostTotal, if lostTotal > 1 then "s" else "")
@@ -269,12 +282,10 @@ HarvestService.init = function(context)
 			lootResult = { text = summary, lost = lostTotal }
 		end)
 
-		local quest: any = context.quest
-		if quest ~= nil then
-			quest.onChestOpened(player, chest.id)
+		if chestProgression ~= nil and context.progression ~= nil then
+			context.progression:announce(player, chestProgression)
 		end
-
-		local text = "Coffre ouvert ! +1 Coffre"
+		local text = "Coffre ouvert ! +1 Coffre (+30 XP)"
 		if lootResult ~= nil then
 			text ..= " — " .. lootResult.text
 		end
@@ -282,6 +293,10 @@ HarvestService.init = function(context)
 			player,
 			{ text = text, kind = if lootResult ~= nil and lootResult.lost > 0 then "warn" else "gain" }
 		)
+		local quest: any = context.quest
+		if quest ~= nil then
+			quest.onChestOpened(player, chest.id)
+		end
 		logger.info("Chest opened", { player = player.Name, chest = chest.id, hidden = chest.hidden })
 	end
 

@@ -25,6 +25,8 @@ export type QuestEvent = {
 	resourceId: string?,
 	chestId: string?,
 	biomeId: string?,
+	wagonId: string?,
+	recipeId: string?,
 	amount: number?,
 }
 
@@ -115,6 +117,32 @@ function QuestRules.normalize(line: Line, defs: { any }): Line
 	return line
 end
 
+-- Normalises independent quests (side quests, daily quests): every quest is active unless it is
+-- already complete or claimed. Mutates and returns the table.
+function QuestRules.normalizeIndependent(line: Line, defs: { any }): Line
+	for _, def in defs do
+		local total = QuestRules.objectiveTotal(def)
+		local entry: any = line[def.id]
+		if type(entry) ~= "table" then
+			entry = { state = "active", progress = 0 }
+			line[def.id] = entry
+		end
+		if entry.state ~= "complete" and entry.state ~= "claimed" then
+			entry.state = "active"
+		end
+		local progress = tonumber(entry.progress) or 0
+		if progress ~= progress then
+			progress = 0
+		end
+		progress = math.max(0, math.min(total, math.floor(progress)))
+		if entry.state == "complete" or entry.state == "claimed" then
+			progress = total
+		end
+		entry.progress = progress
+	end
+	return line
+end
+
 function QuestRules.getState(line: Line, questId: string): QuestState?
 	local entry = line[questId]
 	if type(entry) ~= "table" then
@@ -153,6 +181,12 @@ local function matches(objective: any, event: QuestEvent): boolean
 		return false
 	end
 	if objective.biomeId ~= nil and objective.biomeId ~= event.biomeId then
+		return false
+	end
+	if objective.wagonId ~= nil and objective.wagonId ~= event.wagonId then
+		return false
+	end
+	if objective.recipeId ~= nil and objective.recipeId ~= event.recipeId then
 		return false
 	end
 	return true

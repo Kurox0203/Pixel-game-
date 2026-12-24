@@ -14,8 +14,8 @@ local function progress(line, id: string): number
 end
 
 return function(t)
-	t:test("Forêt line defines 5 ordered quests with GDD objectives and rewards", function()
-		t:equal(#DEFS, 5)
+	t:test("Line defines 12 ordered quests with GDD objectives and rewards", function()
+		t:equal(#DEFS, 12)
 		local ids: { [string]: boolean } = {}
 		for index, def in DEFS do
 			t:equal(def.order, index)
@@ -55,6 +55,25 @@ return function(t)
 		t:equal(q5.objectives[1].biomeId, "Foret")
 		t:equal(q5.reward.xp, 250)
 		t:equal(q5.reward.title, "Ami de la Sylve")
+
+		local q6 = QuestDefs.BY_ID.ligne_6_premier_convoi
+		t:equal(q6.objectives[1].kind, "tier")
+		t:equal(q6.objectives[1].target, 1)
+		t:equal(q6.reward.decor, "FanionDeLaSylve")
+		local q12 = QuestDefs.BY_ID.ligne_12_originel
+		t:equal(q12.objectives[1].kind, "tier")
+		t:equal(q12.objectives[1].target, 5)
+		t:equal(q12.reward.title, "Légende du Rail")
+		t:equal(q12.reward.skin, "BlockExpressOriginel")
+		t:equal(#QuestDefs.SIDE, 5)
+		t:equal(#QuestDefs.DAILY_POOL, 8)
+		for _, side in QuestDefs.SIDE do
+			t:equal(side.order, table.find(QuestDefs.SIDE, side))
+			t:equal(QuestDefs.BY_ID[side.id], side)
+		end
+		for _, daily in QuestDefs.DAILY_POOL do
+			t:equal(QuestDefs.BY_ID[daily.id], daily)
+		end
 	end)
 
 	t:test("normalize initializes, clamps and repairs the quest line", function()
@@ -147,12 +166,13 @@ return function(t)
 		t:deepEqual(QuestRules.claimable(line, DEFS), { "foret_5_cle_de_la_sylve" })
 		local claim5 = QuestRules.claim(line, DEFS, "foret_5_cle_de_la_sylve")
 		t:isTrue(claim5.ok)
-		t:isNil(claim5.nextUnlocked)
+		t:equal(claim5.nextUnlocked.id, "ligne_6_premier_convoi")
 		t:equal(claim5.reward.title, "Ami de la Sylve")
 		t:deepEqual(QuestRules.claimable(line, DEFS), {})
-		for _, def in DEFS do
-			t:equal(state(line, def.id), "claimed")
+		for index = 1, 5 do
+			t:equal(state(line, DEFS[index].id), "claimed")
 		end
+		t:equal(state(line, "ligne_6_premier_convoi"), "active")
 	end)
 
 	t:test("claim rejects unknown, locked and active quests; bad events are ignored", function()

@@ -790,6 +790,9 @@ function Host:moduleEnvironment(scriptInstance, loader)
 			clock = function()
 				return host.clock
 			end,
+			time = function()
+				return 1700006400 + math.floor(host.clock)
+			end,
 		},
 		print = function(...)
 			host:capture("print", ...)

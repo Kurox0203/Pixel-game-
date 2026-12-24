@@ -32,8 +32,10 @@ return function(t)
 		t:deepEqual(profile.bestiary, {})
 		t:isTrue(profile.unlocks.biomes.Foret == true, "Foret unlocked at start")
 		t:equal(profile.secrets.Foret, false)
-		t:deepEqual(profile.quests, { line = {}, side = {}, daily = { dayKey = "", entries = {} } })
-		t:deepEqual(profile.daily, { lastClaimKey = "", streak = 0 })
+		t:deepEqual(profile.quests, { line = {}, side = {}, daily = { dayKey = "", entries = {} }, xp = 0 })
+		t:deepEqual(profile.progression, { rank = 1, titles = {}, decorSlots = 0 })
+		t:deepEqual(profile.crafting, { crafted = {} })
+		t:deepEqual(profile.daily, { lastClaimKey = 0, lastClaimAt = 0, streak = 0 })
 
 		t:equal(#profile.garden.plots, 4, "Jardin N1 has 4 plots")
 		for _, plot in profile.garden.plots do

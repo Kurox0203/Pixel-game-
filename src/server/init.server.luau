@@ -8,6 +8,10 @@ local Diagnostics = require(script.systems.Diagnostics)
 local TrainService = require(script.systems.TrainService)
 local ExpeditionService = require(script.systems.ExpeditionService)
 local AudioService = require(script.systems.AudioService)
+local ProgressionService = require(script.systems.ProgressionService)
+local CraftingService = require(script.systems.CraftingService)
+local GardenService = require(script.systems.GardenService)
+local DailyRewardService = require(script.systems.DailyRewardService)
 local HarvestService = require(script.systems.HarvestService)
 local SecretService = require(script.systems.SecretService)
 local EventService = require(script.systems.EventService)
@@ -21,12 +25,17 @@ local lifecycle = Lifecycle.new({
 })
 
 -- Order matters: TrainService loads player profiles first, ExpeditionService builds the world
--- and the remote guard, then HarvestService binds its prompts to that world. SecretService and
--- EventService read context.world/context.guard and are reset by ExpeditionService via context.
+-- and the remote guard, then Progression/Crafting/Garden/Daily register their remotes and
+-- HarvestService binds its prompts to that world. SecretService, EventService, QuestService and
+-- CreatureService read context.* and are reset by ExpeditionService via context.
 lifecycle:register(Diagnostics)
 lifecycle:register(TrainService)
 lifecycle:register(ExpeditionService)
 lifecycle:register(AudioService)
+lifecycle:register(ProgressionService)
+lifecycle:register(CraftingService)
+lifecycle:register(GardenService)
+lifecycle:register(DailyRewardService)
 lifecycle:register(HarvestService)
 lifecycle:register(SecretService)
 lifecycle:register(EventService)

@@ -1,6 +1,6 @@
 -- Headless client tests (FakeRoblox + real server): QuestScreen toggles from its 132×46 button,
--- renders the QuestSync payload (5 Forêt quests, states, progress, rewards), sends QuestClaim to
--- the real server, re-renders after claim (XP, badge, next quest active) and stays idempotent.
+-- renders the QuestSync payload (12 line quests, 5 per page, side + daily tabs, rank header),
+-- sends QuestClaim to the real server, re-renders after claim and stays idempotent.
 
 local Harness = require("./ServerHarness")
 
@@ -26,7 +26,7 @@ local function profileOf(h, player): any
 end
 
 return function(t)
-	t:test("QuestScreen toggles, renders all 5 quests and updates live from QuestSync", function()
+	t:test("QuestScreen toggles, renders 12 quests with tabs/pagination and updates live", function()
 		local s = setup()
 		local screen = s.screen
 		screen:start()
@@ -52,10 +52,16 @@ return function(t)
 		t:equal(s.audio.played[1], "ui_open")
 		t:equal(panel:FindFirstChild("Title").Text, "Quêtes")
 		t:equal(panel:FindFirstChild("XP").Text, "0 XP")
+		t:equal(panel:FindFirstChild("Rank").Text, "Rang 1 · 0/100 XP")
 
 		local view = screen:getView()
 		t:isTrue(view ~= nil)
-		t:equal(#view.quests, 5)
+		t:equal(#view.quests, 12)
+		t:equal(#view.sideQuests, 5)
+		t:equal(#view.dailyQuests, 3)
+		t:equal(#view.tabs, 3)
+		t:equal(view.rank, 1)
+		t:equal(panel:FindFirstChild("PageLabel").Text, "Page 1/3")
 		local row1 = panel:FindFirstChild("QuestRow_1")
 		local row2 = panel:FindFirstChild("QuestRow_2")
 		local row5 = panel:FindFirstChild("QuestRow_5")
@@ -70,6 +76,42 @@ return function(t)
 		t:equal(row5:FindFirstChild("QuestName").Text, "La clé de la Sylve")
 		t:equal(row5:FindFirstChild("QuestState").Text, "Verrouillée")
 		t:isTrue(row5:FindFirstChild("Claim").Visible == false)
+
+		-- Pagination: page 2 starts at quest 6, page 3 shows the last 2 quests only.
+		panel:FindFirstChild("NextPage").Activated:Fire()
+		t:equal(panel:FindFirstChild("PageLabel").Text, "Page 2/3")
+		t:equal(row1:FindFirstChild("QuestName").Text, "Premier convoi")
+		t:equal(row5:FindFirstChild("QuestName").Text, "Cap sur le Givre")
+		panel:FindFirstChild("NextPage").Activated:Fire()
+		t:equal(panel:FindFirstChild("PageLabel").Text, "Page 3/3")
+		t:equal(row1:FindFirstChild("QuestName").Text, "Cap sur les Nuages et la Fournaise")
+		t:equal(row2:FindFirstChild("QuestName").Text, "Block Express Originel")
+		t:isTrue(panel:FindFirstChild("QuestRow_3").Visible == false)
+		panel:FindFirstChild("PrevPage").Activated:Fire()
+		panel:FindFirstChild("PrevPage").Activated:Fire()
+		t:equal(panel:FindFirstChild("PageLabel").Text, "Page 1/3")
+
+		-- Tabs: side quests (5 active) and daily quests (3 active for the UTC day).
+		local tabSide = panel:FindFirstChild("TabSide")
+		local tabDaily = panel:FindFirstChild("TabDaily")
+		local tabLine = panel:FindFirstChild("TabLine")
+		t:isTrue(tabSide ~= nil and tabDaily ~= nil and tabLine ~= nil)
+		tabSide.Activated:Fire()
+		t:equal(screen:getActiveTab(), "side")
+		t:equal(row1:FindFirstChild("QuestName").Text, "La Serre du convoi")
+		t:equal(row1:FindFirstChild("QuestState").Text, "En cours")
+		t:equal(row1:FindFirstChild("QuestProgress").Text, "0/1")
+		t:equal(row2:FindFirstChild("QuestName").Text, "Les Échos de la Sylve")
+		t:equal(row5:FindFirstChild("QuestName").Text, "Premier coup de cœur")
+		tabDaily.Activated:Fire()
+		t:equal(screen:getActiveTab(), "daily")
+		t:equal(#screen:getView().dailyQuests, 3)
+		t:isTrue(row1.Visible and panel:FindFirstChild("QuestRow_3").Visible)
+		t:isTrue(panel:FindFirstChild("QuestRow_4").Visible == false)
+		t:equal(row1:FindFirstChild("QuestState").Text, "En cours")
+		tabLine.Activated:Fire()
+		t:equal(screen:getActiveTab(), "line")
+		t:equal(row1:FindFirstChild("QuestName").Text, "Bienvenue à bord")
 
 		-- Close and reopen (toggle); closing does not play UI sounds.
 		local playedBefore = #s.audio.played
@@ -119,6 +161,7 @@ return function(t)
 		t:equal(row2:FindFirstChild("QuestProgress").Text, "0/10")
 		t:equal(toggle.Text, "Quêtes", "no claimable quest left")
 		t:equal(panel:FindFirstChild("XP").Text, "50 XP")
+		t:equal(panel:FindFirstChild("Rank").Text, "Rang 1 · 50/100 XP")
 		t:equal(panel:FindFirstChild("Hint").Text, "Continuez la quête en cours.")
 		local profile = profileOf(h, alice)
 		t:equal(profile.quests.xp, 50)

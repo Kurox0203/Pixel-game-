@@ -17,6 +17,7 @@ export type NodeHandle = {
 	resourceId: string,
 	maxHits: number,
 	color: Color3,
+	rare: boolean,
 }
 
 export type ChestHandle = {
@@ -309,6 +310,7 @@ local function buildIsland(parent: Instance): (
 			resourceId = def.id,
 			maxHits = PROTOTYPE.NodeMaxHits,
 			color = color,
+			rare = def.rare == true,
 		}
 		table.insert(nodes, node)
 	end

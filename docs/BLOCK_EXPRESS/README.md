@@ -44,6 +44,7 @@ tout en restant dans les budgets de polygones.
 | [Île Forêt — plan, terrain, ressources, coffres (phase 3)](FOREST_ISLAND.md) | BiomeDefs, plan 160 × 160, 4 ressources, 2 coffres, LootRules, budget d'île, tests |
 | [Forêt — secret et événement Pluie de spores (phase 3)](FOREST_SECRET_EVENT.md) | Totems/voûte/Moussarbre, EventRules/EventService, ambiance par attributs, tests |
 | [Forêt — quêtes de ligne 1 à 5 (phase 3)](FOREST_QUESTS.md) | QuestDefs/QuestRules/QuestService, événements serveur, récompenses, claims idempotents |
+| [Phase 6 — progression, crafting, quêtes, jardin et quotidien](PHASE6_PROGRESSION.md) | 35 recettes, XP/rangs, 12 quêtes + secondaires + quotidiennes, Jardin, récompenses quotidiennes, UpgradeScreen, Bestiaire dédié, tests |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)

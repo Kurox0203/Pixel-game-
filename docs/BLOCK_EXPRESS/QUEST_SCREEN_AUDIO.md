@@ -83,5 +83,6 @@ partie 2 § 6.6 et GDD partie 4. Prototype jouable sans asset téléversé : les
 - Les sons de test Roblox sont génériques ; les WAV générés sont des tonalités simples à
   uploader. Pas de spatialisation 3D ni de mixage final (phase 8).
 - Pas de test visuel Studio ni mobile (pas de PC/appareils).
-- L'écran Quêtes couvre la ligne Forêt 1–5 ; quêtes de biome, quotidiennes et écran Bestiaire
-  restent à faire (phases 6 et 5).
+- L'écran Quêtes couvre maintenant les 12 quêtes de ligne, les 5 secondaires, les 3 quotidiennes
+  et l'overlay de récompense quotidienne ; l'écran Bestiaire dédié et UpgradeScreen sont livrés
+  en phase 6 (voir PHASE6_PROGRESSION.md).

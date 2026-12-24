@@ -557,13 +557,15 @@ const ROADMAP = {
 						{ label: "Spawners par zone et par biome, appâts, apprivoisement, bestiaire, variantes chromatiques", done: true },
 						{ label: "Wagon Exposition, animations et VFX de rareté", done: true },
 						{ label: "10 rigs (commun ≤ 450 tris, rare ≤ 650, épique ≤ 1 000, légendaire ≤ 1 500 ; ≤ 4 MeshParts, ≤ 25 parties, 4 teintes par face)", done: true },
-						{ label: "Tests : simulation de 10 000 spawns (poids des raretés), règles d'apprivoisement, persistance du bestiaire, budget de 10 créatures actives (≤ 9 000 tris), animation de fête et chroma", done: true }
+						{ label: "Tests : simulation de 10 000 spawns (poids des raretés), règles d'apprivoisement, persistance du bestiaire, budget de 10 créatures actives (≤ 9 000 tris), animation de fête et chroma", done: true },
+						{ label: "Écran Bestiaire dédié (10 espèces, 5 par page, états Inconnu/Découvert/Apprivoisé/Chroma, compteurs de biome, BestiarySync/BestiaryRequest)", done: true }
 					],
 					info: [
 						["Durée", "3 semaines"],
 						["Objets", "10 rigs, 5 appâts, 2 appâts royaux, socles, auras, sons"],
 						["Scripts", "CreatureService, BestiaryService, TameRules, CreatureDefs, CollectionRules, CreatureController, BestiaryController, écran Bestiaire, SpawnManager"],
 						["Échos", "10 rigs procéduraux (5 Forêt, 5 Désert), spawns pondérés 60/27/10/3 avec légendaire sous secret, appâts, bestiaire, chroma, fête et VFX de rareté ; quête 3 via onTamed ; figurines Wagon Exposition (4/6 socles) ; cues audio de découverte/appât/apprivoisement/cris ; voir FOREST_ECHOES.md"],
+						["Bestiaire", "BestiaryViewModel pur + BestiaryScreen (bouton 132 × 46 à 436, panneau 10 espèces sur 2 pages de 5, états colorés, fiches ???, compteurs Forêt/Désert, BestiarySync après découverte/apprivoisement) ; voir PHASE6_PROGRESSION.md"],
 						["Dépendances", "Phases 3 et 4 (soute, appâts via crafting)"]
 					],
 					goal: "Les 5 Échos de la Forêt sont découvrables et apprivoisables, dont le légendaire par le secret ; le bestiaire persiste ; l'Exposition affiche les Échos ; aucune régression de performance."
@@ -575,18 +577,23 @@ const ROADMAP = {
 					color: "#a56b2f",
 					objective: "Boucle longue complète, de T0 à T5 et aux 5 biomes.",
 					tasks: [
-						{ label: "Recettes, améliorations, XP et rangs", done: false },
-						{ label: "12 quêtes de ligne, quêtes de biome et quotidiennes, récompenses quotidiennes", done: false },
-						{ label: "Jardin, déblocages par Noyau et billet, équilibrage", done: false },
+						{ label: "Recettes, améliorations, XP et rangs", done: true },
+						{ label: "12 quêtes de ligne, quêtes de biome et quotidiennes, récompenses quotidiennes", done: true },
+						{ label: "Jardin, déblocages par Noyau et billet, équilibrage", done: true },
 						{ label: "Écran Quêtes (ligne Forêt : 5 quêtes, états, progression, bouton Réclamer, sync serveur)", done: true },
-						{ label: "UpgradeScreen (crafting et améliorations)", done: false },
-						{ label: "Tests : atomicité du craft, double-clic, ingrédients manquants, courbe d'XP, idempotence des réclamations, horloge simulée, partie simulée jusqu'à T5, rythme validé par 5 testeurs", done: false }
+						{ label: "UpgradeScreen (crafting et améliorations)", done: true },
+						{ label: "Tests : atomicité du craft, double-clic, ingrédients manquants, courbe d'XP, idempotence des réclamations, horloge simulée, partie simulée jusqu'à T5", done: true },
+						{ label: "Rythme validé par 5 testeurs", done: false }
 					],
 					info: [
 						["Durée", "2–3 semaines"],
 						["Objets", "Plans, billets, Noyaux, graines, coffres finaux, établi, parcelles"],
 						["Scripts", "CraftingService, CraftRules, RecipeDefs, ProgressionService, ProgressionRules, QuestService, QuestRules, QuestDefs, QuestViewModel, QuestScreen, DailyRewardService, GardenService, GardenRules, UpgradeScreen"],
 						["Écran Quêtes & audio", "QuestViewModel pur (payload, libellés, progression bornée, badge), QuestSync/QuestRequest/QuestClaim validés côté serveur, QuestScreen (bouton 132 × 46, panneau 5 lignes, bouton Réclamer 90 × 44, touche Q optionnelle, tactile/gamepad) ; AudioDefs (21 cues), AudioService (AudioCue, hooks quête/récolte/coffre/totem/secret/événement/train/ambiance), AudioController, 21 WAV procéduraux + manifeste ; voir QUEST_SCREEN_AUDIO.md"],
+						["Crafting & progression", "RecipeDefs (20 recettes Atelier + 14 améliorations), CraftRules/UnlockRules/ProgressionRules purs ; CraftingService (CraftRequest/UnlockRequest/CraftSync/CraftRefresh, 3 s, verrou occupé, receipts idempotents, atelier à quai) ; ProgressionService (XP unique profile.quests.xp, courbe 80+20×N, rang 30, +5 Prismes/rang, titres 5/10/20/30, 4 emplacements déco) ; +100 XP première recette, +150 XP déblocage biome ; Noyaux jamais consommés, billets consommés ; voir PHASE6_PROGRESSION.md"],
+						["Quêtes & quotidien", "QuestDefs : 12 quêtes de ligne, 5 secondaires, pool de 8 quotidiennes (3/jour UTC) ; QuestRules étendu (activations indépendantes, compteurs wagon/recette) ; QuestService 3 onglets, hooks complets, réconciliation ; DailyRules/DailyRewardService (cycle 7 jours GDD § 6.9 : 10 Prismes + 5 appâts, 15 Prismes, 2 graines + 3 appâts, 20 Prismes + appât royal, 15 Prismes + ressources, 25 Prismes + 3 appâts royaux, 40 Prismes + Casquette de chef de gare, jamais de puissance ; clé UTC, série 36 h, horloge injectable ; DailySync/DailyRequest/DailyClaim)"],
+						["Jardin & UI", "GardenRules/GardenService (Jardin N1–N3 : 4/5/6 parcelles, graines consommées, mûres après l'expédition suivante, +6 ressource + 2 graines, hooks quête) ; UpgradeScreen 4 onglets (Atelier, Améliorations, Voyages, Jardin, pagination 4 cartes) ; QuestScreen 3 onglets + pagination 5 + overlay Cadeau (grille 7 jours, Réclamer) ; BestiaryScreen dédié ; boutons Atelier 296 et Bestiaire 436"],
+						["Tests phase 6", "174 tests unitaires (32 suites) dont ProgressionSimulation compte neuf → T5/5 biomes/12 quêtes ; 53 tests headless (18 suites) : Crafting, Garden, Daily, DailyClient, UpgradeClient, BestiaryClient, QuestClient ; run-save 31, mock 9 ; biomes 2–5 absents du monde : déblocages/recettes testés en règles et simulation uniquement"],
 						["Dépendances", "Phases 4 et 5"]
 					],
 					goal: "Un compte neuf atteint T5 et les 5 biomes uniquement par le jeu ; les 12 quêtes sont terminables ; aucune impasse ; récompenses quotidiennes vérifiées."
@@ -709,26 +716,25 @@ const ROADMAP = {
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
 	date: "2026-12-23",
-	title: "23/12/2026 · Échos (phase 5), écran Quêtes et audio (phase 6/8 partiels)",
+	title: "23/12/2026 · Phase 6 : crafting, progression, 12 quêtes, jardin, quotidien et écran Bestiaire",
 	done: [
-		"PR #25 fusionnée — Échos : CreatureDefs (10 rigs procéduraux : 5 Forêt Sporrin, Brindille, Chantelune, Sylvocorne, Moussarbre ; 5 Désert prêts, inactifs), TameRules pur (spawns pondérés 60/27/10/3 avec légendaire verrouillé par le secret du biome, chroma 1/64 et 1/100 légendaire, XP 20/50/100/250 +100 chroma, appâts bon 10 s / mauvais 30 s, bestiaire, respawn 60–90 s, poses, budget 10 actifs ≤ 9 000 tris), CreatureBuilder, CreatureService (découverte 15 studs, prompts appât/apprivoisement, fête 1,5 s, VFX rareté, traînée chroma, persistance, onTamed → quête 3 « Un Écho à bord »), ExpositionRules + figurines Wagon Exposition (4 socles N1 / 6 N2) ; docs FOREST_ECHOES.md ; 4 tâches phase 5 cochées.",
-		"Écran Quêtes : QuestViewModel pur (payload, libellés Verrouillée/En cours/À réclamer/Réclamée, progression bornée, badge, assainissement NaN/valeurs extrêmes), QuestService avec RemoteEvents QuestSync/QuestRequest/QuestClaim (id validé, claim idempotent, sync après chaque événement et réclamation, aucun FireClient au boot), QuestScreen (bouton « Quêtes » 132 × 46, panneau 5 lignes, bouton Réclamer 90 × 44, badge Quêtes (n), touche Q optionnelle, tactile/gamepad, sons UI) ; tâche « Écran Quêtes » ajoutée et cochée en phase 6 (UpgradeScreen reste séparé et non fait).",
-		"Audio : AudioDefs pur (21 cues UI, quêtes, récolte, coffre, totem, secret, événement, Échos, train, ambiance ; sons de test rbxasset et métadonnées), AudioService (RemoteEvent AudioCue, play/playFor, hooks QuestService, HarvestService, SecretService, EventService, ExpeditionService et CreatureService), AudioController client (Sound sous SoundService, boucle unique, throttle, limite 24 sons, stop), 21 WAV 16 bits mono 22 050 Hz + audio-manifest.json générés par scripts/generate-audio.py (≈ 470 Ko) ; tâche Audio cochée en phase 8, upload réel restant hors PC.",
-		"Tests : unit QuestViewModel (3) et AudioDefs (2, en-têtes RIFF/WAVE, durées, manifeste) ; headless QuestClient (2 : écran + serveur réel, clic Réclamer → XP 50, double-clic/appels forgés) et Audio (2 : contrôleur + bus serveur réel : quête, sifflet, ambiance, récolte, coffre, totems, secret, événements) ; FakeRoblox étendu (Sound/SoundService, OnClientEvent, FireServer, clientEvents séparé des notifications Notify) ; docs QUEST_SCREEN_AUDIO.md.",
-		"Vérifié : 147 tests unitaires (25 suites), 40 tests headless (12 suites), 31 vérifications run-save, 9 tests mock, stylua, selene (0 erreur, 0 avertissement), luau-lsp (0 erreur), rojo build, node --check sur le script de la roadmap, verify-project (2 erreurs préexistantes .env.local non touché)."
+		"Phase 6 règles et serveur : RecipeDefs (20 recettes Atelier + 14 améliorations), CraftRules/UnlockRules/ProgressionRules purs, ProgressionService (XP unique, courbe 80+20×N, rang 30, Prismes, titres, emplacements déco), CraftingService (CraftRequest/UnlockRequest/CraftSync/CraftRefresh, instantané ou 3 s, verrou occupé, receipts idempotents, atelier à quai, Noyaux conservés, billets consommés), GardenService (GardenRequest/Plant/Harvest/Sync, 4/5/6 parcelles, mûre après l'expédition suivante, +6 ressource + 2 graines), DailyRewardService (DailyRequest/Claim/Sync, horloge injectable) ; QuestService réécrit (12 quêtes de ligne, 5 secondaires, 3 quotidiennes par jour UTC, 3 onglets, hooks complets, réconciliation) ; hooks + XP dans HarvestService, SecretService, EventService, CreatureService, ExpeditionService, IslandBuilder ; ProfileTemplate et init.server complétés.",
+		"DailyRules conforme au GDD § 6.9 : D1 10 Prismes + 5 Appâts de Sylve, D2 15 Prismes, D3 2 Graines + 3 Appâts, D4 20 Prismes + 1 Appât Royal, D5 15 Prismes + 10 Fibre de Mousse + 10 Bois de Sylve, D6 25 Prismes + 3 Appâts Royaux, D7 40 Prismes + Casquette de chef de gare (cosmétiques/consommables uniquement, jamais de puissance) ; clé UTC, série conservée 36 h puis reset.",
+		"Écran Bestiaire dédié : BestiaryViewModel pur (10 espèces, états Inconnu/Découvert/Apprivoisé/Chroma, compteurs biome, complétion) + BestiaryScreen (bouton 132 × 46 à 436, 2 pages de 5, fiches ???, BestiaryRequest/BestiarySync, touche B) ; tâche ajoutée et cochée en phase 5.",
+		"UI : UpgradeScreen (bouton 132 × 46 à 296, onglets Atelier/Améliorations/Voyages/Jardin, pagination 4 cartes, sélecteur de graines, CraftSync/GardenSync, touche U) ; QuestScreen étendu (3 onglets, pagination 5, en-tête rang, overlay Cadeau avec grille 7 jours et bouton Réclamer) ; init.client démarre les trois écrans.",
+		"Tests : 174 tests unitaires (32 suites) dont ProgressionSimulation (compte neuf → T5, 5 biomes, 12 quêtes, 3 900 XP) ; 53 tests headless (18 suites) dont Crafting, Garden, Daily, DailyClient, UpgradeClient, BestiaryClient, QuestClient ; run-save 31, mock 9 ; stylua, selene (0 erreur, 0 avertissement), luau-lsp (0 erreur), rojo build place + test-place, verify-project, audit-assets, node --check sur le script de la roadmap ; doc PHASE6_PROGRESSION.md."
 	],
 	failed: [
-		"Aucune tâche échouée dans ce tour. verify-project garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
-		"Pas de PC : aucun test Roblox Studio (rendu des Échos, de l'écran Quêtes, du son et des WAV, plusieurs clients réels, DataStore réel).",
-		"Non coché : Upload des 21 WAV vers Roblox et remplacement des SoundId de test (bloqué sans PC/Studio) ; « 45 icônes, logo, carte illustrée » ; « Tests phase 3 » (testeurs réels < 4 min, mesure i/s mobile) ; phases 6 restantes (crafting/UpgradeScreen, 12 quêtes, jardin, récompenses quotidiennes), 7, 8 restantes, 9 et 10."
+		"Aucune tâche échouée dans ce tour. Le vérificateur garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
+		"Pas de PC : aucun test Roblox Studio (rendu des écrans Atelier/Quêtes/Bestiaire, tactile/gamepad, plusieurs clients réels, DataStore réel).",
+		"Non coché volontairement : « Rythme validé par 5 testeurs » (aucun testeur réel disponible) ; reste antérieur : upload des 21 WAV, « 45 icônes, logo, carte illustrée », « Tests phase 3 » (testeurs réels < 4 min, mesure i/s mobile)."
 	],
 	left: [
-		"Bloqué sans PC : upload audio réel, import Studio du coffre, test Studio de la phase 1, tests réels multi-clients/visuel/DataStore, testeurs réels < 4 min, mesure i/s mobile, tests tactiles/gamepad réels.",
-		"Phase 5 Créatures : reste optionnel l'écran Bestiaire dédié et la pose manuelle d'appât au sol (prompt sur la créature), assignation Exposition automatique, spawns Désert (biome absent).",
-		"Phases suivantes : phase 6 (crafting, UpgradeScreen, 12 quêtes, jardin, récompenses quotidiennes), phase 7 (multijoueur complet), phase 8 (11 écrans finaux, 45 icônes/logo/carte, spatialisation et mixage audio, accessibilité, FR/EN), phases 9 et 10 (optimisation, publication)."
+		"Bloqué sans PC : upload audio réel, import Studio du coffre, test Studio de la phase 1, tests réels multi-clients/visuel/DataStore, testeurs réels < 4 min, mesure i/s mobile, tests tactiles/gamepad réels, rythme validé par 5 testeurs.",
+		"Biomes 2–5 absents du monde (chantier parallèle « Biomes 2 à 5 et 15 Échos ») : les 4 déblocages, billets, Noyaux, recettes et le trajet T0 → T5 sont validés en règles/simulation mais pas encore jouables en expédition réelle ; spawns Désert, pose manuelle d'appât au sol, assignation Exposition automatique et figurines des autres biomes restent à faire.",
+		"Phases suivantes : phase 7 (multijoueur complet : tableau des départs, droits chef/passagers, bonus de convoi, émotes, invitations, déconnexions), phase 8 (11 écrans finaux, 45 icônes/logo/carte, spatialisation et mixage audio, accessibilité, FR/EN), phases 9 et 10 (optimisation, publication)."
 	]
 };
-
 // ---------------------------------------------------------------------------
 // Rendu
 // ---------------------------------------------------------------------------

@@ -135,7 +135,7 @@ return function(t)
 			return QuestViewModel.fromPayload(payload)
 		end
 		local initial = view(0)
-		t:equal(#initial.quests, 5)
+		t:equal(#initial.quests, 12)
 		t:equal(initial.quests[1].id, "foret_1_bienvenue")
 		t:equal(initial.quests[1].stateLabel, "En cours")
 		t:equal(initial.quests[1].progressText, "0/1")
