@@ -1,102 +1,62 @@
 --!strict
--- Client-only HUD for the phase 1 prototype: phase banner, hint, leaderstat counters and toast
--- notifications. Reads the server-owned ReplicatedStorage.ExpeditionState attributes and the
--- Remotes.Notify RemoteEvent; it never decides any rule.
+-- BLOCK EXPRESS — final HUD (phase 8, GDD part 4 § 10): tracked quest (top-left), biome name and
+-- departure countdown (top-center), cargo gauge, quick bar (tool, baits, scanner), menu button
+-- (top-right). Reads server-owned ExpeditionState attributes and the UiSync snapshot; never
+-- decides rules. Notifications are owned by NotificationController.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Theme = require(script.Parent.Parent.UI.Theme)
+local Components = require(script.Parent.Parent.UI.Components)
+local LayoutRules = require(ReplicatedStorage.Shared.UI.LayoutRules)
+local LocalizationController = require(script.Parent.Parent.Controllers.UILocalizationController)
 
 local player = Players.LocalPlayer
 
 export type Hud = {
 	start: (self: Hud) -> (),
 	stop: (self: Hud) -> (),
+	refresh: (self: Hud) -> (),
 }
 
 local HarvestHud = {}
 
-local INK = Color3.fromRGB(38, 42, 54)
-local CREAM = Color3.fromRGB(248, 240, 224)
-local CORAL = Color3.fromRGB(232, 106, 74)
-local GAIN = Color3.fromRGB(46, 122, 84)
-local WARN = Color3.fromRGB(176, 68, 52)
-local WHITE = Color3.fromRGB(255, 255, 255)
-
-local PANEL_WIDTH = 520
-local PANEL_HEIGHT = 112
-local TOAST_SECONDS = 2.5
-
-local PHASE_FALLBACK_TITLE = "Gare de départ"
-local PHASE_FALLBACK_HINT = "Approchez-vous du tableau des départs et maintenez E pour lancer le convoi."
-
-local function describePhase(phase: string, countdown: number, biomeName: string): (string, string)
-	if phase == "Boarding" then
-		return string.format("Embarquement — départ dans %d s", math.max(0, countdown)),
-			"Restez dans le train, le convoi va partir."
-	elseif phase == "Travel" then
-		return "En route vers " .. biomeName, "Le trajet dure environ 10 secondes. Restez dans la voiture."
-	elseif phase == "Exploring" then
-		return biomeName .. " — récoltez les ressources",
-			"Maintenez E sur les 3 nœuds colorés. Ouvrez le coffre doré, puis le tableau de retour (corail)."
-	elseif phase == "Returning" then
-		return "Retour vers la gare…", "Le convoi rentre à la gare."
+local function readNumber(folder: Instance?, name: string, fallback: number): number
+	if folder == nil then
+		return fallback
 	end
-	return PHASE_FALLBACK_TITLE, "Approchez-vous du tableau des départs (corail) et maintenez E pour lancer le convoi."
-end
-
-local function readStat(folder: Instance, name: string): number
-	local value = folder:FindFirstChild(name)
-	if value ~= nil and value:IsA("IntValue") then
-		return value.Value
+	local value = folder:GetAttribute(name)
+	if type(value) == "number" and value == value then
+		return value
 	end
-	return 0
+	return fallback
 end
 
-local function addCorner(parent: Instance, radius: number)
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, radius)
-	corner.Parent = parent
+local function readString(folder: Instance?, name: string, fallback: string): string
+	if folder == nil then
+		return fallback
+	end
+	local value = folder:GetAttribute(name)
+	if type(value) == "string" and value ~= "" then
+		return value
+	end
+	return fallback
 end
 
-local function addStroke(parent: Instance, color: Color3, thickness: number)
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = color
-	stroke.Thickness = thickness
-	stroke.Parent = parent
-end
+function HarvestHud.new(ctx: any?): Hud
+	local context: any = ctx or {}
+	local state = context.state
+	local loc = context.loc or LocalizationController.new("fr")
+	local audio = context.audio
+	local viewport = Components.viewport()
+	local logicalWidth = viewport.logicalWidth
+	local logicalHeight = viewport.logicalHeight
+	local insetTop = viewport.insetTop
+	local compact = logicalWidth < 1100
 
-local function newLabel(
-	name: string,
-	parent: Instance,
-	position: UDim2,
-	size: UDim2,
-	font: Enum.Font,
-	textSize: number,
-	color: Color3
-): TextLabel
-	local label = Instance.new("TextLabel")
-	label.Name = name
-	label.BackgroundTransparency = 1
-	label.Position = position
-	label.Size = size
-	label.Font = font
-	label.TextSize = textSize
-	label.TextColor3 = color
-	label.TextXAlignment = Enum.TextXAlignment.Left
-	label.TextYAlignment = Enum.TextYAlignment.Center
-	label.RichText = false
-	label.Parent = parent
-	return label
-end
-
-function HarvestHud.new(): Hud
 	local connection: RBXScriptConnection? = nil
-	local notifyConnection: RBXScriptConnection? = nil
-	local toastUntil = 0
-	local refreshElapsed = 0
-	local notifyEvent: RemoteEvent? = nil
-
+	local offLoc: (() -> ())? = nil
 	local playerGui = player:WaitForChild("PlayerGui")
 	local existing = playerGui:FindFirstChild("BlockExpressHud")
 	if existing ~= nil then
@@ -110,125 +70,260 @@ function HarvestHud.new(): Hud
 	screenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	screenGui.Parent = playerGui
 
-	local panel = Instance.new("Frame")
-	panel.Name = "Panel"
-	panel.AnchorPoint = Vector2.new(0.5, 0)
-	panel.Position = UDim2.new(0.5, 0, 0, 12)
-	panel.Size = UDim2.fromOffset(PANEL_WIDTH, PANEL_HEIGHT)
-	panel.BackgroundColor3 = CREAM
-	panel.BackgroundTransparency = 0.04
-	panel.BorderSizePixel = 0
-	panel.Parent = screenGui
-	addCorner(panel, 14)
-	addStroke(panel, INK, 3)
+	-- Tracked quest panel (top-left).
+	local trackedWidth = if compact then math.min(logicalWidth - 140, 190) else 300
+	local tracked = Components.button({
+		name = "TrackedQuestButton",
+		parent = screenGui,
+		text = "",
+		position = UDim2.fromOffset(12, insetTop + 8),
+		size = UDim2.fromOffset(trackedWidth, 84),
+		style = "ghost",
+		bg = "surface",
+		stroke = "ink",
+		audio = audio,
+		onClick = function()
+			local openScreen = context.openScreen
+			pcall(openScreen, "quests")
+		end,
+	})
+	Components.label({
+		name = "TrackedQuestHeader",
+		parent = tracked,
+		text = loc:t("hud.trackedQuest"),
+		position = UDim2.fromOffset(10, 4),
+		size = UDim2.fromOffset(trackedWidth - 20, 20),
+		textSize = 16,
+		bold = true,
+		color = "coralDeep",
+		zIndex = 4,
+	})
+	local trackedName = Components.label({
+		name = "TrackedQuestName",
+		parent = tracked,
+		text = loc:t("hud.noTrackedQuest"),
+		position = UDim2.fromOffset(10, 24),
+		size = UDim2.fromOffset(trackedWidth - 20, 36),
+		textSize = 16,
+		bold = true,
+		wrapped = true,
+		zIndex = 4,
+	})
+	trackedName.TextWrapped = true
+	local trackedProgress = Components.label({
+		name = "TrackedQuestProgress",
+		parent = tracked,
+		text = "",
+		position = UDim2.fromOffset(10, 60),
+		size = UDim2.fromOffset(trackedWidth - 20, 20),
+		textSize = 16,
+		color = "gain",
+		bold = true,
+		zIndex = 4,
+	})
 
-	local accent = Instance.new("Frame")
-	accent.Name = "Accent"
-	accent.AnchorPoint = Vector2.new(0, 0.5)
-	accent.Position = UDim2.fromScale(0, 0.5)
-	accent.Size = UDim2.fromOffset(8, PANEL_HEIGHT - 28)
-	accent.BackgroundColor3 = CORAL
-	accent.BorderSizePixel = 0
-	accent.Parent = panel
-	addCorner(accent, 4)
+	-- Phase / biome panel (top-center on desktop, below the top row on compact screens).
+	local phaseWidth = if compact then math.max(240, logicalWidth - 24) else math.min(540, logicalWidth - 760)
+	if phaseWidth < 300 then
+		phaseWidth = math.min(540, math.max(280, logicalWidth - 24))
+	end
+	local phaseHeight = 96
+	local phasePanel = Instance.new("Frame")
+	phasePanel.Name = "PhasePanel"
+	phasePanel.AnchorPoint = Vector2.new(0.5, 0)
+	phasePanel.Position = if compact
+		then UDim2.fromOffset(math.floor(logicalWidth / 2), math.floor(insetTop + 8 + 92))
+		else UDim2.fromOffset(math.floor(logicalWidth / 2), math.floor(insetTop + 8))
+	phasePanel.Size = UDim2.fromOffset(phaseWidth, phaseHeight)
+	phasePanel.BackgroundColor3 = Theme.rgb("ink")
+	phasePanel.BackgroundTransparency = 0.04
+	phasePanel.BorderSizePixel = 0
+	phasePanel.Parent = screenGui
+	Components.corner(phasePanel, Theme.CORNER)
+	Components.stroke(phasePanel, "gold", 2)
+	local biomeLabel = Components.label({
+		name = "BiomeLabel",
+		parent = phasePanel,
+		text = loc:t("hud.biome") .. " : " .. loc:t("biome.Foret"),
+		position = UDim2.fromOffset(14, 4),
+		size = UDim2.fromOffset(phaseWidth - 28, 22),
+		textSize = 16,
+		bold = true,
+		color = "gold",
+	})
+	local phaseTitle = Components.label({
+		name = "PhaseTitle",
+		parent = phasePanel,
+		text = loc:t("hud.phaseStation"),
+		position = UDim2.fromOffset(14, 24),
+		size = UDim2.fromOffset(phaseWidth - 28, 26),
+		textSize = 18,
+		bold = true,
+		color = "white",
+	})
+	phaseTitle.TextTruncate = Enum.TextTruncate.AtEnd
+	local phaseHint = Components.label({
+		name = "PhaseHint",
+		parent = phasePanel,
+		text = loc:t("hud.hintStation"),
+		position = UDim2.fromOffset(14, 50),
+		size = UDim2.fromOffset(phaseWidth - 28, 42),
+		textSize = 16,
+		color = "cream",
+		wrapped = true,
+		alignY = Enum.TextYAlignment.Top,
+	})
+	phaseHint.TextWrapped = true
 
-	local title =
-		newLabel("Title", panel, UDim2.fromOffset(22, 8), UDim2.new(1, -40, 0, 28), Enum.Font.GothamBold, 20, CORAL)
-	title.Text = PHASE_FALLBACK_TITLE
+	-- Menu button (top-right).
+	local menuButton = Components.button({
+		name = "HudMenuButton",
+		parent = screenGui,
+		text = loc:t("hud.menu"),
+		position = UDim2.fromOffset(logicalWidth - 124, insetTop + 8),
+		size = UDim2.fromOffset(112, 44),
+		style = "gold",
+		audio = audio,
+		onClick = function()
+			local openScreen = context.openScreen
+			pcall(openScreen, "menu")
+		end,
+	})
 
-	local hint = newLabel("Hint", panel, UDim2.fromOffset(22, 36), UDim2.new(1, -40, 0, 42), Enum.Font.Gotham, 14, INK)
-	hint.TextWrapped = true
-	hint.TextYAlignment = Enum.TextYAlignment.Top
-	hint.Text = PHASE_FALLBACK_HINT
-
-	local stats =
-		newLabel("Stats", panel, UDim2.fromOffset(22, 80), UDim2.new(1, -40, 0, 24), Enum.Font.GothamBold, 16, INK)
-	stats.TextXAlignment = Enum.TextXAlignment.Right
-	stats.Text = "Éclats : 0 · Coffres : 0"
-
-	local toast = Instance.new("Frame")
-	toast.Name = "Toast"
-	toast.AnchorPoint = Vector2.new(0.5, 0)
-	toast.Position = UDim2.new(0.5, 0, 0, 12 + PANEL_HEIGHT + 8)
-	toast.Size = UDim2.fromOffset(PANEL_WIDTH, 32)
-	toast.BackgroundColor3 = INK
-	toast.BorderSizePixel = 0
-	toast.Visible = false
-	toast.Parent = screenGui
-	addCorner(toast, 16)
-	addStroke(toast, CREAM, 2)
-
-	local toastLabel =
-		newLabel("ToastLabel", toast, UDim2.fromOffset(12, 0), UDim2.new(1, -24, 1, 0), Enum.Font.GothamBold, 15, WHITE)
-	toastLabel.TextXAlignment = Enum.TextXAlignment.Center
-	local toastStroke = toast:FindFirstChildOfClass("UIStroke")
-
-	local function showToast(payload: any)
-		if type(payload) ~= "table" or type(payload.text) ~= "string" then
-			return
-		end
-		toastLabel.Text = payload.text
-		if payload.kind == "gain" then
-			toast.BackgroundColor3 = GAIN
-		elseif payload.kind == "warn" then
-			toast.BackgroundColor3 = WARN
-		else
-			toast.BackgroundColor3 = INK
-		end
-		if toastStroke ~= nil then
-			toastStroke.Color = CREAM
-		end
-		toast.Visible = true
-		toastUntil = os.clock() + TOAST_SECONDS
+	-- Bottom-left cargo gauge + quick bar, above the bottom navigation bar.
+	local bottomReserved = LayoutRules.NAV_BAR_HEIGHT + LayoutRules.MAX_MARGIN * 2
+	local quickY = logicalHeight - bottomReserved - 56
+	local cargoY = quickY - 34
+	local quickWidth = if compact then math.max(240, logicalWidth - 24) else 420
+	local cargoBar = Components.bar(screenGui, {
+		name = "CargoBar",
+		position = UDim2.fromOffset(12, cargoY),
+		width = quickWidth,
+		height = 26,
+		fill = "gain",
+		text = loc:t("inventory.cargo", { used = 0, capacity = 150 }),
+		labelColor = "ink",
+		textSize = 16,
+	})
+	local quickDefs = {
+		{ name = "QuickTool", key = "hud.tool", icon = "item_hammer", action = "upgrades" },
+		{ name = "QuickBait", key = "hud.bait", icon = "item_bait", action = "inventory" },
+		{ name = "QuickScanner", key = "hud.scanner", icon = "item_scanner", action = "bestiary" },
+	}
+	local quickButtons: { [string]: TextButton } = {}
+	local slotGap = 8
+	local slotWidth = math.floor((quickWidth - slotGap * 2) / 3)
+	for index, def in quickDefs do
+		local button = Components.button({
+			name = def.name,
+			parent = screenGui,
+			text = loc:t(def.key),
+			position = UDim2.fromOffset(12 + (index - 1) * (slotWidth + slotGap), quickY),
+			size = UDim2.fromOffset(slotWidth, 48),
+			style = "secondary",
+			audio = audio,
+			textSize = 16,
+			onClick = function()
+				local openScreen = context.openScreen
+				pcall(openScreen, def.action)
+			end,
+		})
+		Components.icon(button, def.icon, {
+			position = UDim2.fromOffset(6, 8),
+			size = UDim2.fromOffset(32, 32),
+			textSize = 18,
+			color = "gold",
+			zIndex = 5,
+		})
+		quickButtons[def.name] = button
 	end
 
-	local function refresh()
-		local stateFolder = ReplicatedStorage:FindFirstChild("ExpeditionState")
-		local phase = "Station"
-		local countdown = 0
-		local biomeName = "Forêt de Sylve"
-		if stateFolder ~= nil then
-			local rawPhase = stateFolder:GetAttribute("Phase")
-			if type(rawPhase) == "string" then
-				phase = rawPhase
-			end
-			local rawCountdown = stateFolder:GetAttribute("Countdown")
-			if type(rawCountdown) == "number" then
-				countdown = rawCountdown
-			end
-			local rawBiome = stateFolder:GetAttribute("BiomeName")
-			if type(rawBiome) == "string" then
-				biomeName = rawBiome
-			end
+	local function findTrackedQuest(snapshot: any, questId: string): any
+		if type(snapshot) ~= "table" or type(snapshot.quests) ~= "table" or questId == "" then
+			return nil
 		end
-		local phaseTitle, phaseHint = describePhase(phase, countdown, biomeName)
-		title.Text = phaseTitle
-		hint.Text = phaseHint
-
-		local eclats = 0
-		local coffres = 0
-		local statsFolder = player:FindFirstChild("leaderstats")
-		if statsFolder ~= nil then
-			eclats = readStat(statsFolder, "Éclats")
-			coffres = readStat(statsFolder, "Coffres")
-		end
-		stats.Text = string.format("Éclats : %d · Coffres : %d", eclats, coffres)
-
-		if toast.Visible and os.clock() >= toastUntil then
-			toast.Visible = false
-		end
-
-		-- Connect the notification event lazily: the server creates Remotes during its init.
-		if notifyEvent == nil then
-			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
-			if remotes ~= nil then
-				local candidate = remotes:FindFirstChild("Notify")
-				if candidate ~= nil and candidate:IsA("RemoteEvent") then
-					notifyEvent = candidate
-					local event = candidate
-					notifyConnection = event.OnClientEvent:Connect(showToast)
+		local quests = snapshot.quests
+		local lists = {
+			quests.quests,
+			if type(quests.sideQuests) == "table" then quests.sideQuests else quests.side,
+			if type(quests.dailyQuests) == "table" then quests.dailyQuests else quests.daily,
+		}
+		for _, list in lists do
+			if type(list) == "table" then
+				for _, quest in list do
+					if type(quest) == "table" and quest.id == questId then
+						return quest
+					end
 				end
 			end
+		end
+		return nil
+	end
+
+	local refreshAll: () -> ()
+	refreshAll = function()
+		local folder = ReplicatedStorage:FindFirstChild("ExpeditionState")
+		local phase = readString(folder, "Phase", "Station")
+		local countdown = readNumber(folder, "Countdown", 0)
+		local biomeId = readString(folder, "BiomeId", "Foret")
+		local biomeName = readString(folder, "BiomeName", "Forêt de Sylve")
+		local displayBiome = loc:t("biome." .. biomeId)
+		if displayBiome == "biome." .. biomeId then
+			displayBiome = biomeName
+		end
+		biomeLabel.Text = loc:t("hud.biome") .. " : " .. displayBiome
+		local titleText = loc:t("hud.phaseStation")
+		local hintText = loc:t("hud.hintStation")
+		if phase == "Boarding" then
+			titleText = loc:t("hud.phaseBoarding", { count = math.max(0, math.ceil(countdown)) })
+			hintText = loc:t("hud.hintBoarding")
+		elseif phase == "Travel" then
+			titleText = loc:t("hud.phaseTravel", { biome = displayBiome })
+			hintText = loc:t("hud.hintTravel")
+		elseif phase == "Exploring" then
+			titleText = loc:t("hud.phaseExploring", { biome = displayBiome })
+			hintText = loc:t("hud.hintExploring")
+		elseif phase == "Returning" then
+			titleText = loc:t("hud.phaseReturning")
+			hintText = loc:t("hud.hintReturning")
+		end
+		phaseTitle.Text = titleText
+		phaseHint.Text = hintText
+		local snapshot = if state ~= nil then state.snapshot else nil
+		local cargo = if type(snapshot) == "table" and type(snapshot.cargo) == "table"
+			then snapshot.cargo
+			else { used = 0, capacity = 150 }
+		local used = math.max(0, tonumber(cargo.used) or 0)
+		local capacity = math.max(1, tonumber(cargo.capacity) or 150)
+		cargoBar.set(
+			if capacity > 0 then used / capacity else 0,
+			loc:t("inventory.cargo", { used = used, capacity = capacity })
+		)
+		cargoBar.fill.BackgroundColor3 = Theme.rgb(if used / capacity >= 0.9 then "warn" else "gain")
+
+		local settings = if state ~= nil then state.settings else nil
+		local trackedQuestId = if type(settings) == "table" then tostring(settings.trackedQuestId or "") else ""
+		local quest = findTrackedQuest(snapshot, trackedQuestId)
+		if quest ~= nil then
+			trackedName.Text = tostring(quest.name or trackedQuestId)
+			local progressText = quest.progressText
+			if type(progressText) ~= "string" or progressText == "" then
+				progressText = string.format("%d/%d", tonumber(quest.progress) or 0, tonumber(quest.total) or 0)
+			end
+			trackedProgress.Text = progressText
+		else
+			trackedName.Text = loc:t("hud.noTrackedQuest")
+			trackedProgress.Text = ""
+		end
+
+		-- Localized static labels.
+		menuButton.Text = loc:t("hud.menu")
+		quickButtons.QuickTool.Text = loc:t("hud.tool")
+		quickButtons.QuickBait.Text = loc:t("hud.bait")
+		quickButtons.QuickScanner.Text = loc:t("hud.scanner")
+		local header = tracked:FindFirstChild("TrackedQuestHeader")
+		if header ~= nil and header:IsA("TextLabel") then
+			header.Text = loc:t("hud.trackedQuest")
 		end
 	end
 
@@ -237,13 +332,12 @@ function HarvestHud.new(): Hud
 			if connection ~= nil then
 				return
 			end
-			refresh()
-			connection = RunService.Heartbeat:Connect(function(dt: number)
-				refreshElapsed += math.min(math.max(dt, 0), 0.1)
-				if refreshElapsed >= 0.1 then
-					refreshElapsed = 0
-					refresh()
-				end
+			refreshAll()
+			offLoc = loc:onChange(function()
+				refreshAll()
+			end)
+			connection = RunService.Heartbeat:Connect(function()
+				refreshAll()
 			end)
 		end,
 
@@ -252,13 +346,17 @@ function HarvestHud.new(): Hud
 				connection:Disconnect()
 				connection = nil
 			end
-			if notifyConnection ~= nil then
-				notifyConnection:Disconnect()
-				notifyConnection = nil
+			if offLoc ~= nil then
+				offLoc()
+				offLoc = nil
 			end
 			if screenGui.Parent ~= nil then
 				screenGui:Destroy()
 			end
+		end,
+
+		refresh = function(_self: Hud)
+			refreshAll()
 		end,
 	}
 

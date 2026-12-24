@@ -1,0 +1,409 @@
+{
+  "version": 1,
+  "phase": 8,
+  "generatedBy": "scripts/generate-ui-assets.py",
+  "palette": {
+    "cream": "#f6ecd9",
+    "ink": "#1d2433",
+    "coral": "#e46a4f",
+    "coralDeep": "#b8422f",
+    "gold": "#d9a441",
+    "gain": "#3f9b63",
+    "warn": "#c44536",
+    "muted": "#7b8794",
+    "nature": "#4f8a5b",
+    "crystal": "#8b7fd1",
+    "ice": "#7fb6d9",
+    "sky": "#5b8fc9",
+    "fire": "#d96b3c",
+    "teal": "#3f8f8a",
+    "purple": "#7a5cc4",
+    "white": "#fffaf0",
+    "surface": "#fbf4e6",
+    "off": "#d8cfbf",
+    "coralDeep2": "#b8422f"
+  },
+  "counts": {
+    "icons": 45,
+    "logo": 1,
+    "map": 1
+  },
+  "icons": [
+    {
+      "id": "BoisDeSylve",
+      "category": "resource",
+      "tone": "nature",
+      "glyph": "B",
+      "label": "Bois de Sylve",
+      "file": "icons/BoisDeSylve.svg"
+    },
+    {
+      "id": "Sporange",
+      "category": "resource",
+      "tone": "coral",
+      "glyph": "S",
+      "label": "Sporange",
+      "file": "icons/Sporange.svg"
+    },
+    {
+      "id": "FibreDeMousse",
+      "category": "resource",
+      "tone": "gain",
+      "glyph": "F",
+      "label": "Fibre de Mousse",
+      "file": "icons/FibreDeMousse.svg"
+    },
+    {
+      "id": "SeveCristalline",
+      "category": "resource",
+      "tone": "ice",
+      "glyph": "V",
+      "label": "Sève Cristalline",
+      "file": "icons/SeveCristalline.svg"
+    },
+    {
+      "id": "SableDeVerre",
+      "category": "resource",
+      "tone": "gold",
+      "glyph": "G",
+      "label": "Sable de Verre",
+      "file": "icons/SableDeVerre.svg"
+    },
+    {
+      "id": "EclatDAmbre",
+      "category": "resource",
+      "tone": "fire",
+      "glyph": "A",
+      "label": "Éclat d'Ambre",
+      "file": "icons/EclatDAmbre.svg"
+    },
+    {
+      "id": "EclatDeQuartz",
+      "category": "resource",
+      "tone": "sky",
+      "glyph": "Q",
+      "label": "Éclat de Quartz",
+      "file": "icons/EclatDeQuartz.svg"
+    },
+    {
+      "id": "CoeurDeSoleil",
+      "category": "resource",
+      "tone": "gold",
+      "glyph": "O",
+      "label": "Cœur de Soleil",
+      "file": "icons/CoeurDeSoleil.svg"
+    },
+    {
+      "id": "GlaceBleue",
+      "category": "resource",
+      "tone": "ice",
+      "glyph": "I",
+      "label": "Glace Bleue",
+      "file": "icons/GlaceBleue.svg"
+    },
+    {
+      "id": "NeigeTassee",
+      "category": "resource",
+      "tone": "white",
+      "glyph": "N",
+      "label": "Neige Tassée",
+      "file": "icons/NeigeTassee.svg"
+    },
+    {
+      "id": "MineraiDeGivre",
+      "category": "resource",
+      "tone": "sky",
+      "glyph": "M",
+      "label": "Minerai de Givre",
+      "file": "icons/MineraiDeGivre.svg"
+    },
+    {
+      "id": "EclatDAurore",
+      "category": "resource",
+      "tone": "purple",
+      "glyph": "R",
+      "label": "Éclat d'Aurore",
+      "file": "icons/EclatDAurore.svg"
+    },
+    {
+      "id": "BoisFlottant",
+      "category": "resource",
+      "tone": "nature",
+      "glyph": "D",
+      "label": "Bois Flottant",
+      "file": "icons/BoisFlottant.svg"
+    },
+    {
+      "id": "PlumeDeNuage",
+      "category": "resource",
+      "tone": "white",
+      "glyph": "P",
+      "label": "Plume de Nuage",
+      "file": "icons/PlumeDeNuage.svg"
+    },
+    {
+      "id": "EtherLeger",
+      "category": "resource",
+      "tone": "crystal",
+      "glyph": "E",
+      "label": "Éther Léger",
+      "file": "icons/EtherLeger.svg"
+    },
+    {
+      "id": "EclatDEtoile",
+      "category": "resource",
+      "tone": "gold",
+      "glyph": "T",
+      "label": "Éclat d'Étoile",
+      "file": "icons/EclatDEtoile.svg"
+    },
+    {
+      "id": "Basalte",
+      "category": "resource",
+      "tone": "ink",
+      "glyph": "K",
+      "label": "Basalte",
+      "file": "icons/Basalte.svg"
+    },
+    {
+      "id": "Soufre",
+      "category": "resource",
+      "tone": "gold",
+      "glyph": "U",
+      "label": "Soufre",
+      "file": "icons/Soufre.svg"
+    },
+    {
+      "id": "BraiseVive",
+      "category": "resource",
+      "tone": "fire",
+      "glyph": "W",
+      "label": "Braise Vive",
+      "file": "icons/BraiseVive.svg"
+    },
+    {
+      "id": "CoeurDeMagma",
+      "category": "resource",
+      "tone": "coralDeep",
+      "glyph": "C",
+      "label": "Cœur de Magma",
+      "file": "icons/CoeurDeMagma.svg"
+    },
+    {
+      "id": "nav_menu",
+      "category": "nav",
+      "tone": "ink",
+      "glyph": "☰",
+      "label": "Menu",
+      "file": "icons/nav_menu.svg"
+    },
+    {
+      "id": "nav_inventory",
+      "category": "nav",
+      "tone": "teal",
+      "glyph": "▣",
+      "label": "Inventaire",
+      "file": "icons/nav_inventory.svg"
+    },
+    {
+      "id": "nav_map",
+      "category": "nav",
+      "tone": "sky",
+      "glyph": "◈",
+      "label": "Carte",
+      "file": "icons/nav_map.svg"
+    },
+    {
+      "id": "nav_train",
+      "category": "nav",
+      "tone": "coralDeep",
+      "glyph": "▤",
+      "label": "Train",
+      "file": "icons/nav_train.svg"
+    },
+    {
+      "id": "nav_bestiary",
+      "category": "nav",
+      "tone": "nature",
+      "glyph": "◉",
+      "label": "Bestiaire",
+      "file": "icons/nav_bestiary.svg"
+    },
+    {
+      "id": "nav_shop",
+      "category": "nav",
+      "tone": "gold",
+      "glyph": "◆",
+      "label": "Boutique",
+      "file": "icons/nav_shop.svg"
+    },
+    {
+      "id": "nav_quests",
+      "category": "nav",
+      "tone": "purple",
+      "glyph": "★",
+      "label": "Quêtes",
+      "file": "icons/nav_quests.svg"
+    },
+    {
+      "id": "nav_settings",
+      "category": "nav",
+      "tone": "muted",
+      "glyph": "⚙",
+      "label": "Paramètres",
+      "file": "icons/nav_settings.svg"
+    },
+    {
+      "id": "rarity_common",
+      "category": "rarity",
+      "tone": "muted",
+      "glyph": "●",
+      "label": "Commune",
+      "file": "icons/rarity_common.svg"
+    },
+    {
+      "id": "rarity_rare",
+      "category": "rarity",
+      "tone": "ice",
+      "glyph": "◆",
+      "label": "Rare",
+      "file": "icons/rarity_rare.svg"
+    },
+    {
+      "id": "rarity_epic",
+      "category": "rarity",
+      "tone": "purple",
+      "glyph": "✦",
+      "label": "Épique",
+      "file": "icons/rarity_epic.svg"
+    },
+    {
+      "id": "rarity_legendary",
+      "category": "rarity",
+      "tone": "gold",
+      "glyph": "★",
+      "label": "Légendaire",
+      "file": "icons/rarity_legendary.svg"
+    },
+    {
+      "id": "rarity_chroma",
+      "category": "rarity",
+      "tone": "crystal",
+      "glyph": "✧",
+      "label": "Chroma",
+      "file": "icons/rarity_chroma.svg"
+    },
+    {
+      "id": "act_emote",
+      "category": "action",
+      "tone": "teal",
+      "glyph": "☺",
+      "label": "Émote",
+      "file": "icons/act_emote.svg"
+    },
+    {
+      "id": "act_invite",
+      "category": "action",
+      "tone": "sky",
+      "glyph": "✉",
+      "label": "Inviter",
+      "file": "icons/act_invite.svg"
+    },
+    {
+      "id": "act_heart",
+      "category": "action",
+      "tone": "coralDeep",
+      "glyph": "♥",
+      "label": "Cœur",
+      "file": "icons/act_heart.svg"
+    },
+    {
+      "id": "act_loot",
+      "category": "action",
+      "tone": "gold",
+      "glyph": "▣",
+      "label": "Butin",
+      "file": "icons/act_loot.svg"
+    },
+    {
+      "id": "item_hammer",
+      "category": "item",
+      "tone": "coralDeep",
+      "glyph": "⚒",
+      "label": "Marteau",
+      "file": "icons/item_hammer.svg"
+    },
+    {
+      "id": "item_bait",
+      "category": "item",
+      "tone": "gain",
+      "glyph": "◎",
+      "label": "Appât",
+      "file": "icons/item_bait.svg"
+    },
+    {
+      "id": "item_scanner",
+      "category": "item",
+      "tone": "sky",
+      "glyph": "⌖",
+      "label": "Scanner",
+      "file": "icons/item_scanner.svg"
+    },
+    {
+      "id": "item_seed",
+      "category": "item",
+      "tone": "nature",
+      "glyph": "✿",
+      "label": "Graine",
+      "file": "icons/item_seed.svg"
+    },
+    {
+      "id": "status_lock",
+      "category": "status",
+      "tone": "muted",
+      "glyph": "⚿",
+      "label": "Verrouillé",
+      "file": "icons/status_lock.svg"
+    },
+    {
+      "id": "status_check",
+      "category": "status",
+      "tone": "gain",
+      "glyph": "✓",
+      "label": "Validé",
+      "file": "icons/status_check.svg"
+    },
+    {
+      "id": "status_warn",
+      "category": "status",
+      "tone": "warn",
+      "glyph": "!",
+      "label": "Alerte",
+      "file": "icons/status_warn.svg"
+    },
+    {
+      "id": "status_close",
+      "category": "status",
+      "tone": "warn",
+      "glyph": "×",
+      "label": "Fermer",
+      "file": "icons/status_close.svg"
+    }
+  ],
+  "illustrations": [
+    {
+      "id": "logo",
+      "file": "logo.svg",
+      "width": 512,
+      "height": 192,
+      "description": "Logo BLOCK EXPRESS"
+    },
+    {
+      "id": "map",
+      "file": "map.svg",
+      "width": 640,
+      "height": 440,
+      "description": "Carte illustrée des 5 biomes"
+    }
+  ]
+}

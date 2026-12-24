@@ -143,6 +143,12 @@ BoardingService.init = function(context)
 		stateFolder:SetAttribute("ConvoyPassengers", passengerCount())
 		stateFolder:SetAttribute("ConvoyBonusPercent", bonusPercent())
 		stateFolder:SetAttribute("ChiefName", if chief ~= nil then chief.Name else "")
+		-- Phase 8: names of the convoy members for the departure board UI.
+		local names: { string } = {}
+		for _, member in memberOrder do
+			table.insert(names, member.Name)
+		end
+		stateFolder:SetAttribute("ConvoyMemberList", table.concat(names, ", "))
 	end
 
 	local function resetCounters()

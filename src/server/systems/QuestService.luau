@@ -27,6 +27,7 @@ export type QuestApi = {
 	applyEvent: (Player, QuestRules.QuestEvent) -> { QuestRules.EventResult },
 	claim: (Player, string) -> boolean,
 	getLine: (Player) -> any,
+	getView: (self: QuestApi, Player) -> any,
 	sync: (Player) -> (),
 	onBoarded: (Player) -> { QuestRules.EventResult },
 	onHarvest: (Player, string, number?) -> { QuestRules.EventResult },
@@ -516,6 +517,9 @@ QuestService.init = function(context)
 		applyEvent = applyEvent,
 		claim = claim,
 		getLine = getLine,
+		getView = function(_self: QuestApi, player: Player): any
+			return buildPayload(player)
+		end,
 		sync = syncPlayer,
 		onBoarded = function(player: Player): { QuestRules.EventResult }
 			return applyEvent(player, { kind = "board", amount = 1 })

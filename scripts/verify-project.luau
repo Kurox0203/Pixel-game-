@@ -178,6 +178,42 @@ local REQUIRED_FILES = {
 	"tests/headless/RemoteGuard.test.luau",
 	"tests/headless/EmoteClient.test.luau",
 	"docs/BLOCK_EXPRESS/PHASE7_MULTIPLAYER.md",
+	"docs/BLOCK_EXPRESS/PHASE8_UI.md",
+	"src/shared/UI/Strings.luau",
+	"src/shared/UI/SettingsRules.luau",
+	"src/shared/UI/LayoutRules.luau",
+	"src/shared/UI/IconDefs.luau",
+	"src/shared/UI/ShopDefs.luau",
+	"src/shared/UI/InventoryView.luau",
+	"src/shared/UI/BiomeMapView.luau",
+	"src/shared/UI/LootDiff.luau",
+	"src/shared/UI/NotificationQueue.luau",
+	"src/server/systems/UIService.luau",
+	"src/client/UI/Theme.luau",
+	"src/client/UI/Components.luau",
+	"src/client/UI/ScreenBase.luau",
+	"src/client/Controllers/UIStateController.luau",
+	"src/client/Controllers/UILocalizationController.luau",
+	"src/client/Controllers/NotificationController.luau",
+	"src/client/Controllers/ScreenManager.luau",
+	"src/client/Screens/MainMenuScreen.luau",
+	"src/client/Screens/InventoryScreen.luau",
+	"src/client/Screens/BiomeMapScreen.luau",
+	"src/client/Screens/ShopScreen.luau",
+	"src/client/Screens/SettingsScreen.luau",
+	"src/client/Screens/DepartureBoardScreen.luau",
+	"src/client/Screens/LootScreen.luau",
+	"tests/unit/Theme.test.luau",
+	"tests/unit/SettingsRules.test.luau",
+	"tests/unit/LayoutRules.test.luau",
+	"tests/unit/UIStrings.test.luau",
+	"tests/unit/UIModels.test.luau",
+	"tests/headless/UIService.test.luau",
+	"tests/headless/Phase8UI.test.luau",
+	"scripts/generate-ui-assets.py",
+	"assets/BLOCK_EXPRESS/ui/ui-manifest.json",
+	"assets/BLOCK_EXPRESS/ui/logo.svg",
+	"assets/BLOCK_EXPRESS/ui/map.svg",
 	"assets/BLOCK_EXPRESS/chest/chest.rhai",
 	"assets/BLOCK_EXPRESS/chest/chest.glb",
 	"assets/BLOCK_EXPRESS/audio/audio-manifest.json",
@@ -213,6 +249,31 @@ if exists(manifestPath) then
 					string.sub(content, 1, 4) == "RIFF" and string.sub(content, 9, 12) == "WAVE",
 					"invalid WAV header: " .. audioPath
 				)
+			end
+		end
+	end
+end
+
+-- Generated UI assets: 45 SVG icons, logo, map and their manifest.
+local uiManifestPath = "assets/BLOCK_EXPRESS/ui/ui-manifest.json"
+if check(exists(uiManifestPath), "missing UI manifest: " .. uiManifestPath) then
+	local uiOk, uiManifest = pcall(serde.decode, "json", readText(uiManifestPath))
+	check(uiOk and type(uiManifest) == "table", "ui-manifest.json: invalid JSON")
+	if uiOk and type(uiManifest) == "table" then
+		check(type(uiManifest.icons) == "table" and #uiManifest.icons == 45, "ui-manifest.json: expected 45 icons")
+		if type(uiManifest.icons) == "table" then
+			for _, entry in uiManifest.icons do
+				local iconPath = "assets/BLOCK_EXPRESS/ui/" .. tostring(entry.file)
+				if check(exists(iconPath), "missing generated UI icon: " .. iconPath) then
+					local svg = readText(iconPath)
+					check(string.find(svg, "<svg", 1, true) ~= nil, "invalid SVG icon: " .. iconPath)
+				end
+			end
+		end
+		for _, name in { "logo.svg", "map.svg" } do
+			local artPath = "assets/BLOCK_EXPRESS/ui/" .. name
+			if check(exists(artPath), "missing generated UI illustration: " .. artPath) then
+				check(string.find(readText(artPath), "<svg", 1, true) ~= nil, "invalid SVG illustration: " .. artPath)
 			end
 		end
 	end
