@@ -4,8 +4,11 @@ Référence : GDD partie 4 § 10–11. Cette phase livre le thème et les compos
 contrôleurs UI, sept nouveaux écrans finaux, le tableau des départs, l'écran de butin, le HUD
 final, les notifications, les réglages persistants FR/EN, la boutique cosmétique, 45 icônes SVG
 (+ logo et carte illustrée) et les tests headless de la matrice d'écrans. Les quatre écrans
-historiques (Train, Bestiaire, Quêtes, Atelier) et les émotes sont conservés et intégrés dans la
-navigation finale ; leur refonte visuelle et leur traduction complète restent à faire.
+historiques (Train, Bestiaire, Quêtes, Atelier) et les émotes sont intégrés dans la navigation
+finale ; leur refonte visuelle (`LegacyChrome` : tokens Theme, `UIScale` responsive, animation
+`Components.animateIn`) et leur traduction FR/EN complète (chaînes, viewmodels, émotes, bascule
+live) sont livrées avec `tests/headless/LegacyUI.test.luau`. Le test de compréhension avec 3
+nouveaux joueurs reste à faire.
 
 ## Règles et modèles purs (`src/shared/UI`)
 

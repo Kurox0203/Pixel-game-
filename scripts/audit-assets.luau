@@ -13,9 +13,12 @@ local fs = require("@lune/fs")
 local process = require("@lune/process")
 local serde = require("@lune/serde")
 local AssetBudget = require("../src/shared/Game/AssetBudget")
+local PerformanceConfig = require("../src/shared/Game/PerformanceConfig")
 local Glb = require("./lib/Glb")
+local Png = require("./lib/Png")
 
 local DEFAULT_MANIFEST = "assets/assets-budget.json"
+local DEFAULT_PROJECT = "default.project.json"
 
 local USAGE = [[
 Usage: lune run scripts/audit-assets.luau [options]
@@ -186,14 +189,106 @@ local function main()
 		print("  Scenes: none declared in the manifest (scene budgets apply once map generation exists)")
 	end
 
+	-- § 7 textures: measure PNG headers, apply size/count/Pixelated/one-set rules.
+	local measuredTextures: { [string]: any } = {}
+	local textureFileProblems: { [string]: { string } } = {}
+	if type(manifest.textures) == "table" then
+		for _, entry in manifest.textures do
+			if type(entry) == "table" and type(entry.id) == "string" then
+				local problems: { string } = {}
+				if type(entry.path) ~= "string" or not fs.isFile(entry.path) then
+					table.insert(problems, "file not found: " .. tostring(entry.path))
+				else
+					local ok, info = pcall(Png.inspect, fs.readFile(entry.path))
+					if ok then
+						measuredTextures[entry.id] = info
+					else
+						table.insert(problems, "invalid PNG " .. entry.path .. ": " .. tostring(info))
+					end
+				end
+				textureFileProblems[entry.id] = problems
+			end
+		end
+	end
+	local textureResult = PerformanceConfig.validateTextures(manifest.textures, measuredTextures)
+	local printedTextureErrors: { [string]: boolean } = {}
+	print("  Textures (§ 7):")
+	for _, texture in textureResult.textures do
+		for _, problem in textureFileProblems[texture.id] or {} do
+			table.insert(texture.errors, texture.id .. ": " .. problem)
+		end
+		if #texture.errors > 0 then
+			texture.status = "error"
+		elseif #texture.warnings > 0 then
+			texture.status = "warn"
+		end
+		for _, message in texture.errors do
+			if printedTextureErrors[message] ~= true then
+				printedTextureErrors[message] = true
+				table.insert(result.errors, message)
+			end
+		end
+		local label = if texture.status == "ok" then "OK  " elseif texture.status == "warn" then "WARN" else "FAIL"
+		local size = if texture.width ~= nil and texture.height ~= nil
+			then string.format("%dx%d px", texture.width, texture.height)
+			else "? px"
+		local bytes = if texture.bytes ~= nil then string.format("%d o", texture.bytes) else "? o"
+		print(string.format("    %s %-16s %-7s %-10s %s", label, texture.id, texture.role, size, bytes))
+		for _, message in texture.errors do
+			print("         error:   " .. message)
+		end
+	end
+	for _, message in textureResult.errors do
+		if printedTextureErrors[message] ~= true then
+			printedTextureErrors[message] = true
+			table.insert(result.errors, message)
+			print("    error: " .. message)
+		end
+	end
+
+	-- Workspace streaming tuning in default.project.json.
+	if fs.isFile(DEFAULT_PROJECT) then
+		local ok, project = pcall(function()
+			local raw = fs.readFile(DEFAULT_PROJECT)
+			return (serde.decode("json", raw))
+		end)
+		local properties = if ok
+				and type(project) == "table"
+				and type(project.tree) == "table"
+				and type(project.tree.Workspace) == "table"
+			then project.tree.Workspace["$properties"]
+			else nil
+		local streamingErrors = PerformanceConfig.validateStreaming(properties)
+		for _, message in streamingErrors do
+			table.insert(result.errors, message)
+		end
+		local label = if #streamingErrors == 0 then "OK  " else "FAIL"
+		local summary = if type(properties) == "table"
+			then string.format(
+				"enabled=%s min=%s target=%s",
+				tostring(properties.StreamingEnabled),
+				tostring(properties.StreamingMinRadius),
+				tostring(properties.StreamingTargetRadius)
+			)
+			else "missing Workspace.$properties"
+		print(string.format("  %s streaming %s: %s", label, DEFAULT_PROJECT, summary))
+		for _, message in streamingErrors do
+			print("       error: " .. message)
+		end
+	else
+		table.insert(result.errors, "streaming: default.project.json not found")
+	end
+
 	-- File-level problems were merged into result.errors above: recompute the verdict.
 	local passed = #result.errors == 0
+	local textureCount = #textureResult.textures
 	print(
 		string.format(
-			"Asset audit %s: %d asset(s), %d scene(s), %d error(s), %d warning(s)",
+			"Asset audit %s: %d asset(s), %d scene(s), %d texture(s), %d error(s), %d warning(s)",
 			if passed then "passed" else "FAILED",
 			#result.assets,
 			sceneCount,
+			textureCount,
 			#result.errors,
 			#result.warnings
 		)

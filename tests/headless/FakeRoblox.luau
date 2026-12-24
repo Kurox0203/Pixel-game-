@@ -527,6 +527,10 @@ local CLASS_METHODS = {
 			local host = rawget(self, "_host")
 			return host:getService(name)
 		end,
+		BindToClose = function(self, callback)
+			local host = rawget(self, "_host")
+			return host:bindToClose(callback)
+		end,
 	},
 	Model = {
 		PivotTo = function(self, target)
@@ -625,6 +629,8 @@ function Host.new()
 		lastProductId = nil,
 		purchaseFails = false,
 		guiInsetTop = 0,
+		bindToCloseCallbacks = {},
+		signals = {},
 	}, Host)
 	self.Vector3 = Vector3
 	self.CFrame = CFrame
@@ -734,7 +740,9 @@ function Host:newInstance(className, parent)
 	local eventNames = EVENTS_BY_CLASS[className]
 	if eventNames ~= nil then
 		for _, eventName in eventNames do
-			events[eventName] = Signal.new()
+			local signal = Signal.new()
+			events[eventName] = signal
+			table.insert(self.signals, { signal = signal, owner = className, name = eventName })
 		end
 	end
 	local instance = setmetatable({
@@ -832,6 +840,50 @@ end
 
 function Host:wait(seconds)
 	self.clock += seconds
+end
+
+-- Roblox game:BindToClose lifecycle: callbacks run once when the server shuts down.
+function Host:bindToClose(callback)
+	if type(callback) ~= "function" then
+		error("BindToClose expects a function", 2)
+	end
+	table.insert(self.bindToCloseCallbacks, callback)
+	return { Connected = true, Disconnect = function() end }
+end
+
+function Host:fireBindToClose()
+	local snapshot = table.clone(self.bindToCloseCallbacks)
+	table.clear(self.bindToCloseCallbacks)
+	local errors = 0
+	for _, callback in snapshot do
+		local ok, err = pcall(callback)
+		if not ok then
+			errors += 1
+			self:capture("warn", "BindToClose callback failed: " .. tostring(err))
+		end
+	end
+	return { callbacks = #snapshot, errors = errors }
+end
+
+-- Number of live event connections across every FakeRoblox signal; used to detect leaks.
+function Host:connectionCount()
+	local total = 0
+	for _, entry in self.signals do
+		total += entry.signal:ListenerCount()
+	end
+	return total
+end
+
+function Host:connectionReport()
+	local report: { [string]: number } = {}
+	for _, entry in self.signals do
+		local count = entry.signal:ListenerCount()
+		if count > 0 then
+			local key = entry.owner .. "." .. entry.name
+			report[key] = (report[key] or 0) + count
+		end
+	end
+	return report
 end
 
 function Host:setLatency(seconds)

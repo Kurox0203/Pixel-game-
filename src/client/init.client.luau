@@ -29,24 +29,26 @@ rideController:start()
 local audio = AudioController.new()
 audio:start()
 
-local trainScreen = TrainScreen.new()
-trainScreen:start()
-
-local questScreen = QuestScreen.new(audio)
-questScreen:start()
-
-local upgradeScreen = UpgradeScreen.new(audio)
-upgradeScreen:start()
-
-local bestiaryScreen = BestiaryScreen.new(audio)
-bestiaryScreen:start()
-
-local emoteController = EmoteController.new(audio)
-emoteController:start()
-
--- Phase 8 UI layer.
+-- Phase 8 UI layer. Localization starts before the historical screens so they can follow
+-- FR/EN switches and persist the language chosen in Settings.
 local loc = UILocalizationController.new("fr")
 local state = UIStateController.new()
+
+local trainScreen = TrainScreen.new(loc)
+trainScreen:start()
+
+local questScreen = QuestScreen.new(audio, loc)
+questScreen:start()
+
+local upgradeScreen = UpgradeScreen.new(audio, loc)
+upgradeScreen:start()
+
+local bestiaryScreen = BestiaryScreen.new(audio, loc)
+bestiaryScreen:start()
+
+local emoteController = EmoteController.new(audio, loc)
+emoteController:start()
+
 local ctx: any = {
 	loc = loc,
 	state = state,

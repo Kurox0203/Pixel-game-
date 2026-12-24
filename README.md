@@ -105,13 +105,16 @@ décrite pas à pas dans [`docs/SETUP.md`](docs/SETUP.md).
 
 ## Statut de vérification
 
-Vérifié dans le workspace cloud et sur GitHub Actions le 23/12/2026 :
+Vérifié dans le workspace cloud le 24/12/2026 (CI GitHub Actions : voir les derniers runs) :
 
 - `stylua --check .`, `selene .`, `luau-lsp analyze` (mode strict) : OK ;
-- 70 tests unitaires (dont 8 pour `RailPath` et le client Open Cloud avec transport simulé) : OK ;
-- 9 tests mock de bout en bout (CLI ↔ faux serveur Open Cloud local, sans réseau Roblox) : OK ;
-- 5 tests headless de la boucle serveur (gare → embarquement → trajet → île → récolte → retour, 2 joueurs, faux moteur Lune) : OK ;
-- `scripts/verify-project.luau` : 179 contrôles OK ;
+- 211 tests unitaires (41 suites, dont `PerformanceConfig`, `ContentValidator`, viewmodels FR/EN et client Open Cloud simulé) : OK ;
+- tests mock de bout en bout (CLI ↔ faux serveur Open Cloud local, sans réseau Roblox) : OK ;
+- 95 tests headless (27 suites, faux moteur Lune : boucle serveur, phase 8 UI, robustesse phase 9, audit d'exploits/fuites, écrans historiques FR/EN) : OK ;
+- `scripts/validate-content.luau` : 0 erreur, 7 avertissements attendus (biomes 2–5) ;
+- `scripts/audit-assets.luau` : GLB, WAV, SVG, 12 PNG et streaming valides ;
+- `scripts/audit-exploits.luau` : 29 remotes gardés, 0 erreur ;
+- `scripts/verify-project.luau` : contrôles OK sauf 2 erreurs préexistantes `.env.local` (fichiers d'environnement présents dans le workspace, absents du dépôt) ;
 - builds Rojo `build/place.rbxl` (infrastructure + prototype BLOCK EXPRESS phase 1) et `build/test-place.rbxl` : OK ;
 - manifeste + `sha256sum -c` : OK ;
 - syntaxe et expressions des workflows : actionlint 1.7.12, 0 erreur ;

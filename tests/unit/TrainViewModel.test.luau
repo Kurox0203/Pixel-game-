@@ -1,6 +1,7 @@
 -- Unit tests for the pure TrainScreen v0 view model.
 
 local TrainViewModel = require("../../src/shared/Game/TrainViewModel")
+local Strings = require("../../src/shared/UI/Strings")
 
 local function contains(lines: { string }, expected: string): boolean
 	for _, line in lines do
@@ -113,5 +114,42 @@ return function(t)
 		local counted = TrainViewModel.fromSnapshot({ tier = 1, wagonCount = 4, maxWagons = 4 })
 		t:isTrue(contains(counted.stats, "Wagons : 4 / 4"))
 		t:isTrue(contains(counted.stats, "Trajet : −10 %"))
+	end)
+
+	t:test("English translations cover tiers, stats, phases, wagons and hints", function()
+		local function en(key: string, vars: { [string]: any }?): string
+			return Strings.translate("en", key, vars)
+		end
+		local view = TrainViewModel.fromSnapshot({
+			tier = 2,
+			tierName = "Éclat d'Ambre",
+			maxWagons = 5,
+			cargoCapacity = 310,
+			yieldBonusPercent = 20,
+			travelFactor = 0.85,
+			phase = "Travel",
+			wagons = {
+				{ name = "Maison", level = 1 },
+				{ name = "Stockage", level = 3 },
+				{ name = "Atelier", level = 2 },
+			},
+		}, en)
+		t:equal(view.title, "My train")
+		t:equal(view.subtitle, "Tier T2 — Amber Shard")
+		t:equal(view.status, "Under way — actions locked")
+		t:equal(view.hint, "Press T or the Train button to close")
+		t:isTrue(contains(view.stats, "Tier T2 · Amber Shard"))
+		t:isTrue(contains(view.stats, "Cargo: 310"))
+		t:isTrue(contains(view.stats, "Yield: +20%"))
+		t:isTrue(contains(view.stats, "Trip: −15%"))
+		t:isTrue(contains(view.stats, "Wagons: 3 / 5"))
+		t:equal(view.wagonLines[1].text, "1. House — Lv.1")
+		t:equal(view.wagonLines[2].text, "2. Storage — Lv.3")
+		t:equal(view.wagonLines[3].text, "3. Workshop — Lv.2")
+		t:equal(TrainViewModel.fromSnapshot({ phase = "Exploring" }, en).status, "Stopped on the island")
+		local empty = TrainViewModel.fromSnapshot(nil, en)
+		t:equal(empty.status, "At the station — ready to depart")
+		t:isTrue(contains(empty.stats, "Tier T0 · Wood Steam"))
+		t:isTrue(contains(empty.stats, "Trip: base"))
 	end)
 end

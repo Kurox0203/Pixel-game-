@@ -9,6 +9,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local Theme = require(script.Parent.Parent.UI.Theme)
 
 local player = Players.LocalPlayer
 
@@ -25,17 +26,23 @@ export type Controller = {
 	showEmote: (self: any, payload: any) -> (),
 }
 
-local INK = Color3.fromRGB(38, 42, 54)
-local CREAM = Color3.fromRGB(248, 240, 224)
-local CORAL = Color3.fromRGB(232, 106, 74)
-local TEAL = Color3.fromRGB(58, 128, 132)
-local WHITE = Color3.fromRGB(255, 255, 255)
+local INK = Theme.rgb("ink")
+local CREAM = Theme.rgb("cream")
+local CORAL = Theme.rgb("coralDeep")
+local TEAL = Theme.rgb("teal")
+local WHITE = Theme.rgb("white")
 
 local EMOTES = {
-	{ id = "saluer", label = "Saluer" },
-	{ id = "coeur", label = "Cœur" },
-	{ id = "danser", label = "Danser" },
-	{ id = "rire", label = "Rire" },
+	{ id = "saluer", label = "Saluer", key = "legacy.emotes.wave" },
+	{ id = "coeur", label = "Cœur", key = "legacy.emotes.heart" },
+	{ id = "danser", label = "Danser", key = "legacy.emotes.dance" },
+	{ id = "rire", label = "Rire", key = "legacy.emotes.laugh" },
+}
+local EMOTE_KEYS: { [string]: string } = {
+	saluer = "legacy.emotes.wave",
+	coeur = "legacy.emotes.heart",
+	danser = "legacy.emotes.dance",
+	rire = "legacy.emotes.laugh",
 }
 
 local EmoteController = {}
@@ -78,9 +85,12 @@ local function newButton(
 	return button
 end
 
-function EmoteController.new(audio: any?): any
+function EmoteController.new(audio: any?, loc: any?): any
 	local self = setmetatable({
 		_audio = audio,
+		_loc = loc,
+		_labels = {},
+		_locConnection = nil,
 		_started = false,
 		_open = false,
 		_lastSent = nil,
@@ -93,6 +103,30 @@ function EmoteController.new(audio: any?): any
 		_remotes = nil,
 	}, EmoteController)
 	return self
+end
+
+function EmoteController._t(self: any, key: string, fallback: string): string
+	local loc = self._loc
+	if loc ~= nil then
+		local ok, text = pcall(loc.t, loc, key, nil)
+		if ok and type(text) == "string" and text ~= key then
+			return text
+		end
+	end
+	return fallback
+end
+
+function EmoteController._refreshLabels(self: any)
+	local labels = self._labels
+	if type(labels) ~= "table" then
+		return
+	end
+	for _, entry in labels do
+		local button = entry.button
+		if button ~= nil then
+			button.Text = self:_t(entry.key, entry.fallback)
+		end
+	end
 end
 
 function EmoteController._playCue(self: any, cue: string)
@@ -166,7 +200,21 @@ function EmoteController.showEmote(self: any, payload: any)
 	if bubble == nil then
 		return
 	end
-	bubble.Text = string.format("%s : %s", sender, payload.label)
+	local emoteLabel = tostring(payload.label)
+	local emoteKey = EMOTE_KEYS[tostring(payload.emoteId or payload.emote or "")]
+	if emoteKey ~= nil then
+		emoteLabel = self:_t(emoteKey, emoteLabel)
+	end
+	bubble.Text = self:_t("legacy.emotes.bubble", "{player} : {emote}")
+	local loc = self._loc
+	if loc ~= nil then
+		local ok, text = pcall(loc.t, loc, "legacy.emotes.bubble", { player = sender, emote = emoteLabel })
+		if ok and type(text) == "string" then
+			bubble.Text = text
+		end
+	else
+		bubble.Text = string.format("%s : %s", sender, emoteLabel)
+	end
 	bubble.Visible = true
 	local duration = if type(payload.duration) == "number" and payload.duration > 0 then payload.duration else 2
 	self._bubbleUntil = os.clock() + duration
@@ -177,6 +225,12 @@ function EmoteController.start(self: any)
 		return
 	end
 	self._started = true
+	local loc = self._loc
+	if loc ~= nil then
+		self._locConnection = loc:onChange(function()
+			self:_refreshLabels()
+		end)
+	end
 
 	local playerGui = player:WaitForChild("PlayerGui")
 	local existing = playerGui:FindFirstChild("BlockExpressEmotes")
@@ -192,9 +246,16 @@ function EmoteController.start(self: any)
 	screenGui.Parent = playerGui
 	self._gui = screenGui
 
-	local toggle =
-		newButton("ToggleButton", screenGui, UDim2.new(1, -16, 1, -70), UDim2.fromOffset(104, 46), "Émotes", TEAL)
+	local toggle = newButton(
+		"ToggleButton",
+		screenGui,
+		UDim2.new(1, -16, 1, -70),
+		UDim2.fromOffset(104, 46),
+		self:_t("legacy.emotes.title", "Émotes"),
+		TEAL
+	)
 	toggle.AnchorPoint = Vector2.new(1, 1)
+	table.insert(self._labels, { button = toggle, key = "legacy.emotes.title", fallback = "Émotes" })
 	addStroke(toggle, CREAM, 2)
 	table.insert(
 		self._connections,
@@ -226,8 +287,9 @@ function EmoteController.start(self: any)
 	title.TextSize = 18
 	title.TextColor3 = INK
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Text = "Émotes"
+	title.Text = self:_t("legacy.emotes.title", "Émotes")
 	title.Parent = wheel
+	table.insert(self._labels, { button = title, key = "legacy.emotes.title", fallback = "Émotes" })
 
 	for index, def in EMOTES do
 		local column = (index - 1) % 2
@@ -237,10 +299,11 @@ function EmoteController.start(self: any)
 			wheel,
 			UDim2.fromOffset(14 + column * 144, 38 + row * 50),
 			UDim2.fromOffset(134, 44),
-			def.label,
+			self:_t(def.key, def.label),
 			CORAL
 		)
 		button:SetAttribute("EmoteId", def.id)
+		table.insert(self._labels, { button = button, key = def.key, fallback = def.label })
 		table.insert(
 			self._connections,
 			button.Activated:Connect(function()
@@ -254,9 +317,10 @@ function EmoteController.start(self: any)
 		wheel,
 		UDim2.fromOffset(14, 140),
 		UDim2.fromOffset(146, 44),
-		"Cœur exposition",
+		self:_t("legacy.emotes.expositionHeart", "Cœur exposition"),
 		Color3.fromRGB(190, 84, 112)
 	)
+	table.insert(self._labels, { button = heart, key = "legacy.emotes.expositionHeart", fallback = "Cœur exposition" })
 	table.insert(
 		self._connections,
 		heart.Activated:Connect(function()
@@ -275,9 +339,10 @@ function EmoteController.start(self: any)
 		wheel,
 		UDim2.fromOffset(170, 140),
 		UDim2.fromOffset(128, 44),
-		"Inviter des amis",
+		self:_t("legacy.emotes.invite", "Inviter des amis"),
 		TEAL
 	)
+	table.insert(self._labels, { button = invite, key = "legacy.emotes.invite", fallback = "Inviter des amis" })
 	table.insert(
 		self._connections,
 		invite.Activated:Connect(function()
@@ -351,6 +416,12 @@ function EmoteController.start(self: any)
 end
 
 function EmoteController.stop(self: any)
+	local locConnection: any = self._locConnection
+	if locConnection ~= nil then
+		pcall(locConnection)
+	end
+	self._locConnection = nil
+	table.clear(self._labels)
 	for _, connection in self._connections do
 		connection:Disconnect()
 	end

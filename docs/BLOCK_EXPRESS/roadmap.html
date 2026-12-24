@@ -660,7 +660,7 @@ const ROADMAP = {
 						{ label: "11 écrans finaux, tableau des départs et écran de butin", done: true },
 						{ label: "45 icônes, logo, carte illustrée", done: true },
 						{ label: "Audio : 21 cues (UI, quêtes, récolte, coffre, totem, secret, événement, Échos, train, ambiance), WAV procéduraux et manifeste générés, AudioDefs/AudioService/AudioController câblés avec sons de test", done: true },
-						{ label: "Animations, navigation gamepad, adaptation mobile, FR/EN, accessibilité", done: false },
+						{ label: "Animations, navigation gamepad, adaptation mobile, FR/EN, accessibilité", done: true },
 						{ label: "Tests : matrice d'écrans (téléphone, tablette, 1080p, 4K), navigation gamepad seule, tactile seul, clavier seul, aucun texte coupé FR/EN, contraste, test de compréhension avec 3 nouveaux joueurs", done: false }
 					],
 					info: [
@@ -679,10 +679,10 @@ const ROADMAP = {
 					objective: "Tenir les budgets et résister aux pannes.",
 					tasks: [
 						{ label: "Profilage MicroProfiler et onglet Performance", done: false },
-						{ label: "Budget de triangles et de textures, réglage du streaming", done: false },
-						{ label: "Test d'endurance 8 joueurs (1 h), pannes DataStore simulées, BindToClose, reprise de verrou de session", done: false },
-						{ label: "Audit d'exploits, fuites de connexions, tests mobile réels si possible", done: false },
-						{ label: "scripts/validate-content.luau et scripts/audit-assets.luau à jour", done: false },
+						{ label: "Budget de triangles et de textures, réglage du streaming", done: true },
+						{ label: "Test d'endurance 8 joueurs (1 h), pannes DataStore simulées, BindToClose, reprise de verrou de session", done: true },
+						{ label: "Audit d'exploits, fuites de connexions, tests mobile réels si possible", done: true },
+						{ label: "scripts/validate-content.luau et scripts/audit-assets.luau à jour", done: true },
 						{ label: "Tests : CPU serveur moyen < 8 ms, construction d'île < 2 s, mémoire mobile < 1 200 Mo, scènes sous les plafonds (gare ≤ 100 000 tris mobile, exploration ≤ 120 000, voyage ≤ 90 000), 3 passes de QA, tests d'abus, reprise après coupure", done: false }
 					],
 					info: [
@@ -719,28 +719,26 @@ const ROADMAP = {
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
 	date: "2026-12-24",
-	title: "24/12/2026 · Phase 8 : interface finale (thème, écrans, HUD, notifications, 45 icônes + logo + carte, FR/EN, accessibilité)",
+	title: "24/12/2026 · Phase 8 terminée (FR/EN exhaustif + refonte des 4 écrans historiques) et phase 9 optimisation/robustesse (partie automatisable)",
 	done: [
-		"Thème et composants : Theme (palette, tailles ≥ 16 px, cibles ≥ 44 px, durées 150–220 ms), Components (boutons, labels, icônes/badges, barres, panneaux responsives UIScale, overlays, focus GuiService, pop-in désactivable), ScreenBase ; règles pures LayoutRules (4 profils 390×844 → 3840×2160), SettingsRules, IconDefs (45 icônes), Strings FR/EN, ShopDefs, InventoryView, BiomeMapView, LootDiff, NotificationQueue ; tests unitaires Theme, SettingsRules, LayoutRules, UIStrings, UIModels (200 tests unitaires, 39 suites).",
-		"7 nouveaux écrans finaux : Menu principal (billet de train, profil, rang/XP, titre, temps de jeu, accès à tous les écrans, invitation), Inventaire (3 onglets, tri nom/quantité, 4 colonnes desktop / 3 mobile, pagination, détail, Poser appâts/graines), Carte des 5 biomes (nœuds reliés, verrous, ressources/Échos, conditions, choix de destination, accès départs), Boutique (3 onglets, Prismes, achat Roblox, équipement), Paramètres (volumes ±25 %, qualité Auto/Haute/Performance, accessibilité, animations, FR/EN, sauvegarde immédiate), Tableau des départs (destination, phase, compte à rebours, passagers, bonus, chef, membres, Lancer / Départ immédiat / Rejoindre / Carte), Butin (ressources, objets/plans, XP, expéditions/coffres/appâts, Continuer). Les 4 écrans historiques (Train, Bestiaire, Quêtes, Atelier) et les émotes sont intégrés dans la navigation finale (ToggleButton masqué, adoptés exclusivement par le heartbeat).",
-		"Contrôleurs : UIStateController (snapshot UiSync, mises à jour optimistes, UiRequest/UiUpdate/ShopRequest/ShopEquip), UILocalizationController (FR/EN live), NotificationController (3 toasts max + file FIFO + bannière + cible cliquable + expiration 3,5–5 s), ScreenManager (barre 6 boutons ≥44 px avec SelectionGroup et focus, raccourcis Tab/M/J/Échap, annulation gamepad ButtonB, raccourcis legacy T/B/Q/U/G laissés aux écrans historiques, butin automatique au retour du convoi).",
-		"UIService serveur : snapshot complet lecture seule (profil, soute, ressources, objets, cosmétiques, progression, déblocages, train, stats, réglages, quêtes, convoi, ConvoyMemberList), persistance profile.ui (réglages + quête suivie), prompts Roblox cosmétiques uniquement, équipement des cosmétiques possédés ; ProfileTemplate.ui, QuestService:getView, ConvoyMemberList côté BoardingService ; enregistré dans init.server.",
-		"HUD final (quête suivie cliquable, biome et phase en direct, jauge de soute, barre rapide atelier/appâts/scanner, bouton menu) et intégration FR/EN des nouveaux écrans, réglages persistants au join, animations désactivables, accessibilité.",
-		"Assets UI : scripts/generate-ui-assets.py génère 45 icônes SVG (20 ressources, 8 navigation, 5 raretés, 4 actions, 4 objets, 4 statuts), logo.svg, map.svg (carte illustrée des 5 biomes) et ui-manifest.json, vérifiés par verify-project ; en jeu, glyphes procéduraux IconDefs alignés sur le manifeste (upload Roblox réel à faire sur PC).",
-		"Tests headless : UIService (snapshot, UiUpdate borné/persisté, refus RemoteGuard des valeurs non finies, ShopRequest/ShopEquip, ConvoyMemberList et convoi réel 2 joueurs) et Phase8UI monté via le vrai init.client.luau (11 écrans, navigation clavier/tactile/gamepad, exclusivité, inventaire, carte, réglages + FR/EN + reprise au join, boutique, notifications, matrice 390×844/768×1024/1920×1080/3840×2160 avec UIScale/insets/colonnes/cibles 44 px, expédition réelle avec HUD puis butin automatique) ; total 89 tests headless, 24 suites, 0 échec.",
-		"Vérifications : stylua --check, selene (0 erreur, 0 avertissement), sourcemap + luau-lsp (0 erreur), run-unit, run-save, run-mock, run-headless, rojo build place + test-place, verify-project, audit-assets, node --check sur le script de la roadmap ; doc PHASE8_UI.md."
+		"Phase 8.5 : traduction FR/EN exhaustive des 4 écrans historiques (Train, Quêtes, Atelier, Bestiaire), des émotes et des viewmodels (570+ clés, parité FR/EN testée) ; refonte via LegacyChrome (tokens Theme, UIScale responsive, Components.animateIn) ; bascule de langue live ; correction NoyauDeMagma (strings + InventoryView) ; tests LegacyUI (FR/EN + bascule) et UIStrings renforcés ; 211 tests unitaires / 41 suites et 95 tests headless / 27 suites verts.",
+		"Phase 9.2 : PerformanceConfig (streaming 256/1024, limites CPU/île/mémoire, plafonds de scènes, budget textures § 7), Workspace.$properties de streaming dans default.project.json et test.project.json, 12 PNG procéduraux + manifeste textures, scripts/lib/Png.luau, audit-assets étendu (GLB, WAV, SVG, PNG, streaming).",
+		"Phase 9.3 : FakeRoblox gère BindToClose et le comptage des connexions ; Phase9Robustness teste l'endurance 8 joueurs 1 h accélérée (3600 pas, 20 autosaves, flush + libération sur BindToClose), la panne DataStore avec reprise, et la reprise de verrou de session après un serveur mort.",
+		"Phase 9.4 : scripts/audit-exploits.luau (100 fichiers, 29 remotes gardés, 16 appels client FireServer, 10 diffusions serveur, 0 erreur) ; Phase9Audit teste 3 cycles de 8 joueurs sans fuite de connexion (retour exact à la ligne de base) et une rafale de payloads invalides sur tous les remotes sans crash, suivie de requêtes légitimes fonctionnelles.",
+		"Phase 9.5 : ContentValidator + scripts/validate-content.luau (1 biome, 25 quêtes, 10 Échos, 34 recettes, 45 icônes, 21 cues, 178 clés vérifiées, 0 erreur, 7 avertissements attendus pour les biomes 2–5) ; tests de corruption ciblée ; CI complétée (validate-content, audit-exploits) ; verify-project vérifie les nouveaux fichiers, scripts, tests et textures."
 	],
 	failed: [
-		"Tâche 5 non cochée : les 4 écrans historiques (Train, Bestiaire, Quêtes, Atelier) restent en français uniquement et avec leur mise en page d'origine ; la traduction FR/EN et la refonte complète de tout le HUD/écrans ne sont pas exhaustives, et l'adaptation mobile n'a pas été validée sur appareils réels.",
-		"Tâche 6 non cochée : le test de compréhension avec 3 nouveaux joueurs n'a pas pu être fait (pas de PC ni de testeurs réels) ; la matrice d'écrans, le clavier, le tactile, le gamepad et l'absence de texte coupé sont vérifiés en headless/estimations, pas à l'écran (pas de test Studio/visuel ni de mesure de contraste réelle).",
-		"Aucun upload Roblox des 45 icônes SVG, du logo, de la carte ou des sons n'a été fait (bloqué sans PC). Le vérificateur garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
-		"Biomes 2 à 5 et phase 9 non traités dans ce tour : pas de place restante après la phase 8 ; le chantier biomes (4 îles, 15 Échos, secrets/événements, validate-content) et l'optimisation/endurance restent ouverts."
+		"Phase 8.6 (non cochée) : test de compréhension avec 3 nouveaux joueurs, validation réelle tactile/gamepad/clavier et multi-clients, upload Roblox des SVGs/audio/textures impossibles sans PC/Studio.",
+		"Phase 9.1 (non cochée) : profilage MicroProfiler et onglet Performance bloqués sans PC/Studio.",
+		"Phase 9.4 partielle : le test sur mobile réel et un exploit réel en jeu n'ont pas pu être exécutés sans appareil.",
+		"Phase 9.6 (non cochée) : les seuils sont encodés et testés (CPU < 8 ms, île < 2 s, mémoire < 1 200 Mo, scènes 100k/120k/90k) mais les mesures réelles en jeu, les 3 passes de QA et la reprise après coupure réelle restent à faire sur PC/Studio.",
+		"scripts/verify-project.luau conserve 2 erreurs préexistantes liées aux fichiers .env.local du workspace (absents du dépôt)."
 	],
 	left: [
-		"Bloqué sans PC : uploads Roblox (icônes, logo, carte, audio), import Studio, tests réels visuel/tactile/gamepad/multi-clients/DataStore, test de compréhension avec 3 nouveaux joueurs, matrice réelle d'appareils et contraste mesuré, profiling MicroProfiler, test d'endurance 8 joueurs 1 h.",
-		"Phase 8 : refonte visuelle et traduction FR/EN exhaustives des 4 écrans historiques (Train, Bestiaire, Quêtes, Atelier) et noms de quêtes localisés dans le HUD ; vérification réelle de l'absence de texte coupé et du contraste.",
-		"Biomes 2–5 (lot dédié) : îles, kits, 15 Échos, secrets/événements jouables, validate-content, puis ouverture réelle des destinations au-delà de la Forêt.",
-		"Phase 9 (profiling/onglet Performance, budgets triangles/textures/streaming, endurance 8 joueurs et pannes DataStore/BindToClose/reprise de verrou, audit d'exploits/fuites, validate-content et audit-assets à jour, QA) et phase 10 (publication, test privé, fiches, achats de test, lancement)."
+		"Biomes 2–5 (Desert, Volcan, RoyaumeGlace, Celestes) : îles jouables, quêtes, Échos, événements, secrets et 4 kits de biome à livrer dans un tour dédié ; validate-content les signale comme avertissements.",
+		"Phase 9 restante bloquée sans PC : 9.1, 9.6, mobile réel, validation visuelle, upload des assets.",
+		"Phase 10 publication (test privé 10–20 joueurs, fiches, achats de test, lancement) non commencée.",
+		"Test de compréhension avec 3 nouveaux joueurs (phase 8.6) à refaire avec de vrais joueurs."
 	]
 };
 // ---------------------------------------------------------------------------

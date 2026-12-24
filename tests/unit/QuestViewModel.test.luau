@@ -4,6 +4,7 @@
 local QuestViewModel = require("../../src/shared/Game/QuestViewModel")
 local QuestRules = require("../../src/shared/Game/QuestRules")
 local QuestDefs = require("../../src/shared/Config/QuestDefs")
+local Strings = require("../../src/shared/UI/Strings")
 
 return function(t)
 	t:test("buildPayload and fromPayload expose labels, progress, rewards and claimable badge", function()
@@ -161,5 +162,52 @@ return function(t)
 		t:equal(claimed.activeCount, 1)
 		t:equal(claimed.xpText, "50 XP")
 		t:equal(claimed.hint, "Continuez la quête en cours.")
+	end)
+
+	t:test("English translations cover quest names, descriptions, states, tabs, hints and rewards", function()
+		local function en(key: string, vars: { [string]: any }?): string
+			return Strings.translate("en", key, vars)
+		end
+		local function localize(value: string): string
+			return Strings.localizeReward("en", value)
+		end
+		local view = QuestViewModel.fromPayload({
+			xp = 75,
+			rank = 2,
+			xpIntoRank = 10,
+			xpForNext = 100,
+			quests = {
+				{
+					id = "foret_1_bienvenue",
+					order = 1,
+					state = "complete",
+					progress = 1,
+					total = 1,
+					name = "Bienvenue à bord",
+					description = "Monter à bord du convoi.",
+					rewardText = "+3 Bois de Sylve · +50 XP",
+				},
+				{ id = "custom", order = 2, state = "active", progress = 1, total = 3, name = "Custom" },
+			},
+			side = {},
+			daily = {},
+		}, en, localize)
+		t:equal(view.quests[1].name, "Welcome aboard")
+		t:equal(view.quests[1].description, "Board the convoy.")
+		t:equal(view.quests[1].stateLabel, "Ready to claim")
+		t:equal(view.quests[1].rewardText, "+3 Sylve Wood · +50 XP")
+		t:equal(view.quests[2].stateLabel, "In progress")
+		t:equal(view.tabs[1].label, "Main line")
+		t:equal(view.tabs[2].label, "Side quests")
+		t:equal(view.tabs[3].label, "Daily quests")
+		t:equal(view.hint, "Claim your finished quests.")
+		t:equal(view.tabs[2].hint, "No side quest available.")
+		t:equal(view.tabs[3].hint, "No daily quest today.")
+		t:equal(view.rankLabel, "Rank 2")
+		t:equal(view.rankText, "Rank 2 · 10/100 XP")
+		t:equal(QuestViewModel.stateLabel("claimed", en), "Claimed")
+		t:equal(QuestViewModel.stateLabel("locked", en), "Locked")
+		local empty = QuestViewModel.fromPayload(nil, en, localize)
+		t:equal(empty.hint, "No quest available.")
 	end)
 end

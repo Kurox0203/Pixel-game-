@@ -3,6 +3,7 @@
 
 local BestiaryViewModel = require("../../src/shared/Game/BestiaryViewModel")
 local CreatureDefs = require("../../src/shared/Config/CreatureDefs")
+local Strings = require("../../src/shared/UI/Strings")
 
 return function(t)
 	t:test("empty bestiary hides names and anecdotes and counts 0/10", function()
@@ -114,5 +115,41 @@ return function(t)
 		t:equal(view.species[2].displayName, "Sablix")
 		t:equal(view.biomeCounts[1].text, "Forêt de Sylve : 1/5")
 		t:equal(#BestiaryViewModel.fromPayload(nil).species, 0)
+	end)
+
+	t:test("English translations cover Echo names, zones, anecdotes, rarities, states and counters", function()
+		local function en(key: string, vars: { [string]: any }?): string
+			return Strings.translate("en", key, vars)
+		end
+		local function localize(value: string): string
+			return Strings.localizeReward("en", value)
+		end
+		local payload = BestiaryViewModel.buildPayload({
+			Brindille = { discovered = true, tamed = true, count = 1 },
+			Sporrin = { discovered = true, chroma = true },
+		}, CreatureDefs.ALL)
+		local view = BestiaryViewModel.fromPayload(payload, en, localize)
+		local byId = {}
+		for _, entry in view.species do
+			byId[entry.id] = entry
+		end
+		t:equal(byId.Brindille.displayName, "Twiggy")
+		t:equal(byId.Brindille.zone, "West edge")
+		t:equal(byId.Brindille.stateLabel, "Tamed")
+		t:equal(byId.Brindille.rarityLabel, "Common")
+		t:isTrue(string.find(byId.Brindille.anecdote, "wooden fawn", 1, true) ~= nil)
+		t:equal(byId.Sporrin.displayName, "Sporrin")
+		t:equal(byId.Sporrin.stateLabel, "Chroma")
+		t:equal(byId.Sporrin.chroma, true)
+		t:equal(byId.Sporrin.chromaDiscovered, true)
+		t:equal(byId.Moussarbre.displayName, "???")
+		t:equal(byId.Moussarbre.stateLabel, "Unknown")
+		t:equal(byId.Moussarbre.anecdote, "")
+		t:equal(view.completionText, "2/10 species discovered")
+		t:equal(view.countsText, "Discovered 2/10 · Tamed 1 · Chroma 1")
+		t:equal(view.biomeCounts[1].text, "Sylve Forest: 2/5")
+		t:equal(view.biomeCounts[2].text, "Crystal Desert: 0/5")
+		t:equal(BestiaryViewModel.stateLabel("discovered", en), "Discovered")
+		t:equal(BestiaryViewModel.rarityLabel("Legendary", en), "Legendary")
 	end)
 end

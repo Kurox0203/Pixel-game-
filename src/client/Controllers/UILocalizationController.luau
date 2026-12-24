@@ -9,6 +9,9 @@ local SettingsRules = require(ReplicatedStorage.Shared.UI.SettingsRules)
 export type Localization = {
 	language: string,
 	t: (self: Localization, key: string, vars: { [string]: any }?) -> string,
+	localize: (self: Localization, text: string) -> string,
+	itemName: (self: Localization, id: string?, fallback: string?) -> string,
+	has: (self: Localization, key: string) -> boolean,
 	setLanguage: (self: Localization, language: string) -> boolean,
 	onChange: (self: Localization, listener: (string) -> ()) -> () -> (),
 }
@@ -30,6 +33,18 @@ end
 
 function LocalizationController.t(self: any, key: string, vars: { [string]: any }?): string
 	return Strings.translate(self.language, key, vars)
+end
+
+function LocalizationController.localize(self: any, text: string): string
+	return Strings.localizeReward(self.language, text)
+end
+
+function LocalizationController.itemName(self: any, id: string?, fallback: string?): string
+	return Strings.itemName(self.language, id, fallback)
+end
+
+function LocalizationController.has(self: any, key: string): boolean
+	return Strings.hasKey(self.language, key)
 end
 
 function LocalizationController.setLanguage(self: any, language: string): boolean

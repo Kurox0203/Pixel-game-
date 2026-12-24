@@ -9,6 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local TrainViewModel = require(ReplicatedStorage.Shared.Game.TrainViewModel)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local LegacyChrome = require(script.Parent.Parent.UI.LegacyChrome)
 
 local player = Players.LocalPlayer
 
@@ -23,11 +25,11 @@ export type Screen = {
 
 local TrainScreen = {}
 
-local INK = Color3.fromRGB(38, 42, 54)
-local CREAM = Color3.fromRGB(248, 240, 224)
-local CORAL = Color3.fromRGB(232, 106, 74)
-local GOLD = Color3.fromRGB(214, 170, 72)
-local WHITE = Color3.fromRGB(255, 255, 255)
+local INK = Theme.rgb("ink")
+local CREAM = Theme.rgb("cream")
+local CORAL = Theme.rgb("coralDeep")
+local GOLD = Theme.rgb("gold")
+local WHITE = Theme.rgb("white")
 
 local REFRESH_SECONDS = 0.2
 
@@ -129,7 +131,21 @@ local function readSnapshot(): TrainViewModel.Snapshot
 	return snapshot
 end
 
-function TrainScreen.new(): Screen
+function TrainScreen.new(loc: any?): Screen
+	local function t(key: string, vars: { [string]: any }?, fallback: string): string
+		if loc ~= nil then
+			local ok, text = pcall(loc.t, loc, key, vars)
+			if ok and type(text) == "string" and text ~= key then
+				return text
+			end
+		end
+		return fallback
+	end
+	local translate = if loc ~= nil
+		then function(key: string, vars: { [string]: any }?): string
+			return loc:t(key, vars)
+		end
+		else nil
 	local playerGui = player:WaitForChild("PlayerGui")
 	local existing = playerGui:FindFirstChild("BlockExpressTrainScreen")
 	if existing ~= nil then
@@ -152,7 +168,7 @@ function TrainScreen.new(): Screen
 	toggleButton.BackgroundColor3 = INK
 	toggleButton.BorderSizePixel = 0
 	toggleButton.AutoButtonColor = true
-	toggleButton.Text = "Train"
+	toggleButton.Text = t("nav.train", nil, "Train")
 	toggleButton.TextColor3 = CREAM
 	toggleButton.Font = Enum.Font.GothamBold
 	toggleButton.TextSize = 18
@@ -185,15 +201,15 @@ function TrainScreen.new(): Screen
 
 	local title =
 		newLabel("Title", panel, UDim2.fromOffset(24, 14), UDim2.new(1, -40, 0, 30), Enum.Font.GothamBold, 22, CORAL)
-	title.Text = "Mon train"
+	title.Text = t("legacy.train.title", nil, "Mon train")
 
 	local subtitle =
 		newLabel("Subtitle", panel, UDim2.fromOffset(24, 44), UDim2.new(1, -40, 0, 24), Enum.Font.GothamBold, 16, INK)
-	subtitle.Text = "Palier T0 — Vapeur de Bois"
+	subtitle.Text = string.format("Palier T0 — %s", t("legacy.train.tier.0", nil, "Vapeur de Bois"))
 
 	local status =
 		newLabel("Status", panel, UDim2.fromOffset(24, 70), UDim2.new(1, -40, 0, 22), Enum.Font.Gotham, 14, GOLD)
-	status.Text = "À quai — prêt au départ"
+	status.Text = t("legacy.train.phase.station", nil, "À quai — prêt au départ")
 
 	local stats =
 		newLabel("Stats", panel, UDim2.fromOffset(24, 102), UDim2.new(1, -40, 0, 120), Enum.Font.Gotham, 15, INK)
@@ -209,32 +225,36 @@ function TrainScreen.new(): Screen
 		15,
 		CORAL
 	)
-	wagonsTitle.Text = "Wagons"
+	wagonsTitle.Text = t("legacy.train.wagonsTitle", nil, "Wagons")
 
 	local wagons =
 		newLabel("Wagons", panel, UDim2.fromOffset(24, 252), UDim2.new(1, -40, 0, 96), Enum.Font.Gotham, 14, INK)
 	wagons.TextWrapped = true
 	wagons.TextYAlignment = Enum.TextYAlignment.Top
-	wagons.Text = "Aucun wagon"
+	wagons.Text = t("legacy.train.noWagons", nil, "Aucun wagon")
 
 	local hint =
 		newLabel("Hint", panel, UDim2.fromOffset(24, 360), UDim2.new(1, -40, 0, 20), Enum.Font.Gotham, 12, WHITE)
 	hint.TextColor3 = INK
 	hint.TextTransparency = 0.35
-	hint.Text = "T ou bouton Train pour fermer"
+	hint.Text = t("legacy.train.hint", nil, "T ou bouton Train pour fermer")
+	LegacyChrome.style(panel, title)
 
 	local connection: RBXScriptConnection? = nil
 	local inputConnection: RBXScriptConnection? = nil
 	local buttonConnection: RBXScriptConnection? = nil
+	local locConnection: (() -> ())? = nil
 	local elapsed = 0
 
 	local api: Screen
 	local function setOpen(open: boolean)
-		panel.Visible = open == true
+		LegacyChrome.setOpen(panel, open)
 	end
 
 	local function refresh()
-		local view = TrainViewModel.fromSnapshot(readSnapshot())
+		local view = TrainViewModel.fromSnapshot(readSnapshot(), translate)
+		toggleButton.Text = t("nav.train", nil, "Train")
+		wagonsTitle.Text = t("legacy.train.wagonsTitle", nil, "Wagons")
 		title.Text = view.title
 		subtitle.Text = view.subtitle
 		status.Text = view.status
@@ -246,7 +266,7 @@ function TrainScreen.new(): Screen
 			end
 			wagons.Text = table.concat(lines, "\n")
 		else
-			wagons.Text = "Aucun wagon"
+			wagons.Text = t("legacy.train.noWagons", nil, "Aucun wagon")
 		end
 		hint.Text = view.hint
 	end
@@ -265,6 +285,11 @@ function TrainScreen.new(): Screen
 			end
 			refresh()
 			buttonConnection = toggleButton.Activated:Connect(toggle)
+			if loc ~= nil then
+				locConnection = loc:onChange(function()
+					refresh()
+				end)
+			end
 			connection = RunService.Heartbeat:Connect(function(dt: number)
 				elapsed += math.min(math.max(dt, 0), 0.1)
 				if elapsed >= REFRESH_SECONDS then
@@ -295,6 +320,10 @@ function TrainScreen.new(): Screen
 			if inputConnection ~= nil then
 				inputConnection:Disconnect()
 				inputConnection = nil
+			end
+			if locConnection ~= nil then
+				locConnection()
+				locConnection = nil
 			end
 			if screenGui.Parent ~= nil then
 				screenGui:Destroy()
