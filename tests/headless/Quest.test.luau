@@ -46,6 +46,7 @@ local function mine(harness, player, nodeName: string)
 	local node = harness.island:FindFirstChild(nodeName)
 	harness:moveNear(player, node)
 	harness:advance(0.3)
+	harness:wait(1.25)
 	harness:trigger(harness:prompt(node), player)
 end
 

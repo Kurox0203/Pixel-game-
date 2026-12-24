@@ -43,11 +43,9 @@ local function mine(harness, player, nodeName: string, hits: number)
 	local node = harness.island:FindFirstChild(nodeName)
 	harness:moveNear(player, node)
 	harness:advance(0.3)
-	for hit = 1, hits do
+	for _ = 1, hits do
+		harness:wait(1.25) -- respect the T0 maillet hold (1.2 s)
 		harness:trigger(harness:prompt(node), player)
-		if hit < hits then
-			harness:wait(0.25)
-		end
 	end
 end
 

@@ -130,6 +130,15 @@ return function(t)
 				t:isTrue(inBounds(island, node.position.x, node.position.z), node.nodeName .. " in bounds")
 				t:equal(BiomeDefs.levelAt(island, node.position.x, node.position.z), 0, node.nodeName .. " flat")
 			end
+			local vein = def.coopVein
+			local rareResource = def.resources[#def.resources]
+			t:isTrue(rareResource.rare, biomeId .. " last resource is rare")
+			t:equal(vein.partName, "CoopVein")
+			t:equal(vein.name, "Grande veine")
+			t:equal(vein.resourceId, rareResource.id, biomeId .. " coop vein rare resource")
+			t:equal(vein.resourceName, rareResource.name)
+			t:isTrue(inBounds(island, vein.position.x, vein.position.z), biomeId .. " coop vein in bounds")
+			t:equal(BiomeDefs.levelAt(island, vein.position.x, vein.position.z), 0, biomeId .. " coop vein flat")
 			for _, chest in def.chests do
 				t:isTrue(inBounds(island, chest.position.x, chest.position.z), biomeId .. " " .. chest.id)
 			end

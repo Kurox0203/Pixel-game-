@@ -79,7 +79,9 @@ HarvestService.init = function(context)
 	)
 
 	local remainingHits: { [string]: { number } } = {}
+	local veinHits: { [string]: number } = {}
 	local chestOpenedBy: { [string]: { [Player]: boolean } } = {}
+	local lastHarvestAt: { [Player]: number } = {}
 	local depletedColor = Color3.fromRGB(96, 96, 96)
 
 	local function isActiveBiome(biomeId: string): boolean
@@ -91,6 +93,7 @@ HarvestService.init = function(context)
 		for index, node in record.nodes do
 			remainingHits[biomeId][index] = node.maxHits
 		end
+		veinHits[biomeId] = record.coopVein.maxHits
 		for _, chest in record.chests do
 			chestOpenedBy[biomeId .. ":" .. chest.id] = {}
 		end
@@ -136,11 +139,17 @@ HarvestService.init = function(context)
 				node.part:SetAttribute("HitsLeft", node.maxHits)
 				node.prompt.Enabled = isActiveBiome(biomeId)
 			end
+			local vein = record.coopVein
+			veinHits[biomeId] = vein.maxHits
+			vein.part.Color = vein.color
+			vein.part:SetAttribute("HitsLeft", vein.maxHits)
+			vein.prompt.Enabled = isActiveBiome(biomeId)
 		end
 	end
 
 	local function reset()
 		resetNodes()
+		table.clear(lastHarvestAt)
 		for biomeId, record in world.islands do
 			for _, chest in record.chests do
 				chestOpenedBy[biomeId .. ":" .. chest.id] = {}
@@ -164,6 +173,114 @@ HarvestService.init = function(context)
 		end
 		local ok = runtime:updateProfile(TrainService.playerKey(player), mutate)
 		return ok == true
+	end
+
+	local function currentToolTier(player: Player): number
+		local runtime: any = context.trainRuntime
+		if runtime == nil then
+			return 0
+		end
+		local profile = runtime:getProfile(TrainService.playerKey(player))
+		local items = if type(profile) == "table" then profile.items else nil
+		local tier = if type(items) == "table" then tonumber(items.toolTier) else nil
+		if tier == nil or tier ~= tier then
+			return 0
+		end
+		return math.clamp(math.floor(tier), 0, 2)
+	end
+
+	-- Server-side tool timing: consecutive swings by one player must respect the maillet hold.
+	local function allowHarvestSwing(player: Player, kind: string): boolean
+		local now = os.clock()
+		local tier = currentToolTier(player)
+		local last = lastHarvestAt[player]
+		if last ~= nil then
+			local hold = HarvestRules.toolHoldSeconds(tier)
+			if now - last + 0.05 < hold then
+				logger.warn(
+					"Rejected " .. kind .. " trigger: too fast",
+					{ player = player.Name, toolTier = tier, elapsed = now - last, hold = hold }
+				)
+				guard:notify(player, { text = "Trop rapide ! Attends la fin du coup de maillet.", kind = "warn" })
+				return false
+			end
+		end
+		lastHarvestAt[player] = now
+		return true
+	end
+
+	local function countNearbyMembers(origin: Vector3): number
+		local count = 0
+		for _, other in Players:GetPlayers() do
+			if isConvoyMember(other) and Validators.isNear(other, origin, HarvestRules.COOP_VEIN_RADIUS) then
+				count += 1
+			end
+		end
+		return count
+	end
+
+	local function completeHarvest(
+		player: Player,
+		resourceId: string,
+		resourceName: string,
+		prefix: string,
+		baseYield: number,
+		rare: boolean
+	): number
+		addStat(player, STAT_ECLATS, 1)
+		local audio: any = context.audio
+		if audio ~= nil then
+			audio:playFor(player, "harvest")
+		end
+
+		-- Yield scales with the train tier bonus; the resource goes into the profile cargo
+		-- (soute) up to the active train capacity, and the surplus is lost with a warning.
+		local stats = activeTrainStats()
+		local event: any = context.event
+		local eventMultiplier = 1
+		if event ~= nil then
+			eventMultiplier = event.harvestMultiplier(resourceId)
+		end
+		local totalBonus = (tonumber(stats.yieldBonusPercent) or 0) + convoyBonusPercent()
+		local yield = HarvestRules.computeYield(baseYield, totalBonus, eventMultiplier)
+		local cargoResult: any = { added = 0, lost = 0, total = 0, full = false }
+		local mailletBonus = 0
+		mutateProfile(player, function(profile)
+			local harvests = (tonumber(profile.stats.harvests) or 0) + 1
+			profile.stats.harvests = harvests
+			local toolTier = math.max(0, math.floor(tonumber(profile.items.toolTier) or 0))
+			mailletBonus = HarvestRules.mailletBonus(toolTier, harvests)
+			cargoResult = HarvestRules.addToCargo(profile, resourceId, yield + mailletBonus, stats.cargoCapacity)
+		end)
+		local finalYield = yield + mailletBonus
+		countCoop("harvests")
+		if event ~= nil then
+			event.onHarvest(player, resourceId)
+		end
+
+		local text = string.format("%s (+1 %s)", prefix, STAT_ECLATS)
+		if cargoResult.added > 0 then
+			text ..= string.format(" — +%d %s", cargoResult.added, resourceName)
+		end
+		if cargoResult.lost > 0 then
+			text ..= string.format(
+				" — Soute pleine, %d perdu%s",
+				cargoResult.lost,
+				if cargoResult.lost > 1 then "s" else ""
+			)
+		end
+		guard:notify(player, {
+			text = text,
+			kind = if cargoResult.lost > 0 then "warn" else "gain",
+		})
+		local quest: any = context.quest
+		if quest ~= nil then
+			quest.onHarvest(player, resourceId, finalYield)
+			if rare then
+				quest.onRareHarvest(player)
+			end
+		end
+		return finalYield
 	end
 
 	local function onNodeTriggered(biomeId: string, index: number, player: Player)
@@ -192,6 +309,9 @@ HarvestService.init = function(context)
 		if remaining <= 0 then
 			return
 		end
+		if not allowHarvestSwing(player, "node") then
+			return
+		end
 		remaining -= 1
 		hits[index] = remaining
 		node.part:SetAttribute("HitsLeft", remaining)
@@ -200,62 +320,71 @@ HarvestService.init = function(context)
 		if remaining == 0 then
 			node.prompt.Enabled = false
 		end
-		addStat(player, STAT_ECLATS, 1)
-		local audio: any = context.audio
-		if audio ~= nil then
-			audio:playFor(player, "harvest")
-		end
+		completeHarvest(
+			player,
+			node.resourceId,
+			node.resourceName,
+			string.format("%s : %d/%d", node.resourceName, node.maxHits - remaining, node.maxHits),
+			HarvestRules.BASE_RESOURCE_YIELD,
+			node.rare == true
+		)
+	end
 
-		-- Yield scales with the train tier bonus; the resource goes into the profile cargo
-		-- (soute) up to the active train capacity, and the surplus is lost with a warning.
-		local stats = activeTrainStats()
-		local event: any = context.event
-		local eventMultiplier = 1
-		if event ~= nil then
-			eventMultiplier = event.harvestMultiplier(node.resourceId)
+	local function onCoopVeinTriggered(biomeId: string, player: Player)
+		if not isActiveBiome(biomeId) then
+			return
 		end
-		local totalBonus = (tonumber(stats.yieldBonusPercent) or 0) + convoyBonusPercent()
-		local yield = HarvestRules.computeYield(HarvestRules.BASE_RESOURCE_YIELD, totalBonus, eventMultiplier)
-		local cargoResult: any = { added = 0, lost = 0, total = 0, full = false }
-		local mailletBonus = 0
-		mutateProfile(player, function(profile)
-			local harvests = (tonumber(profile.stats.harvests) or 0) + 1
-			profile.stats.harvests = harvests
-			local toolTier = math.max(0, math.floor(tonumber(profile.items.toolTier) or 0))
-			if toolTier >= 2 and harvests % 3 == 0 then
-				mailletBonus = 1
-			end
-			cargoResult = HarvestRules.addToCargo(profile, node.resourceId, yield + mailletBonus, stats.cargoCapacity)
-		end)
-		local finalYield = yield + mailletBonus
-		countCoop("harvests")
-		if event ~= nil then
-			event.onHarvest(player, node.resourceId)
+		local record = world.islands[biomeId]
+		local vein = if record ~= nil then record.coopVein else nil
+		if vein == nil then
+			return
 		end
-
-		local text =
-			string.format("%s : %d/%d (+1 %s)", node.resourceName, node.maxHits - remaining, node.maxHits, STAT_ECLATS)
-		if cargoResult.added > 0 then
-			text ..= string.format(" — +%d %s", cargoResult.added, node.resourceName)
+		if not isExploring() then
+			guard:notify(player, { text = "Le convoi n'est pas encore arrivé sur l'île.", kind = "info" })
+			return
 		end
-		if cargoResult.lost > 0 then
-			text ..= string.format(
-				" — Soute pleine, %d perdu%s",
-				cargoResult.lost,
-				if cargoResult.lost > 1 then "s" else ""
-			)
+		if not isConvoyMember(player) then
+			guard:notify(player, { text = "Tu ne fais pas partie de ce convoi.", kind = "warn" })
+			return
 		end
-		guard:notify(player, {
-			text = text,
-			kind = if cargoResult.lost > 0 then "warn" else "gain",
-		})
-		local quest: any = context.quest
-		if quest ~= nil then
-			quest.onHarvest(player, node.resourceId, finalYield)
-			if node.rare == true then
-				quest.onRareHarvest(player)
-			end
+		if not Validators.isNear(player, vein.part.Position, PROTOTYPE.InteractionDistance + 4) then
+			logger.warn("Rejected vein trigger: player too far", { player = player.Name, vein = vein.part.Name })
+			return
 		end
+		local remaining = veinHits[biomeId] or 0
+		if remaining <= 0 then
+			return
+		end
+		local nearby = countNearbyMembers(vein.part.Position)
+		if nearby < HarvestRules.COOP_VEIN_MIN_PLAYERS then
+			guard:notify(player, {
+				text = string.format(
+					"Il faut %d joueurs près de la grande veine pour la récolter.",
+					HarvestRules.COOP_VEIN_MIN_PLAYERS
+				),
+				kind = "warn",
+			})
+			return
+		end
+		if not allowHarvestSwing(player, "vein") then
+			return
+		end
+		remaining -= 1
+		veinHits[biomeId] = remaining
+		vein.part:SetAttribute("HitsLeft", remaining)
+		local progress = 1 - remaining / vein.maxHits
+		vein.part.Color = vein.color:Lerp(depletedColor, progress)
+		if remaining == 0 then
+			vein.prompt.Enabled = false
+		end
+		completeHarvest(
+			player,
+			vein.resourceId,
+			vein.resourceName,
+			string.format("%s : %d/%d", vein.name, vein.maxHits - remaining, vein.maxHits),
+			HarvestRules.BASE_RESOURCE_YIELD * HarvestRules.COOP_VEIN_MULTIPLIER,
+			true
+		)
 	end
 
 	local function onChestTriggered(biomeId: string, chestIndex: number, player: Player)
@@ -399,6 +528,12 @@ HarvestService.init = function(context)
 				end)
 			)
 		end
+		table.insert(
+			connections,
+			record.coopVein.prompt.Triggered:Connect(function(player: Player)
+				onCoopVeinTriggered(biomeId, player)
+			end)
+		)
 		for index, chest in record.chests do
 			table.insert(
 				connections,
@@ -419,7 +554,7 @@ HarvestService.init = function(context)
 	for _ in world.islands do
 		biomeCount += 1
 	end
-	logger.info("Harvest system initialized", { biomes = biomeCount, chestsPerBiome = 2 })
+	logger.info("Harvest system initialized", { biomes = biomeCount, chestsPerBiome = 2, veinsPerBiome = 1 })
 end
 
 HarvestService.stop = function(context)

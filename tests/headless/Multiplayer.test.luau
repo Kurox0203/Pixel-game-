@@ -57,6 +57,7 @@ local function mine(h, player, nodeName)
 	assert(node ~= nil, "missing node " .. nodeName)
 	h:moveNear(player, node)
 	h:advance(0.3)
+	h:wait(1.25)
 	h:trigger(h:prompt(node), player)
 end
 

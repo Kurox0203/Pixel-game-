@@ -10,6 +10,7 @@ local RunService = game:GetService("RunService")
 local Theme = require(script.Parent.Parent.UI.Theme)
 local Components = require(script.Parent.Parent.UI.Components)
 local LayoutRules = require(ReplicatedStorage.Shared.UI.LayoutRules)
+local HarvestRules = require(ReplicatedStorage.Shared.Game.HarvestRules)
 local LocalizationController = require(script.Parent.Parent.Controllers.UILocalizationController)
 
 local player = Players.LocalPlayer
@@ -260,6 +261,27 @@ function HarvestHud.new(ctx: any?): Hud
 		return nil
 	end
 
+	-- Client-side prompt hold time follows the local player's maillet tier; the server still
+	-- checks swing timing and never trusts this local visual adjustment.
+	local lastToolTier: number? = nil
+	local function applyToolHold(toolTier: any)
+		local tier = if type(toolTier) == "number" then math.clamp(math.floor(toolTier), 0, 2) else 0
+		if tier == lastToolTier then
+			return
+		end
+		lastToolTier = tier
+		local hold = HarvestRules.toolHoldSeconds(tier)
+		local world = workspace:FindFirstChild("GrayBoxWorld")
+		if world == nil then
+			return
+		end
+		for _, descendant in world:GetDescendants() do
+			if descendant:IsA("ProximityPrompt") and descendant:GetAttribute("HarvestPrompt") == true then
+				descendant.HoldDuration = hold
+			end
+		end
+	end
+
 	local refreshAll: () -> ()
 	refreshAll = function()
 		local folder = ReplicatedStorage:FindFirstChild("ExpeditionState")
@@ -290,6 +312,9 @@ function HarvestHud.new(ctx: any?): Hud
 		phaseTitle.Text = titleText
 		phaseHint.Text = hintText
 		local snapshot = if state ~= nil then state.snapshot else nil
+		if type(snapshot) == "table" and type(snapshot.items) == "table" then
+			applyToolHold(snapshot.items.toolTier)
+		end
 		local cargo = if type(snapshot) == "table" and type(snapshot.cargo) == "table"
 			then snapshot.cargo
 			else { used = 0, capacity = 150 }

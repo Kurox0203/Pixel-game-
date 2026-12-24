@@ -526,11 +526,11 @@ const ROADMAP = {
 					color: "#4f7d8c",
 					objective: "Toutes les ressources, la soute et les outils.",
 					tasks: [
-						{ label: "20 nœuds, 5 nœuds rares et 5 grandes veines", done: false },
-						{ label: "Rendement et temps par outil", done: false },
-						{ label: "Inventaire, soute, plafond et messages, barre rapide, persistance", done: false },
-						{ label: "InventoryController et écran Inventaire", done: false },
-						{ label: "Tests : unités ajout/retrait/plafond/débordement, spam de prompts et distance refusés, inventaire sur PC, mobile et gamepad", done: false }
+						{ label: "20 nœuds, 5 nœuds rares et 5 grandes veines", done: true },
+						{ label: "Rendement et temps par outil", done: true },
+						{ label: "Inventaire, soute, plafond et messages, barre rapide, persistance", done: true },
+						{ label: "InventoryController et écran Inventaire", done: true },
+						{ label: "Tests : unités ajout/retrait/plafond/débordement, spam de prompts et distance refusés, inventaire sur PC, mobile et gamepad", done: true }
 					],
 					info: [
 						["Durée", "2–3 semaines"],
@@ -665,7 +665,7 @@ const ROADMAP = {
 					],
 					info: [
 						["Durée", "3 semaines"],
-						["Objets", "45 icônes, logo, carte illustrée, sons d'UI (21 cues de test générés ; upload Roblox réel à faire sur PC)"],
+						["Objets", "45 icônes, logo, carte illustrée, 25 cues audio générés (WAV + manifeste ; upload Roblox réel à faire sur PC)"],
 						["Scripts", "Theme, composants, tous les Screens/*, contrôleurs finaux, UILocalizationController, chaînes FR/EN"],
 						["Dépendances", "Phases 4 à 7"]
 					],
@@ -719,30 +719,27 @@ const ROADMAP = {
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
 	date: "2026-12-24",
-	title: "24/12/2026 · Biomes 2 à 5 livrés et testés : 4 îles jouables, 15 nouveaux Échos, secrets, événements et éléments interactifs",
+	title: "24/12/2026 · Phase 4 terminée (5 grandes veines co-op, temps de maillet T0/T1/T2, tests) et dossier de test PC complet",
 	done: [
-		"Biome 2 — Désert de cristal : île 160 × 160 (plan 20 × 20, 400 colonnes), kit 8 modèles, 4 ressources (Sable de Verre, Éclat d'Ambre, Éclat de Quartz, Cœur de Soleil), 2 coffres, 3 cristaux résonants, Noyau d'Ambre/Solarion, événement Tempête de sable (Éclat de Quartz ×2, +1 Cœur de Soleil), butin et appât minéral, ambiance désert, 5 Échos.",
-		"Biome 3 — Royaume glacé : île 160 × 160, kit 8 modèles, 4 ressources (Glace Bleue, Neige Tassée, Minerai de Givre, Éclat d'Aurore), 2 coffres, 3 socles de givre, Noyau de Givre/Stellacorne, événement Aurore boréale (Éclat d'Aurore ×2, +1), butin et appât givré, ambiance glace, 5 Échos.",
-		"Biome 4 — Îles célestes : île 160 × 160, kit 8 modèles, 4 ressources (Bois Flottant, Plume de Nuage, Éther Léger, Éclat d'Étoile), 2 coffres, 3 girouettes + 3 cloches de vent qui révèlent 3 ponts de nuages, Noyau d'Éther/Éthérion, événement Île au trésor éphémère (Éther Léger ×2, +1 Éclat d'Étoile), butin et appât d'Éther, ambiance céleste, 5 Échos.",
-		"Biome 5 — Monde volcanique : île 160 × 160, kit 8 modèles, 4 ressources (Basalte, Soufre, Braise Vive, Cœur de Magma), 2 coffres, 3 vannes de lave, Noyau de Magma/Volkanos, événement Éruption imminente (Braise Vive ×2, +2 Braise Vive), butin et appât de braise, ambiance volcan, 5 Échos.",
-		"Monde multi-biomes : Island_<BiomeId> + world.islands/setBiome, îles inactives masquées (parts et prompts, y compris sous les parts), ExpeditionService/BoardingService (départ vers les 5 biomes, refus BIOME_LOCKED, retour gare → Forêt), HarvestService/SecretService/EventService/CreatureService par biome, EnvironmentController par biome et phase, 4 cues d'ambiance (25 WAV + manifeste), ProfileTemplate.secrets à 5 clés.",
-		"Interface et données : carte à 5 nœuds jouables, bestiaire 25 espèces sur 5 pages et 5 compteurs de biome, ExpositionRules/Preview 25 Échos, Strings FR/EN des 15 nouveaux Échos, 4 plans de butin et 5 événements.",
-		"Tests : 217 tests unitaires / 42 suites (dont Biomes.test : plans, kits/AssetBudget, secrets, événements, butins, cues, 25 Échos) et 100 tests headless / 28 suites (dont Biomes.test de bout en bout par biome : déblocage, départ, masquage, budget ≤ 25 000 tris/plafond 30 000, nœuds, coffres, activateurs, voûte, gardien, Noyau, cloches, événement ×2 + récompense, Échos dont légendaire gaté, retour Forêt) ; validate-content 5 biomes / 25 Échos / 25 cues / 0 avertissement ; verify-project et audits à jour (2 erreurs préexistantes .env.local).",
-		"Documentation : docs/BLOCK_EXPRESS/BIOMES_2_5.md, README et roadmap mis à jour."
+		"Revue honnête de l'étagère : 57/84 tâches cochées, 27 ouvertes. La phase 4 « Récolte et inventaire » restait faisable sans PC : ses 5 cases sont maintenant cochées (62/84, 22 ouvertes).",
+		"Phase 4 — grandes veines : une CoopVein par biome (Forêt, Désert, Royaume glacé, Îles célestes, Monde volcanique), 3 coups partagés, ressource rare ×3, 2 membres du convoi à moins de 8 studs exigés côté serveur, message clair et refus sans consommer de coup pour un joueur seul, veine masquée avec l'île inactive et réinitialisée par expédition.",
+		"Phase 4 — maillets : HarvestRules.toolHoldSeconds (T0 1,2 s, T1 0,9 s, T2 0,7 s), rejet serveur des coups trop rapides, HoldDuration local des prompts ajusté par le HUD selon le palier, bonus T2 +1 ressource tous les 3 coups ; inventaire, soute 150–550, messages, barre rapide et persistance déjà livrés en phases 6/8.",
+		"Tests : 218 tests unitaires / 42 suites (HarvestRules + Biomes enrichis) et 102 tests headless / 29 suites (nouvelle suite Phase4.test : veine co-op, paliers T0/T1/T2, anti-spam ; Biomes vérifie CoopVein dans les 5 biomes ; Phase8UI vérifie HoldDuration local T1) ; attentes des tests de récolte ajustées au temps de maintien.",
+		"Dossier PC : docs/BLOCK_EXPRESS/GUIDE_TEST_STUDIO.md (préparation PC, import coffre GLB, upload des 25 WAV avec tableau des cues, 45 icônes SVG + logo + carte à exporter en PNG, 12 textures PNG, checklist des 3 passes de QA, préparation phase 10), docs/BLOCK_EXPRESS/ETAT_FINAL.md (bilan 62/84, assets, limites), README racine et README BLOCK EXPRESS mis à jour ; HARVEST_RULES.md documente les veines et maillets.",
+		"Contrôles : stylua --check, selene, luau-lsp, run-save (31), run-mock (9), validate-content (0 erreur, 0 avertissement), audit-assets, audit-exploits, builds Rojo, verify-project (2 erreurs préexistantes .env.local)."
 	],
 	failed: [
-		"Phase 8.6 (non cochée) : test de compréhension avec 3 nouveaux joueurs, validation réelle tactile/gamepad/clavier et multi-clients, upload Roblox des SVGs/audio/textures impossibles sans PC/Studio.",
-		"Phase 9.1 (non cochée) : profilage MicroProfiler et onglet Performance bloqués sans PC/Studio.",
-		"Phase 9.4 partielle : le test sur mobile réel et un exploit réel en jeu n'ont pas pu être exécutés sans appareil.",
-		"Phase 9.6 (non cochée) : les seuils sont encodés et testés (CPU < 8 ms, île < 2 s, mémoire < 1 200 Mo, scènes 100k/120k/90k) mais les mesures réelles en jeu, les 3 passes de QA et la reprise après coupure réelle restent à faire sur PC/Studio.",
-		"Aucun test Studio, visuel, mobile ou multi-client réel des 4 nouvelles îles n'a été fait sans PC : le rendu des décors, les prompts en jeu et les sons restent à vérifier dans Studio.",
+		"Aucun test Studio, visuel, audio réel, tactile/gamepad/clavier réel, mobile/console ou multi-client réel n'a été fait sans PC : le guide indique précisément quoi vérifier.",
+		"Aucun upload/import Roblox réel : coffre GLB, 25 WAV (les sons de test Roblox restent actifs), 47 SVG (à exporter en PNG), 12 textures PNG.",
+		"Phase 8.6 non cochée : matrice réelle, contraste mesuré, test de compréhension avec 3 nouveaux joueurs.",
+		"Phase 9.1 et 9.6 non cochées : MicroProfiler, onglet Performance, CPU serveur < 8 ms, construction d'île < 2 s, mémoire mobile < 1 200 Mo, plafonds de scènes réels, 3 passes de QA, reprise après coupure réelle.",
+		"Phase 10 non commencée : test privé 10–20 joueurs, icônes/miniatures, fiche FR/EN, badges, questionnaire d'âge, Developer Products et achats de test, lancement et suivi 48 h.",
 		"scripts/verify-project.luau conserve 2 erreurs préexistantes liées aux fichiers .env.local du workspace (absents du dépôt)."
 	],
 	left: [
-		"Phase 10 publication (test privé 10–20 joueurs, fiches Roblox, passes et produits, achats de test, lancement, suivi 48 h) non commencée et bloquée sans PC/compte de test.",
-		"Phase 8.6 et Phase 9 restante bloquées sans PC : 9.1, 9.6, mobile réel, validation visuelle, upload des assets.",
-		"Quêtes de ligne 6 à 25 et recettes/simulation des biomes 2–5 restent à jouer et équilibrer en jeu (les données existent déjà).",
-		"Test de compréhension avec 3 nouveaux joueurs (phase 8.6) à refaire avec de vrais joueurs."
+		"22 tâches ouvertes dans roadmap.html, toutes bloquées sans PC/Studio/appareils/joueurs : import du coffre dans Studio (4), test de la phase 1 dans Studio (5), tests Studio phase 1 (3), test Forêt avec 3 testeurs et mesure mobile réelle (1), rythme validé par 5 testeurs (1), tests réels interface/entrées/compréhension (1), MicroProfiler/Performance (1), mesures et 3 passes QA (1), phase 10 (5).",
+		"Limites connues documentées : modèles gray-box procéduraux, recharge automatique des nœuds après 30 s non implémentée (reset à l'expédition), bouton Poser de l'inventaire local seulement (pose réelle via prompt d'Écho ou écran Jardin), quêtes de ligne 6 à 25 non équilibrées en jeu.",
+		"Ordre conseillé sur PC : GUIDE_TEST_STUDIO.md § 0 (ouvrir build/place.rbxl), imports/uploads, 3 passes de QA, mise à jour de la roadmap, puis phase 10."
 	]
 };
 // ---------------------------------------------------------------------------

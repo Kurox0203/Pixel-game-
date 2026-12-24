@@ -24,6 +24,16 @@ export type NodeHandle = {
 	rare: boolean,
 }
 
+export type CoopVeinHandle = {
+	part: BasePart,
+	prompt: ProximityPrompt,
+	name: string,
+	resourceName: string,
+	resourceId: string,
+	maxHits: number,
+	color: Color3,
+}
+
 export type ChestHandle = {
 	id: string,
 	kind: string,
@@ -53,6 +63,7 @@ export type IslandRecord = {
 	returnPart: BasePart,
 	returnPrompt: ProximityPrompt,
 	nodes: { NodeHandle },
+	coopVein: CoopVeinHandle,
 	chest: ChestHandle,
 	chests: { ChestHandle },
 	totems: { TotemHandle },
@@ -82,6 +93,7 @@ export type World = {
 	joinPart: BasePart,
 	joinPrompt: ProximityPrompt,
 	nodes: { NodeHandle },
+	coopVein: CoopVeinHandle,
 	chest: ChestHandle,
 	chests: { ChestHandle },
 	totems: { TotemHandle },
@@ -418,6 +430,7 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 		nodePart:SetAttribute("ResourceId", nodeDef.id)
 		nodePart:SetAttribute("Rare", nodeDef.rare)
 		local prompt = newPrompt(nodePart, "Récolter", nodeDef.name, PROTOTYPE.HarvestHoldSeconds, 8)
+		prompt:SetAttribute("HarvestPrompt", true)
 		local node: NodeHandle = {
 			part = nodePart,
 			prompt = prompt,
@@ -429,6 +442,44 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 		}
 		table.insert(nodes, node)
 	end
+
+	-- Co-op vein: one per biome, yields the rare resource x3 when 2 convoy members stay near.
+	local veinDef = def.coopVein
+	local veinResource = def.resources[1]
+	for _, resource in def.resources do
+		if resource.id == veinDef.resourceId then
+			veinResource = resource
+		end
+	end
+	local veinColor = colorFromList(veinResource.color)
+	local veinPart = newPart(
+		veinDef.partName,
+		Vector3.new(6, 6, 6),
+		CFrame.new(veinDef.position.x, veinDef.position.y, veinDef.position.z),
+		veinColor,
+		island
+	)
+	veinPart:SetAttribute("HitsLeft", PROTOTYPE.NodeMaxHits)
+	veinPart:SetAttribute("ResourceId", veinDef.resourceId)
+	veinPart:SetAttribute("Rare", true)
+	veinPart:SetAttribute("Coop", true)
+	local veinPrompt = newPrompt(
+		veinPart,
+		"Récolter à 2",
+		string.format("%s — %s", veinDef.name, veinDef.resourceName),
+		PROTOTYPE.HarvestHoldSeconds,
+		8
+	)
+	veinPrompt:SetAttribute("HarvestPrompt", true)
+	local coopVein: CoopVeinHandle = {
+		part = veinPart,
+		prompt = veinPrompt,
+		name = veinDef.name,
+		resourceName = veinDef.resourceName,
+		resourceId = veinDef.resourceId,
+		maxHits = PROTOTYPE.NodeMaxHits,
+		color = veinColor,
+	}
 
 	local chests: { ChestHandle } = {}
 	for _, chestDef in def.chests do
@@ -575,6 +626,7 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 		returnPart = returnBoard,
 		returnPrompt = returnPrompt,
 		nodes = nodes,
+		coopVein = coopVein,
 		chest = chests[1],
 		chests = chests,
 		totems = totems,
@@ -694,6 +746,7 @@ function IslandBuilder.build(parent: Instance?): World
 		joinPart = departPart,
 		joinPrompt = joinPrompt,
 		nodes = forest.nodes,
+		coopVein = forest.coopVein,
 		chest = forest.chest,
 		chests = forest.chests,
 		totems = forest.totems,
@@ -719,6 +772,7 @@ function IslandBuilder.build(parent: Instance?): World
 		self.biome = record.def
 		self.island = record.island
 		self.nodes = record.nodes
+		self.coopVein = record.coopVein
 		self.chest = record.chest
 		self.chests = record.chests
 		self.totems = record.totems

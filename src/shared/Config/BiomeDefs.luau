@@ -25,6 +25,14 @@ export type ResourceDef = {
 	position: Point,
 }
 
+export type CoopVeinDef = {
+	partName: string,
+	name: string,
+	resourceId: string,
+	resourceName: string,
+	position: Point,
+}
+
 export type ChestDef = {
 	id: string,
 	kind: string,
@@ -52,6 +60,7 @@ export type BiomeDef = {
 	name: string,
 	island: IslandPlan,
 	resources: { ResourceDef },
+	coopVein: CoopVeinDef,
 	chests: { ChestDef },
 	totems: { TotemDef },
 	vault: Point,
@@ -143,6 +152,13 @@ local FOREST: BiomeDef = {
 			nodeName = "Node_SeveCristalline",
 			position = { x = 66, y = 7, z = 612 },
 		},
+	},
+	coopVein = {
+		partName = "CoopVein",
+		name = "Grande veine",
+		resourceId = "SeveCristalline",
+		resourceName = "Sève Cristalline",
+		position = { x = 48, y = 7, z = 600 },
 	},
 	chests = {
 		{
@@ -244,6 +260,13 @@ local DESERT: BiomeDef = {
 			position = { x = 66, y = 7, z = 612 },
 		},
 	},
+	coopVein = {
+		partName = "CoopVein",
+		name = "Grande veine",
+		resourceId = "CoeurDeSoleil",
+		resourceName = "Cœur de Soleil",
+		position = { x = 48, y = 7, z = 600 },
+	},
 	chests = {
 		{
 			id = "Chest",
@@ -342,6 +365,13 @@ local ROYAUMEGLACE: BiomeDef = {
 			position = { x = 66, y = 7, z = 612 },
 		},
 	},
+	coopVein = {
+		partName = "CoopVein",
+		name = "Grande veine",
+		resourceId = "EclatDAurore",
+		resourceName = "Éclat d'Aurore",
+		position = { x = 48, y = 7, z = 600 },
+	},
 	chests = {
 		{
 			id = "Chest",
@@ -439,6 +469,13 @@ local ILESCELESTES: BiomeDef = {
 			nodeName = "Node_EclatDEtoile",
 			position = { x = 66, y = 7, z = 612 },
 		},
+	},
+	coopVein = {
+		partName = "CoopVein",
+		name = "Grande veine",
+		resourceId = "EclatDEtoile",
+		resourceName = "Éclat d'Étoile",
+		position = { x = 48, y = 7, z = 600 },
 	},
 	chests = {
 		{
@@ -544,6 +581,13 @@ local MONDEVOLCANIQUE: BiomeDef = {
 			nodeName = "Node_CoeurDeMagma",
 			position = { x = 66, y = 7, z = 612 },
 		},
+	},
+	coopVein = {
+		partName = "CoopVein",
+		name = "Grande veine",
+		resourceId = "CoeurDeMagma",
+		resourceName = "Cœur de Magma",
+		position = { x = 48, y = 7, z = 600 },
 	},
 	chests = {
 		{

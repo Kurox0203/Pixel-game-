@@ -291,6 +291,10 @@ return function(t)
 		local loc = s.booted.loc
 		click(navButton(s, "inventory"))
 		t:equal(manager:current(), "inventory")
+		-- The HUD applies the local maillet hold time (T1 = 0.9 s) to harvest prompts.
+		sync(s)
+		t:equal(h:prompt(h.island:FindFirstChild("Node_BoisDeSylve")).HoldDuration, 0.9, "T1 node hold")
+		t:equal(h:prompt(h.island:FindFirstChild("CoopVein")).HoldDuration, 0.9, "T1 vein hold")
 		local panel = screen.panel
 		local body = bodyOf(screen)
 		t:equal(panel:FindFirstChild("Title").Text, "Inventaire")
