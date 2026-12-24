@@ -11,6 +11,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 
 local QuestViewModel = require(ReplicatedStorage.Shared.Game.QuestViewModel)
+local Theme = require(script.Parent.Parent.UI.Theme)
+local LegacyChrome = require(script.Parent.Parent.UI.LegacyChrome)
 
 export type Screen = {
 	start: (self: Screen) -> (),
@@ -31,13 +33,13 @@ export type Screen = {
 
 local QuestScreen = {}
 
-local INK = Color3.fromRGB(38, 42, 54)
-local CREAM = Color3.fromRGB(248, 240, 224)
-local CORAL = Color3.fromRGB(232, 106, 74)
-local GOLD = Color3.fromRGB(214, 170, 72)
-local GAIN = Color3.fromRGB(46, 122, 84)
-local MUTED = Color3.fromRGB(120, 112, 100)
-local ROW_BG = Color3.fromRGB(255, 250, 238)
+local INK = Theme.rgb("ink")
+local CREAM = Theme.rgb("cream")
+local CORAL = Theme.rgb("coralDeep")
+local GOLD = Theme.rgb("gold")
+local GAIN = Theme.rgb("gain")
+local MUTED = Theme.rgb("muted")
+local ROW_BG = Theme.rgb("surface")
 
 local REFRESH_SECONDS = 0.2
 local ROW_COUNT = 5
@@ -82,7 +84,26 @@ local function newLabel(
 	return label
 end
 
-function QuestScreen.new(audio: any?): Screen
+function QuestScreen.new(audio: any?, loc: any?): Screen
+	local function t(key: string, vars: { [string]: any }?, fallback: string): string
+		if loc ~= nil then
+			local ok, text = pcall(loc.t, loc, key, vars)
+			if ok and type(text) == "string" and text ~= key then
+				return text
+			end
+		end
+		return fallback
+	end
+	local translate = if loc ~= nil
+		then function(key: string, vars: { [string]: any }?): string
+			return loc:t(key, vars)
+		end
+		else nil
+	local localize = if loc ~= nil
+		then function(text: string): string
+			return loc:localize(text)
+		end
+		else nil
 	local player = Players.LocalPlayer
 	if player == nil then
 		error("QuestScreen requires Players.LocalPlayer", 2)
@@ -108,7 +129,7 @@ function QuestScreen.new(audio: any?): Screen
 	toggleButton.BackgroundColor3 = INK
 	toggleButton.BorderSizePixel = 0
 	toggleButton.AutoButtonColor = true
-	toggleButton.Text = "Quêtes"
+	toggleButton.Text = t("nav.quests", nil, "Quêtes")
 	toggleButton.TextColor3 = CREAM
 	toggleButton.Font = Enum.Font.GothamBold
 	toggleButton.TextSize = 18
@@ -141,7 +162,7 @@ function QuestScreen.new(audio: any?): Screen
 
 	local title =
 		newLabel("Title", panel, UDim2.fromOffset(24, 8), UDim2.new(1, -40, 0, 28), Enum.Font.GothamBold, 22, CORAL)
-	title.Text = "Quêtes"
+	title.Text = t("legacy.quests.title", nil, "Quêtes")
 
 	local xpLabel =
 		newLabel("XP", panel, UDim2.fromOffset(24, 36), UDim2.new(1, -40, 0, 20), Enum.Font.GothamBold, 16, INK)
@@ -149,11 +170,15 @@ function QuestScreen.new(audio: any?): Screen
 
 	local rankLabel =
 		newLabel("Rank", panel, UDim2.fromOffset(24, 56), UDim2.new(1, -40, 0, 16), Enum.Font.Gotham, 12, MUTED)
-	rankLabel.Text = "Rang 1 · 0/100 XP"
+	rankLabel.Text = t(
+		"legacy.quests.rankProgress",
+		{ label = t("legacy.quests.rank", { rank = 1 }, "Rang 1"), current = 0, total = 100 },
+		"Rang 1 · 0/100 XP"
+	)
 
 	local hint =
 		newLabel("Hint", panel, UDim2.fromOffset(24, 74), UDim2.new(1, -40, 0, 18), Enum.Font.Gotham, 13, MUTED)
-	hint.Text = "Aucune quête disponible."
+	hint.Text = t("legacy.quests.empty.default", nil, "Aucune quête disponible.")
 
 	type TabButton = {
 		id: string,
@@ -166,18 +191,19 @@ function QuestScreen.new(audio: any?): Screen
 		local button = Instance.new("TextButton")
 		button.Name = TAB_NAMES[tabId]
 		button.Position = UDim2.fromOffset(12 + (index - 1) * 90, 96)
-		button.Size = UDim2.fromOffset(86, 30)
+		button.Size = UDim2.fromOffset(86, 32)
 		button.BackgroundColor3 = INK
 		button.BorderSizePixel = 0
 		button.AutoButtonColor = true
-		button.Text = "Ligne"
+		local tabLabel = t("legacy.quests.tab." .. tabId, nil, "Ligne")
+		button.Text = tabLabel
 		button.TextColor3 = CREAM
 		button.Font = Enum.Font.GothamBold
 		button.TextSize = 13
 		button.Parent = panel
 		addCorner(button, 8)
 		addStroke(button, INK, 2)
-		tabButtons[tabId] = { id = tabId, button = button, label = "Ligne" }
+		tabButtons[tabId] = { id = tabId, button = button, label = tabLabel }
 	end
 
 	type Row = {
@@ -260,7 +286,7 @@ function QuestScreen.new(audio: any?): Screen
 		claimButton.BackgroundColor3 = GOLD
 		claimButton.BorderSizePixel = 0
 		claimButton.AutoButtonColor = true
-		claimButton.Text = "Réclamer"
+		claimButton.Text = t("legacy.quests.claim", nil, "Réclamer")
 		claimButton.TextColor3 = INK
 		claimButton.Font = Enum.Font.GothamBold
 		claimButton.TextSize = 14
@@ -311,7 +337,7 @@ function QuestScreen.new(audio: any?): Screen
 	prevButton.BackgroundColor3 = INK
 	prevButton.BorderSizePixel = 0
 	prevButton.AutoButtonColor = true
-	prevButton.Text = "‹ Préc."
+	prevButton.Text = t("legacy.quests.prev", nil, "‹ Préc.")
 	prevButton.TextColor3 = CREAM
 	prevButton.Font = Enum.Font.GothamBold
 	prevButton.TextSize = 13
@@ -330,7 +356,7 @@ function QuestScreen.new(audio: any?): Screen
 	)
 	pageLabel.TextXAlignment = Enum.TextXAlignment.Center
 	pageLabel.TextYAlignment = Enum.TextYAlignment.Center
-	pageLabel.Text = "Page 1/1"
+	pageLabel.Text = t("common.page", { current = 1, total = 1 }, "Page 1/1")
 
 	local nextButton = Instance.new("TextButton")
 	nextButton.Name = "NextPage"
@@ -339,7 +365,7 @@ function QuestScreen.new(audio: any?): Screen
 	nextButton.BackgroundColor3 = INK
 	nextButton.BorderSizePixel = 0
 	nextButton.AutoButtonColor = true
-	nextButton.Text = "Suiv. ›"
+	nextButton.Text = t("legacy.quests.next", nil, "Suiv. ›")
 	nextButton.TextColor3 = CREAM
 	nextButton.Font = Enum.Font.GothamBold
 	nextButton.TextSize = 13
@@ -355,7 +381,7 @@ function QuestScreen.new(audio: any?): Screen
 	dailyButton.BackgroundColor3 = GOLD
 	dailyButton.BorderSizePixel = 0
 	dailyButton.AutoButtonColor = true
-	dailyButton.Text = "Cadeau"
+	dailyButton.Text = t("legacy.quests.gift", nil, "Cadeau")
 	dailyButton.TextColor3 = INK
 	dailyButton.Font = Enum.Font.GothamBold
 	dailyButton.TextSize = 13
@@ -385,7 +411,7 @@ function QuestScreen.new(audio: any?): Screen
 		18,
 		CORAL
 	)
-	dailyTitle.Text = "Récompense du jour"
+	dailyTitle.Text = t("legacy.quests.dailyTitle", nil, "Récompense du jour")
 	local dailyStreak = newLabel(
 		"DailyStreak",
 		dailyOverlay,
@@ -395,7 +421,7 @@ function QuestScreen.new(audio: any?): Screen
 		12,
 		INK
 	)
-	dailyStreak.Text = "Série : 0/7 jours"
+	dailyStreak.Text = t("legacy.quests.dailyStreak", { day = 0 }, "Série : 0/7 jours")
 	local dailyHint = newLabel(
 		"DailyHint",
 		dailyOverlay,
@@ -405,7 +431,7 @@ function QuestScreen.new(audio: any?): Screen
 		10,
 		MUTED
 	)
-	dailyHint.Text = "Une récompense par jour (UTC) · série conservée 36 h."
+	dailyHint.Text = t("legacy.quests.dailyHint", nil, "Une récompense par jour (UTC) · série conservée 36 h.")
 
 	type DailyCell = {
 		frame: Frame,
@@ -428,7 +454,7 @@ function QuestScreen.new(audio: any?): Screen
 		addStroke(cellFrame, INK, 1)
 		local dayLabel =
 			newLabel("Day", cellFrame, UDim2.fromOffset(4, 4), UDim2.fromOffset(70, 16), Enum.Font.GothamBold, 12, INK)
-		dayLabel.Text = "Jour " .. index
+		dayLabel.Text = t("legacy.quests.day", { day = index }, "Jour " .. index)
 		dayLabel.TextXAlignment = Enum.TextXAlignment.Center
 		local stateLabel = newLabel(
 			"DayState",
@@ -440,7 +466,7 @@ function QuestScreen.new(audio: any?): Screen
 			CORAL
 		)
 		stateLabel.TextXAlignment = Enum.TextXAlignment.Center
-		stateLabel.Text = "À venir"
+		stateLabel.Text = t("legacy.quests.dayState.upcoming", nil, "À venir")
 		local rewardLabel = newLabel(
 			"DayReward",
 			cellFrame,
@@ -463,7 +489,7 @@ function QuestScreen.new(audio: any?): Screen
 	dailyClaimButton.BackgroundColor3 = GOLD
 	dailyClaimButton.BorderSizePixel = 0
 	dailyClaimButton.AutoButtonColor = true
-	dailyClaimButton.Text = "Réclamer"
+	dailyClaimButton.Text = t("legacy.quests.claim", nil, "Réclamer")
 	dailyClaimButton.TextColor3 = INK
 	dailyClaimButton.Font = Enum.Font.GothamBold
 	dailyClaimButton.TextSize = 14
@@ -478,7 +504,7 @@ function QuestScreen.new(audio: any?): Screen
 	dailyBackButton.BackgroundColor3 = INK
 	dailyBackButton.BorderSizePixel = 0
 	dailyBackButton.AutoButtonColor = true
-	dailyBackButton.Text = "Fermer"
+	dailyBackButton.Text = t("legacy.quests.close", nil, "Fermer")
 	dailyBackButton.TextColor3 = CREAM
 	dailyBackButton.Font = Enum.Font.GothamBold
 	dailyBackButton.TextSize = 13
@@ -486,10 +512,12 @@ function QuestScreen.new(audio: any?): Screen
 	addCorner(dailyBackButton, 10)
 	addStroke(dailyBackButton, GOLD, 2)
 
+	LegacyChrome.style(panel, title)
 	local connection: RBXScriptConnection? = nil
 	local inputConnection: RBXScriptConnection? = nil
 	local buttonConnection: RBXScriptConnection? = nil
 	local syncConnection: RBXScriptConnection? = nil
+	local locConnection: (() -> ())? = nil
 	local elapsed = 0
 	local currentView: QuestViewModel.View? = nil
 	local rawPayload: any = nil
@@ -508,7 +536,7 @@ function QuestScreen.new(audio: any?): Screen
 		activeTab = tabId
 		page = 1
 		if rawPayload ~= nil then
-			local view = QuestViewModel.fromPayload(rawPayload)
+			local view = QuestViewModel.fromPayload(rawPayload, translate, localize)
 			currentView = view
 			-- render is defined below; calling refresh is safe because Lua closures resolve at runtime.
 			refresh()
@@ -517,17 +545,33 @@ function QuestScreen.new(audio: any?): Screen
 
 	local function render(view: QuestViewModel.View)
 		currentView = view
+		title.Text = t("legacy.quests.title", nil, "Quêtes")
+		hint.Text = if view.hint ~= ""
+			then view.hint
+			else t("legacy.quests.empty.default", nil, "Aucune quête disponible.")
+		dailyButton.Text = t("legacy.quests.gift", nil, "Cadeau")
+		prevButton.Text = t("legacy.quests.prev", nil, "‹ Préc.")
+		nextButton.Text = t("legacy.quests.next", nil, "Suiv. ›")
+		local questsLabel = t("legacy.quests.title", nil, "Quêtes")
 		xpLabel.Text = view.xpText
 		rankLabel.Text = view.rankText
 		toggleButton.Text = if view.totalClaimableCount > 0
-			then string.format("Quêtes (%d)", view.totalClaimableCount)
-			else "Quêtes"
+			then t(
+				"legacy.quests.toggleBadge",
+				{ label = questsLabel, count = view.totalClaimableCount },
+				string.format("Quêtes (%d)", view.totalClaimableCount)
+			)
+			else questsLabel
 		for _, tab in view.tabs do
 			local tabInfo = tabButtons[tab.id]
 			if tabInfo ~= nil then
 				tabInfo.label = tab.label
 				tabInfo.button.Text = if tab.claimableCount > 0
-					then string.format("%s (%d)", tab.label, tab.claimableCount)
+					then t(
+						"legacy.quests.toggleBadge",
+						{ label = tab.label, count = tab.claimableCount },
+						string.format("%s (%d)", tab.label, tab.claimableCount)
+					)
 					else tab.label
 				tabInfo.button.BackgroundColor3 = if tab.id == activeTab then CORAL else INK
 				tabInfo.button.TextColor3 = CREAM
@@ -556,7 +600,7 @@ function QuestScreen.new(audio: any?): Screen
 		end
 		prevButton.Visible = pages > 1
 		nextButton.Visible = pages > 1
-		pageLabel.Text = string.format("Page %d/%d", page, pages)
+		pageLabel.Text = t("common.page", { current = page, total = pages }, string.format("Page %d/%d", page, pages))
 
 		for index, row in rows do
 			local listIndex = (page - 1) * ROW_COUNT + index
@@ -584,16 +628,18 @@ function QuestScreen.new(audio: any?): Screen
 					row.state.TextColor3 = MUTED
 				end
 				row.claim.Visible = quest.claimable
-				row.claim.Text = if quest.claimable then "Réclamer" else quest.stateLabel
+				row.claim.Text = if quest.claimable
+					then t("legacy.quests.claim", nil, "Réclamer")
+					else quest.stateLabel
 			end
 		end
 	end
 
 	refresh = function()
 		if rawPayload == nil then
-			render(QuestViewModel.fromPayload(nil))
+			render(QuestViewModel.fromPayload(nil, translate, localize))
 		else
-			render(QuestViewModel.fromPayload(rawPayload))
+			render(QuestViewModel.fromPayload(rawPayload, translate, localize))
 		end
 	end
 
@@ -621,16 +667,22 @@ function QuestScreen.new(audio: any?): Screen
 
 	local function renderDaily()
 		local data = if type(rawDaily) == "table" then rawDaily else {}
-		dailyStreak.Text = if type(data.streakText) == "string" then data.streakText else "Série : 0/7 jours"
+		dailyTitle.Text = t("legacy.quests.dailyTitle", nil, "Récompense du jour")
+		dailyHint.Text = t("legacy.quests.dailyHint", nil, "Une récompense par jour (UTC) · série conservée 36 h.")
+		dailyBackButton.Text = t("legacy.quests.close", nil, "Fermer")
+		local streak = tonumber(data.streak) or 0
+		dailyStreak.Text = if type(data.streakText) == "string" and type(translate) ~= "function"
+			then data.streakText
+			else t("legacy.quests.dailyStreak", { day = streak }, "Série : 0/7 jours")
 		dailyClaimable = data.canClaim == true and not dailyPending
 		if dailyPending then
 			dailyClaimButton.Text = "…"
 		elseif dailyClaimable then
-			dailyClaimButton.Text = "Réclamer"
+			dailyClaimButton.Text = t("legacy.quests.claim", nil, "Réclamer")
 		elseif data.claimedToday == true then
-			dailyClaimButton.Text = "Réclamé aujourd'hui"
+			dailyClaimButton.Text = t("legacy.quests.claimedToday", nil, "Réclamé aujourd'hui")
 		else
-			dailyClaimButton.Text = "Indisponible"
+			dailyClaimButton.Text = t("legacy.quests.unavailable", nil, "Indisponible")
 		end
 		dailyClaimButton.BackgroundColor3 = if dailyClaimable then GOLD else INK
 		dailyClaimButton.TextColor3 = if dailyClaimable then INK else CREAM
@@ -638,22 +690,30 @@ function QuestScreen.new(audio: any?): Screen
 		for index, cell in dailyCells do
 			local entry = days[index]
 			local state = if type(entry) == "table" and type(entry.state) == "string" then entry.state else "upcoming"
-			cell.day.Text = string.format("Jour %d", index)
-			cell.reward.Text = if type(entry) == "table" and type(entry.label) == "string" then entry.label else ""
+			cell.day.Text = t("legacy.quests.day", { day = index }, string.format("Jour %d", index))
+			local rewardLabel = if type(entry) == "table" and type(entry.label) == "string" then entry.label else ""
+			local localizeFn: any = localize
+			if type(localizeFn) == "function" and rewardLabel ~= "" then
+				local ok, localized = pcall(localizeFn, rewardLabel)
+				if ok and type(localized) == "string" then
+					rewardLabel = localized
+				end
+			end
+			cell.reward.Text = rewardLabel
 			if state == "today" then
-				cell.state.Text = "Aujourd'hui"
+				cell.state.Text = t("legacy.quests.dayState.today", nil, "Aujourd'hui")
 				cell.state.TextColor3 = CORAL
 				cell.frame.BackgroundColor3 = Color3.fromRGB(252, 232, 190)
 			elseif state == "claimed" then
-				cell.state.Text = "Réclamé"
+				cell.state.Text = t("legacy.quests.dayState.claimed", nil, "Réclamé")
 				cell.state.TextColor3 = GAIN
 				cell.frame.BackgroundColor3 = Color3.fromRGB(214, 236, 220)
 			elseif state == "done" then
-				cell.state.Text = "Reçu"
+				cell.state.Text = t("legacy.quests.dayState.done", nil, "Reçu")
 				cell.state.TextColor3 = MUTED
 				cell.frame.BackgroundColor3 = ROW_BG
 			else
-				cell.state.Text = "À venir"
+				cell.state.Text = t("legacy.quests.dayState.upcoming", nil, "À venir")
 				cell.state.TextColor3 = MUTED
 				cell.frame.BackgroundColor3 = ROW_BG
 			end
@@ -677,7 +737,7 @@ function QuestScreen.new(audio: any?): Screen
 	end
 
 	local function setOpen(open: boolean)
-		panel.Visible = open == true
+		LegacyChrome.setOpen(panel, open)
 		if panel.Visible then
 			if audio ~= nil then
 				audio:playCue("ui_open")
@@ -785,13 +845,19 @@ function QuestScreen.new(audio: any?): Screen
 			end
 			refresh()
 			buttonConnection = toggleButton.Activated:Connect(toggle)
+			if loc ~= nil then
+				locConnection = loc:onChange(function()
+					refresh()
+					renderDaily()
+				end)
+			end
 			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 			if remotes ~= nil then
 				local syncEvent = remotes:FindFirstChild("QuestSync")
 				if syncEvent ~= nil and syncEvent:IsA("RemoteEvent") then
 					syncConnection = syncEvent.OnClientEvent:Connect(function(payload: any)
 						rawPayload = payload
-						render(QuestViewModel.fromPayload(payload))
+						render(QuestViewModel.fromPayload(payload, translate, localize))
 					end)
 				end
 				local dailySyncEvent = remotes:FindFirstChild("DailySync")
@@ -845,6 +911,10 @@ function QuestScreen.new(audio: any?): Screen
 			if dailySyncConnection ~= nil then
 				dailySyncConnection:Disconnect()
 				dailySyncConnection = nil
+			end
+			if locConnection ~= nil then
+				locConnection()
+				locConnection = nil
 			end
 			for _, extra in extraConnections do
 				extra:Disconnect()

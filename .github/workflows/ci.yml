@@ -57,6 +57,10 @@ jobs:
         run: lune run scripts/verify-project.luau
       - name: Audit asset budgets (BLOCK EXPRESS)
         run: lune run scripts/audit-assets.luau
+      - name: Validate BLOCK EXPRESS content
+        run: lune run scripts/validate-content.luau
+      - name: Audit exploits and guarded remotes (BLOCK EXPRESS)
+        run: lune run scripts/audit-exploits.luau
       - name: Unit tests (Lune)
         run: lune run tests/run-unit.luau
       - name: Save v1 scenario (Lune)

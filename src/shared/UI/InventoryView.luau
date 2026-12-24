@@ -52,7 +52,7 @@ local BAITS = {
 }
 
 local SEEDS = { "GraineDeSylve", "GraineDAmbre", "GraineDeGivre", "GraineDEther", "GraineDeBraise" }
-local CORES = { "NoyauDeSylve", "NoyauDAmbre", "NoyauDeGivre", "NoyauDEther", "NoyauDeBraise" }
+local CORES = { "NoyauDeSylve", "NoyauDAmbre", "NoyauDeGivre", "NoyauDEther", "NoyauDeMagma" }
 local BLUEPRINTS = { "Stockage", "Laboratoire", "Jardin", "Exposition" }
 
 local InventoryView: any = {}

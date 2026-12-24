@@ -13,12 +13,17 @@ invitations, déconnexions, 8 quais, `RemoteGuard` final ; voir
 [PHASE7_MULTIPLAYER.md](PHASE7_MULTIPLAYER.md)). **Phase 8 interface** livrée en grande partie :
 thème et composants, 7 nouveaux écrans finaux, 4 écrans historiques intégrés, HUD final,
 notifications, réglages persistants FR/EN, boutique, tableau des départs, butin automatique,
-45 icônes SVG + logo + carte (voir [PHASE8_UI.md](PHASE8_UI.md)) ; restent la traduction
-complète des 4 écrans historiques et le test de compréhension avec 3 nouveaux joueurs. Les
-**biomes 2–5** restent des données (déblocages, recettes, bestiaire, simulation T0 → T5) sans île
-jouable ni expédition réelle. Restent hors périmètre sans PC : tests Roblox Studio/visuel,
-tactile, gamepad, multi-clients réel, upload audio/icônes réel, uploads Roblox et testeurs
-réels. Les phases 9 et 10 (optimisation, publication) ne sont pas commencées.
+45 icônes SVG + logo + carte, puis traduction FR/EN exhaustive et refonte des 4 écrans
+historiques et des émotes (voir [PHASE8_UI.md](PHASE8_UI.md)) ; restent le test de compréhension
+avec 3 nouveaux joueurs et l'upload Roblox réel. **Phase 9 optimisation et robustesse** livrée
+pour sa partie automatisable : budget de triangles/textures § 7 et streaming 256/1024, 12 PNG
+procéduraux, endurance 8 joueurs 1 h simulée, pannes DataStore, `BindToClose`, reprise de verrou
+de session, audit d'exploits et test de fuite de connexions, `validate-content` et
+`audit-assets` à jour (voir [PHASE9_ROBUSTESSE.md](PHASE9_ROBUSTESSE.md)). Restent bloqués sans
+PC/Studio : profilage MicroProfiler et onglet Performance, mesures CPU/mémoire mobile, 3 passes
+de QA, mobile réel, validation visuelle. Les **biomes 2–5** restent des données (déblocages,
+recettes, bestiaire, simulation T0 → T5) sans île jouable ni expédition réelle : ils feront
+l'objet d'un tour dédié. La phase 10 (publication) n'est pas commencée.
 
 ## Sommaire
 
@@ -43,6 +48,7 @@ réels. Les phases 9 et 10 (optimisation, publication) ne sont pas commencées.
 | [Phase 6 — progression, crafting, quêtes, jardin et quotidien](PHASE6_PROGRESSION.md) | 35 recettes, XP/rangs, 12 quêtes + secondaires + quotidiennes, Jardin, récompenses quotidiennes, UpgradeScreen, Bestiaire dédié, tests |
 | [Phase 7 — multijoueur, convoi et social](PHASE7_MULTIPLAYER.md) | 8 quais, tableau des départs, embarquement 30 s/immédiat, bonus +5 %/passager plafonné +25 %, droits, compteurs coopératifs, émotes, cœurs, invitations, RemoteGuard final, tests |
 | [Phase 8 — interface finale](PHASE8_UI.md) | Thème, composants, 7 nouveaux écrans + 4 historiques intégrés, HUD, notifications, UIService, réglages FR/EN persistants, boutique, départs, butin automatique, 45 icônes SVG + logo + carte, tests matrice 4 profils |
+| [Phase 9 — optimisation et robustesse](PHASE9_ROBUSTESSE.md) | Streaming et budgets, textures § 7, endurance 8 joueurs, pannes DataStore, reprise de verrou, audit d'exploits et fuites, validate-content, audit-assets |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)

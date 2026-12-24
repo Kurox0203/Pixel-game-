@@ -21,5 +21,139 @@
     }
   ],
   "schema": 1,
-  "updated": "2026-12-23"
+  "updated": "2026-12-24",
+  "textures": [
+    {
+      "id": "biome_foret",
+      "role": "biome",
+      "path": "src/assets/textures/biome_foret.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 750,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "biome_desert",
+      "role": "biome",
+      "path": "src/assets/textures/biome_desert.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 753,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "biome_glace",
+      "role": "biome",
+      "path": "src/assets/textures/biome_glace.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 740,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "biome_celestes",
+      "role": "biome",
+      "path": "src/assets/textures/biome_celestes.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 744,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "biome_volcan",
+      "role": "biome",
+      "path": "src/assets/textures/biome_volcan.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 749,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "atlas_commun",
+      "role": "common",
+      "path": "src/assets/textures/atlas_commun.png",
+      "format": "png",
+      "width": 128,
+      "height": 128,
+      "bytes": 1434,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "atlas_heros",
+      "role": "hero",
+      "path": "src/assets/textures/atlas_heros.png",
+      "format": "png",
+      "width": 128,
+      "height": 128,
+      "bytes": 1439,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "normal_foret",
+      "role": "normal",
+      "path": "src/assets/textures/normal_foret.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 673,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "normal_desert",
+      "role": "normal",
+      "path": "src/assets/textures/normal_desert.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 682,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "normal_glace",
+      "role": "normal",
+      "path": "src/assets/textures/normal_glace.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 620,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "normal_volcan",
+      "role": "normal",
+      "path": "src/assets/textures/normal_volcan.png",
+      "format": "png",
+      "width": 64,
+      "height": 64,
+      "bytes": 631,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    },
+    {
+      "id": "ui_atlas",
+      "role": "ui",
+      "path": "src/assets/textures/ui_atlas.png",
+      "format": "png",
+      "width": 512,
+      "height": 512,
+      "bytes": 12487,
+      "pixelated": true,
+      "source": "scripts/generate-textures.py"
+    }
+  ]
 }

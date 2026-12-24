@@ -49,6 +49,22 @@ export type View = {
 
 local QuestViewModel: any = {}
 
+export type Translate = (string, { [string]: any }?) -> string
+export type Localize = (string) -> string
+
+local function makeText(translate: Translate?)
+	return function(key: string, vars: { [string]: any }?, fallback: string): string
+		if type(translate) ~= "function" then
+			return fallback
+		end
+		local ok, value = pcall(translate, key, vars)
+		if ok and type(value) == "string" and value ~= key then
+			return value
+		end
+		return fallback
+	end
+end
+
 local STATE_LABELS: { [string]: string } = {
 	locked = "Verrouillée",
 	active = "En cours",
@@ -84,11 +100,14 @@ local function finiteNumber(value: any, fallback: number): number
 	return value
 end
 
-function QuestViewModel.stateLabel(state: string?): string
-	if type(state) == "string" and STATE_LABELS[state] ~= nil then
-		return STATE_LABELS[state]
-	end
-	return STATE_LABELS.locked
+function QuestViewModel.stateLabel(state: string?, translate: Translate?): string
+	local text = makeText(translate)
+	local codes = { locked = "locked", active = "active", complete = "complete", claimed = "claimed" }
+	local key: string = if type(state) == "string" and codes[state] ~= nil then codes[state] else "locked"
+	local fallback = if type(state) == "string" and STATE_LABELS[state] ~= nil
+		then STATE_LABELS[state]
+		else STATE_LABELS.locked
+	return text("legacy.quests.state." .. key, nil, fallback)
 end
 
 function QuestViewModel.progressText(progress: number, total: number): string
@@ -115,8 +134,9 @@ function QuestViewModel.buildPayload(line: any, defs: { any }, xp: number, rewar
 		end
 		progress = math.max(0, math.min(total, progress))
 		local rewardText = ""
-		if type(rewardFormatter) == "function" then
-			local ok, text = pcall(rewardFormatter, def.reward)
+		local formatter: any = rewardFormatter
+		if type(formatter) == "function" then
+			local ok, text = pcall(formatter, def.reward)
 			if ok and type(text) == "string" then
 				rewardText = text
 			end
@@ -146,7 +166,11 @@ function QuestViewModel.buildPayload(line: any, defs: { any }, xp: number, rewar
 	}
 end
 
-local function parseQuests(source: any): ({ QuestView }, number, number)
+local function parseQuests(
+	source: any,
+	text: (string, { [string]: any }?, string) -> string,
+	localize: Localize?
+): ({ QuestView }, number, number)
 	local sourceQuests: { any } = {}
 	if type(source) == "table" then
 		for _, entry in source do
@@ -180,41 +204,61 @@ local function parseQuests(source: any): ({ QuestView }, number, number)
 		elseif state == "complete" then
 			claimableCount += 1
 		end
+		local baseName = if type(entry.name) == "string" and entry.name ~= "" then entry.name else entry.id
+		local baseDesc = if type(entry.description) == "string" then entry.description else ""
+		local rewardText = if type(entry.rewardText) == "string" then entry.rewardText else ""
+		local localizeFn: any = localize
+		if type(localizeFn) == "function" and rewardText ~= "" then
+			local ok, localized = pcall(localizeFn, rewardText)
+			if ok and type(localized) == "string" then
+				rewardText = localized
+			end
+		end
 		table.insert(quests, {
 			id = entry.id,
 			order = finiteNumber(entry.order, index),
-			name = if type(entry.name) == "string" and entry.name ~= "" then entry.name else entry.id,
-			description = if type(entry.description) == "string" then entry.description else "",
+			name = text("questDef." .. entry.id .. ".name", nil, baseName),
+			description = text("questDef." .. entry.id .. ".desc", nil, baseDesc),
 			state = state,
-			stateLabel = QuestViewModel.stateLabel(state),
+			stateLabel = QuestViewModel.stateLabel(state, function(key, vars)
+				return text(key, vars, key)
+			end),
 			progress = progress,
 			total = total,
 			progressText = QuestViewModel.progressText(progress, total),
 			claimable = state == "complete",
-			rewardText = if type(entry.rewardText) == "string" then entry.rewardText else "",
+			rewardText = rewardText,
 		})
 	end
 	return quests, activeCount, claimableCount
 end
 
-local function hintFor(tabId: string, count: number, activeCount: number, claimableCount: number): string
+local function hintFor(
+	tabId: string,
+	count: number,
+	activeCount: number,
+	claimableCount: number,
+	text: (string, { [string]: any }?, string) -> string
+): string
 	if count == 0 then
-		return TAB_EMPTY_HINTS[tabId] or "Aucune quête disponible."
+		return text("legacy.quests.empty." .. tabId, nil, TAB_EMPTY_HINTS[tabId] or "Aucune quête disponible.")
 	elseif claimableCount > 0 then
-		return "Réclamez vos quêtes terminées."
+		return text("legacy.quests.hint.claim", nil, "Réclamez vos quêtes terminées.")
 	elseif activeCount > 0 then
-		return "Continuez la quête en cours."
+		return text("legacy.quests.hint.active", nil, "Continuez la quête en cours.")
 	end
-	return "Toutes les quêtes sont réclamées."
+	return text("legacy.quests.hint.done", nil, "Toutes les quêtes sont réclamées.")
 end
 
 -- Sanitises a payload (server or fake) into the render model used by QuestScreen.
-function QuestViewModel.fromPayload(payload: any): View
-	local lineQuests, lineActive, lineClaimable = parseQuests(if type(payload) == "table" then payload.quests else nil)
+function QuestViewModel.fromPayload(payload: any, translate: Translate?, localize: Localize?): View
+	local text = makeText(translate)
+	local lineQuests, lineActive, lineClaimable =
+		parseQuests(if type(payload) == "table" then payload.quests else nil, text, localize)
 	local sideSource = if type(payload) == "table" then payload.side else nil
 	local dailySource = if type(payload) == "table" then payload.daily else nil
-	local sideQuests, sideActive, sideClaimable = parseQuests(sideSource)
-	local dailyQuests, dailyActive, dailyClaimable = parseQuests(dailySource)
+	local sideQuests, sideActive, sideClaimable = parseQuests(sideSource, text, localize)
+	local dailyQuests, dailyActive, dailyClaimable = parseQuests(dailySource, text, localize)
 
 	local lists: { [string]: { QuestView } } = { line = lineQuests, side = sideQuests, daily = dailyQuests }
 	local actives: { [string]: number } = { line = lineActive, side = sideActive, daily = dailyActive }
@@ -226,11 +270,11 @@ function QuestViewModel.fromPayload(payload: any): View
 		local claimable = claimables[tabId]
 		table.insert(tabs, {
 			id = tabId,
-			label = TAB_LABELS[tabId],
+			label = text("legacy.quests.tab." .. tabId, nil, TAB_LABELS[tabId]),
 			quests = quests,
 			activeCount = active,
 			claimableCount = claimable,
-			hint = hintFor(tabId, #quests, active, claimable),
+			hint = hintFor(tabId, #quests, active, claimable, text),
 			empty = #quests == 0,
 		})
 	end
@@ -240,14 +284,14 @@ function QuestViewModel.fromPayload(payload: any): View
 	local maxed = rank >= 30
 	local xpForNext = if maxed then 0 else math.max(0, math.floor(finiteNumber(payload and payload.xpForNext, 0)))
 	local xpIntoRank = math.max(0, math.floor(finiteNumber(payload and payload.xpIntoRank, 0)))
-	local rankLabel = if type(payload) == "table"
-			and type(payload.rankLabel) == "string"
-			and payload.rankLabel ~= ""
-		then payload.rankLabel
-		else string.format("Rang %d", rank)
+	local rankLabel = text("legacy.quests.rank", { rank = rank }, string.format("Rang %d", rank))
 	local rankText = if maxed
-		then string.format("%s · rang max", rankLabel)
-		else string.format("%s · %d/%d XP", rankLabel, xpIntoRank, if xpForNext > 0 then xpForNext else 1)
+		then text("legacy.quests.rankMax", { label = rankLabel }, string.format("%s · rang max", rankLabel))
+		else text(
+			"legacy.quests.rankProgress",
+			{ label = rankLabel, current = xpIntoRank, total = if xpForNext > 0 then xpForNext else 1 },
+			string.format("%s · %d/%d XP", rankLabel, xpIntoRank, if xpForNext > 0 then xpForNext else 1)
+		)
 
 	return {
 		xp = xp,
@@ -255,7 +299,7 @@ function QuestViewModel.fromPayload(payload: any): View
 		quests = lineQuests,
 		activeCount = lineActive,
 		claimableCount = lineClaimable,
-		hint = hintFor("line", #lineQuests, lineActive, lineClaimable),
+		hint = hintFor("line", #lineQuests, lineActive, lineClaimable, text),
 		empty = #lineQuests == 0,
 		sideQuests = sideQuests,
 		dailyQuests = dailyQuests,

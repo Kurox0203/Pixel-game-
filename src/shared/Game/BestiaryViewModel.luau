@@ -38,6 +38,29 @@ export type View = {
 
 local BestiaryViewModel: any = {}
 
+export type Translate = (string, { [string]: any }?) -> string
+export type Localize = (string) -> string
+
+local function makeText(translate: Translate?)
+	return function(key: string, vars: { [string]: any }?, fallback: string): string
+		if type(translate) ~= "function" then
+			return fallback
+		end
+		local ok, value = pcall(translate, key, vars)
+		if ok and type(value) == "string" and value ~= key then
+			return value
+		end
+		return fallback
+	end
+end
+
+local STATE_KEYS: { [string]: string } = {
+	unknown = "unknown",
+	discovered = "discovered",
+	tamed = "tamed",
+	chroma = "chroma",
+}
+
 local BIOME_NAMES: { [string]: string } = {
 	Foret = "Forêt de Sylve",
 	Desert = "Désert de cristal",
@@ -60,11 +83,14 @@ local STATE_ORDER: { [string]: number } = { unknown = 1, discovered = 2, tamed =
 BestiaryViewModel.BIOME_NAMES = table.freeze(BIOME_NAMES)
 BestiaryViewModel.STATE_LABELS = table.freeze(STATE_LABELS)
 
-function BestiaryViewModel.rarityLabel(rarity: string?): string
-	if type(rarity) == "string" and RARITY_LABELS[rarity] ~= nil then
-		return RARITY_LABELS[rarity]
+function BestiaryViewModel.rarityLabel(rarity: string?, translate: Translate?): string
+	local text = makeText(translate)
+	local code = if type(rarity) == "string" then rarity else ""
+	local fallback = if RARITY_LABELS[code] ~= nil then RARITY_LABELS[code] else code
+	if code == "" then
+		return ""
 	end
-	return tostring(rarity or "")
+	return text("legacy.bestiary.rarity." .. code, nil, fallback)
 end
 
 -- Builds the payload for BestiarySync from the profile bestiary and CreatureDefs.ALL.
@@ -167,7 +193,8 @@ end
 
 -- Sanitises a network payload into the render model. Undiscovered species hide their anecdote
 -- and show "???" as name; discovered ones show their real name.
-function BestiaryViewModel.fromPayload(payload: any): View
+function BestiaryViewModel.fromPayload(payload: any, translate: Translate?, localize: Localize?): View
+	local text = makeText(translate)
 	local rawSpecies: { any } = {}
 	if type(payload) == "table" and type(payload.species) == "table" then
 		for _, entry in payload.species do
@@ -209,22 +236,30 @@ function BestiaryViewModel.fromPayload(payload: any): View
 		if chroma then
 			chromaCount += 1
 		end
-		local realName = if type(entry.name) == "string" and entry.name ~= "" then entry.name else entry.id
+		local baseName = if type(entry.name) == "string" and entry.name ~= "" then entry.name else entry.id
+		local biomeId = tostring(entry.biome or "Foret")
+		local baseBiomeName = if type(entry.biomeName) == "string"
+			then entry.biomeName
+			else (BIOME_NAMES[entry.biome] or tostring(entry.biome or ""))
+		local baseAnecdote = if discovered and type(entry.anecdote) == "string" then entry.anecdote else ""
+		local baseZone = if type(entry.zone) == "string" then entry.zone else ""
+		local realName = if discovered then text("creature." .. entry.id .. ".name", nil, baseName) else baseName
+		local baseRarityLabel = if type(entry.rarityLabel) == "string"
+			then entry.rarityLabel
+			else BestiaryViewModel.rarityLabel(entry.rarity)
+		local rarityCode = tostring(entry.rarity or "Common")
+		local stateLabel = text("legacy.bestiary.state." .. (STATE_KEYS[state] or state), nil, STATE_LABELS[state])
 		table.insert(species, {
 			id = entry.id,
 			name = realName,
-			biome = tostring(entry.biome or "Foret"),
-			biomeName = if type(entry.biomeName) == "string"
-				then entry.biomeName
-				else (BIOME_NAMES[entry.biome] or tostring(entry.biome or "")),
-			rarity = tostring(entry.rarity or "Common"),
-			rarityLabel = if type(entry.rarityLabel) == "string"
-				then entry.rarityLabel
-				else BestiaryViewModel.rarityLabel(entry.rarity),
-			zone = if type(entry.zone) == "string" then entry.zone else "",
-			anecdote = if discovered and type(entry.anecdote) == "string" then entry.anecdote else "",
+			biome = biomeId,
+			biomeName = text("biome." .. biomeId, nil, baseBiomeName),
+			rarity = rarityCode,
+			rarityLabel = text("legacy.bestiary.rarity." .. rarityCode, nil, baseRarityLabel),
+			zone = text("creature." .. entry.id .. ".zone", nil, baseZone),
+			anecdote = if discovered then text("creature." .. entry.id .. ".anecdote", nil, baseAnecdote) else "",
 			state = state,
-			stateLabel = STATE_LABELS[state],
+			stateLabel = stateLabel,
 			discovered = discovered,
 			tamed = tamed,
 			chroma = chroma,
@@ -250,42 +285,60 @@ function BestiaryViewModel.fromPayload(payload: any): View
 			if type(info) == "table" and type(info.biome) == "string" then
 				local discovered = math.max(0, math.floor(tonumber(info.discovered) or 0))
 				local total = math.max(0, math.floor(tonumber(info.total) or 0))
-				local name = if type(info.name) == "string" then info.name else (BIOME_NAMES[info.biome] or info.biome)
+				local baseName = if type(info.name) == "string"
+					then info.name
+					else (BIOME_NAMES[info.biome] or info.biome)
+				local name = text("biome." .. info.biome, nil, baseName)
 				table.insert(biomeCounts, {
 					biome = info.biome,
 					name = name,
 					discovered = discovered,
 					total = total,
-					text = string.format("%s : %d/%d", name, discovered, total),
+					text = text(
+						"legacy.bestiary.biomeCount",
+						{ biome = name, found = discovered, total = total },
+						string.format("%s : %d/%d", name, discovered, total)
+					),
 				})
 			end
 		end
 	end
 	local total = #species
-	local completionText = string.format("%d/%d espèces découvertes", discoveredCount, total)
+	local completionText = text(
+		"legacy.bestiary.completion",
+		{ found = discoveredCount, total = total },
+		string.format("%d/%d espèces découvertes", discoveredCount, total)
+	)
+	local _ = localize
 	return {
 		species = species,
 		total = total,
 		discoveredCount = discoveredCount,
 		tamedCount = tamedCount,
 		chromaCount = chromaCount,
-		countsText = string.format(
-			"Découverts %d/%d · Apprivoisés %d · Chroma %d",
-			discoveredCount,
-			total,
-			tamedCount,
-			chromaCount
+		countsText = text(
+			"legacy.bestiary.counts",
+			{ found = discoveredCount, total = total, tamed = tamedCount, chroma = chromaCount },
+			string.format(
+				"Découverts %d/%d · Apprivoisés %d · Chroma %d",
+				discoveredCount,
+				total,
+				tamedCount,
+				chromaCount
+			)
 		),
 		biomeCounts = biomeCounts,
 		completionText = completionText,
 	}
 end
 
-function BestiaryViewModel.stateLabel(state: string?): string
-	if type(state) == "string" and STATE_LABELS[state] ~= nil then
-		return STATE_LABELS[state]
-	end
-	return STATE_LABELS.unknown
+function BestiaryViewModel.stateLabel(state: string?, translate: Translate?): string
+	local text = makeText(translate)
+	local key = if type(state) == "string" and STATE_KEYS[state] ~= nil then STATE_KEYS[state] else "unknown"
+	local fallback = if type(state) == "string" and STATE_LABELS[state] ~= nil
+		then STATE_LABELS[state]
+		else STATE_LABELS.unknown
+	return text("legacy.bestiary.state." .. key, nil, fallback)
 end
 
 function BestiaryViewModel.sortKey(state: string): number

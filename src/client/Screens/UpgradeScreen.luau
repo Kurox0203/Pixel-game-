@@ -10,6 +10,8 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Theme = require(script.Parent.Parent.UI.Theme)
+local LegacyChrome = require(script.Parent.Parent.UI.LegacyChrome)
 
 export type Screen = {
 	start: (self: Screen) -> (),
@@ -29,14 +31,14 @@ export type Screen = {
 
 local UpgradeScreen = {}
 
-local INK = Color3.fromRGB(38, 42, 54)
-local CREAM = Color3.fromRGB(248, 240, 224)
-local CORAL = Color3.fromRGB(232, 106, 74)
-local GOLD = Color3.fromRGB(214, 170, 72)
-local GAIN = Color3.fromRGB(46, 122, 84)
-local MUTED = Color3.fromRGB(120, 112, 100)
-local ROW_BG = Color3.fromRGB(255, 250, 238)
-local OFF = Color3.fromRGB(186, 178, 162)
+local INK = Theme.rgb("ink")
+local CREAM = Theme.rgb("cream")
+local CORAL = Theme.rgb("coralDeep")
+local GOLD = Theme.rgb("gold")
+local GAIN = Theme.rgb("gain")
+local MUTED = Theme.rgb("muted")
+local ROW_BG = Theme.rgb("surface")
+local OFF = Theme.rgb("off")
 
 local ROW_COUNT = 4
 local PLOT_COUNT = 6
@@ -117,40 +119,78 @@ local function newButton(
 	return button
 end
 
-local function statBar(value: any, fallback: string): string
+local function statBar(value: any, fallback: string, t: any?): string
+	local function tr(key: string, vars: { [string]: any }?, fb: string): string
+		if t ~= nil then
+			local ok, text = pcall(t, key, vars, fb)
+			if ok and type(text) == "string" then
+				return text
+			end
+		end
+		return fb
+	end
 	if type(value) ~= "table" then
 		return fallback
 	end
-	local rankLabel = if type(value.rankLabel) == "string" then value.rankLabel else "Rang 1"
+	local rank = tonumber(value.rank) or 1
+	local rawLabel = if type(value.rankLabel) == "string" and value.rankLabel ~= ""
+		then value.rankLabel
+		else string.format("Rang %d", rank)
+	local rankLabel = tr("legacy.quests.rank", { rank = rank }, rawLabel)
 	local xpInto = tonumber(value.xpIntoRank) or 0
 	local xpNext = tonumber(value.xpForNext) or 0
 	if value.maxed == true or xpNext <= 0 then
-		return string.format("%s · rang max", rankLabel)
+		return tr("legacy.quests.rankMax", { label = rankLabel }, string.format("%s · rang max", rankLabel))
 	end
-	return string.format("%s · %d/%d XP", rankLabel, math.floor(xpInto), math.floor(xpNext))
+	return tr(
+		"legacy.quests.rankProgress",
+		{ label = rankLabel, current = math.floor(xpInto), total = math.floor(xpNext) },
+		string.format("%s · %d/%d XP", rankLabel, math.floor(xpInto), math.floor(xpNext))
+	)
 end
 
-local function ingredientsText(entry: any): string
+local function ingredientsText(entry: any, itemName: ((string?, string?) -> string)?): string
 	local parts: { string } = {}
 	if type(entry.ingredients) == "table" then
 		for _, ingredient in entry.ingredients do
 			local mark = if ingredient.ok == true then "✓" else "✗"
-			table.insert(
-				parts,
-				string.format(
-					"%s %s %d/%d",
-					mark,
-					tostring(ingredient.label or ingredient.id),
-					ingredient.have or 0,
-					ingredient.need or 0
-				)
-			)
+			local label = if itemName ~= nil
+				then itemName(ingredient.id, tostring(ingredient.label or ingredient.id))
+				else tostring(ingredient.label or ingredient.id)
+			table.insert(parts, string.format("%s %s %d/%d", mark, label, ingredient.have or 0, ingredient.need or 0))
 		end
 	end
 	return table.concat(parts, " · ")
 end
 
-function UpgradeScreen.new(audio: any?): Screen
+function UpgradeScreen.new(audio: any?, loc: any?): Screen
+	local function t(key: string, vars: { [string]: any }?, fallback: string): string
+		if loc ~= nil then
+			local ok, text = pcall(loc.t, loc, key, vars)
+			if ok and type(text) == "string" and text ~= key then
+				return text
+			end
+		end
+		return fallback
+	end
+	local function localize(text: string): string
+		if loc ~= nil then
+			local ok, localized = pcall(loc.localize, loc, text)
+			if ok and type(localized) == "string" then
+				return localized
+			end
+		end
+		return text
+	end
+	local function itemName(id: string?, fallback: string?): string
+		if loc ~= nil then
+			local ok, name = pcall(loc.itemName, loc, id, fallback)
+			if ok and type(name) == "string" and name ~= "" then
+				return name
+			end
+		end
+		return tostring(fallback or id or "")
+	end
 	local player = Players.LocalPlayer
 	if player == nil then
 		error("UpgradeScreen requires Players.LocalPlayer", 2)
@@ -176,7 +216,7 @@ function UpgradeScreen.new(audio: any?): Screen
 	toggleButton.BackgroundColor3 = INK
 	toggleButton.BorderSizePixel = 0
 	toggleButton.AutoButtonColor = true
-	toggleButton.Text = "Atelier"
+	toggleButton.Text = t("legacy.upgrade.toggle", nil, "Atelier")
 	toggleButton.TextColor3 = CREAM
 	toggleButton.Font = Enum.Font.GothamBold
 	toggleButton.TextSize = 18
@@ -199,15 +239,19 @@ function UpgradeScreen.new(audio: any?): Screen
 
 	local title =
 		newLabel("Title", panel, UDim2.fromOffset(24, 8), UDim2.new(1, -40, 0, 28), Enum.Font.GothamBold, 22, CORAL)
-	title.Text = "Atelier & Améliorations"
+	title.Text = t("legacy.upgrade.title", nil, "Atelier & Améliorations")
 
 	local rankLabel =
 		newLabel("Rank", panel, UDim2.fromOffset(24, 36), UDim2.new(1, -40, 0, 18), Enum.Font.GothamBold, 13, INK)
-	rankLabel.Text = "Rang 1 · 0/100 XP"
+	rankLabel.Text = t(
+		"legacy.quests.rankProgress",
+		{ label = t("legacy.quests.rank", { rank = 1 }, "Rang 1"), current = 0, total = 100 },
+		"Rang 1 · 0/100 XP"
+	)
 
 	local statusLabel =
 		newLabel("Status", panel, UDim2.fromOffset(24, 54), UDim2.new(1, -40, 0, 18), Enum.Font.Gotham, 12, MUTED)
-	statusLabel.Text = "À quai — fabrication disponible."
+	statusLabel.Text = t("legacy.upgrade.status.station", nil, "À quai — fabrication disponible.")
 
 	type TabButton = { id: string, button: TextButton }
 	local tabButtons: { [string]: TabButton } = {}
@@ -223,12 +267,12 @@ function UpgradeScreen.new(audio: any?): Screen
 	for index, tabId in TAB_IDS do
 		local button = Instance.new("TextButton")
 		button.Name = TAB_NAMES[tabId]
-		button.Position = UDim2.fromOffset(12 + (index - 1) * 88, 78)
-		button.Size = UDim2.fromOffset(84, 30)
+		button.Position = UDim2.fromOffset(12 + (index - 1) * 88, 74)
+		button.Size = UDim2.fromOffset(84, 34)
 		button.BackgroundColor3 = INK
 		button.BorderSizePixel = 0
 		button.AutoButtonColor = true
-		button.Text = TAB_LABELS[tabId]
+		button.Text = t("legacy.upgrade.tab." .. tabId, nil, TAB_LABELS[tabId])
 		button.TextColor3 = CREAM
 		button.Font = Enum.Font.GothamBold
 		button.TextSize = 11
@@ -306,7 +350,7 @@ function UpgradeScreen.new(audio: any?): Screen
 		craftButton.BackgroundColor3 = GOLD
 		craftButton.BorderSizePixel = 0
 		craftButton.AutoButtonColor = true
-		craftButton.Text = "Fabriquer"
+		craftButton.Text = t("legacy.upgrade.craft", nil, "Fabriquer")
 		craftButton.TextColor3 = INK
 		craftButton.Font = Enum.Font.GothamBold
 		craftButton.TextSize = 13
@@ -409,7 +453,7 @@ function UpgradeScreen.new(audio: any?): Screen
 		unlockButton.BackgroundColor3 = GOLD
 		unlockButton.BorderSizePixel = 0
 		unlockButton.AutoButtonColor = true
-		unlockButton.Text = "Débloquer"
+		unlockButton.Text = t("legacy.upgrade.unlock", nil, "Débloquer")
 		unlockButton.TextColor3 = INK
 		unlockButton.Font = Enum.Font.GothamBold
 		unlockButton.TextSize = 13
@@ -484,7 +528,7 @@ function UpgradeScreen.new(audio: any?): Screen
 		action.BackgroundColor3 = GOLD
 		action.BorderSizePixel = 0
 		action.AutoButtonColor = true
-		action.Text = "Planter"
+		action.Text = t("legacy.upgrade.plant", nil, "Planter")
 		action.TextColor3 = INK
 		action.Font = Enum.Font.GothamBold
 		action.TextSize = 13
@@ -526,12 +570,19 @@ function UpgradeScreen.new(audio: any?): Screen
 		end)
 	end
 
-	local prevSeed = newButton("PrevSeed", panel, UDim2.fromOffset(12, 456), UDim2.fromOffset(80, 40), "‹ Graine", 11)
+	local prevSeed = newButton(
+		"PrevSeed",
+		panel,
+		UDim2.fromOffset(12, 454),
+		UDim2.fromOffset(80, 44),
+		t("legacy.upgrade.prevSeed", nil, "‹ Graine"),
+		11
+	)
 	local seedLabel = newLabel(
 		"SeedLabel",
 		panel,
-		UDim2.fromOffset(96, 456),
-		UDim2.fromOffset(188, 40),
+		UDim2.fromOffset(96, 454),
+		UDim2.fromOffset(188, 44),
 		Enum.Font.GothamBold,
 		12,
 		INK
@@ -539,16 +590,28 @@ function UpgradeScreen.new(audio: any?): Screen
 	seedLabel.TextXAlignment = Enum.TextXAlignment.Center
 	seedLabel.TextYAlignment = Enum.TextYAlignment.Center
 	seedLabel.Text = "Aucune graine"
-	local nextSeed =
-		newButton("NextSeed", panel, UDim2.fromOffset(288, 456), UDim2.fromOffset(80, 40), "Graine ›", 11)
+	local nextSeed = newButton(
+		"NextSeed",
+		panel,
+		UDim2.fromOffset(288, 454),
+		UDim2.fromOffset(80, 44),
+		t("legacy.upgrade.nextSeed", nil, "Graine ›"),
+		11
+	)
 
-	local prevButton =
-		newButton("PrevPage", panel, UDim2.fromOffset(12, 456), UDim2.fromOffset(90, 40), "‹ Préc.", 13)
+	local prevButton = newButton(
+		"PrevPage",
+		panel,
+		UDim2.fromOffset(12, 454),
+		UDim2.fromOffset(90, 44),
+		t("legacy.quests.prev", nil, "‹ Préc."),
+		13
+	)
 	local pageLabel = newLabel(
 		"PageLabel",
 		panel,
-		UDim2.fromOffset(102, 456),
-		UDim2.fromOffset(176, 40),
+		UDim2.fromOffset(102, 454),
+		UDim2.fromOffset(176, 44),
 		Enum.Font.GothamBold,
 		13,
 		INK
@@ -556,14 +619,22 @@ function UpgradeScreen.new(audio: any?): Screen
 	pageLabel.TextXAlignment = Enum.TextXAlignment.Center
 	pageLabel.TextYAlignment = Enum.TextYAlignment.Center
 	pageLabel.Text = "Page 1/1"
-	local nextButton =
-		newButton("NextPage", panel, UDim2.fromOffset(278, 456), UDim2.fromOffset(90, 40), "Suiv. ›", 13)
+	local nextButton = newButton(
+		"NextPage",
+		panel,
+		UDim2.fromOffset(278, 454),
+		UDim2.fromOffset(90, 44),
+		t("legacy.quests.next", nil, "Suiv. ›"),
+		13
+	)
 
+	LegacyChrome.style(panel, title)
 	local connection: RBXScriptConnection? = nil
 	local inputConnection: RBXScriptConnection? = nil
 	local buttonConnection: RBXScriptConnection? = nil
 	local craftSyncConnection: RBXScriptConnection? = nil
 	local gardenSyncConnection: RBXScriptConnection? = nil
+	local locConnection: (() -> ())? = nil
 	local rawPayload: any = nil
 	local rawGarden: any = nil
 	local activeTab = "atelier"
@@ -606,6 +677,11 @@ function UpgradeScreen.new(audio: any?): Screen
 
 	local function renderGarden()
 		local garden = rawGarden
+		seedLabel.Text = t("legacy.upgrade.noSeed", nil, "Aucune graine")
+		prevSeed.Text = t("legacy.upgrade.prevSeed", nil, "‹ Graine")
+		nextSeed.Text = t("legacy.upgrade.nextSeed", nil, "Graine ›")
+		prevButton.Text = t("legacy.quests.prev", nil, "‹ Préc.")
+		nextButton.Text = t("legacy.quests.next", nil, "Suiv. ›")
 		local seeds = if type(garden) == "table" and type(garden.seeds) == "table" then garden.seeds else {}
 		if #seeds == 0 then
 			seedIndex = 1
@@ -614,19 +690,23 @@ function UpgradeScreen.new(audio: any?): Screen
 		end
 		local selected = seeds[seedIndex]
 		if selected ~= nil then
-			seedLabel.Text =
-				string.format("%s ×%d", tostring(selected.name or selected.id), tonumber(selected.count) or 0)
+			local seedName = itemName(selected.id, tostring(selected.name or selected.id))
+			seedLabel.Text = string.format("%s ×%d", seedName, tonumber(selected.count) or 0)
 		else
-			seedLabel.Text = "Aucune graine"
+			seedLabel.Text = t("legacy.upgrade.noSeed", nil, "Aucune graine")
 		end
 		prevSeed.Visible = #seeds > 1
 		nextSeed.Visible = #seeds > 1
 		local atStation = type(garden) == "table" and garden.atStation == true
 		local statusPrefix = if atStation
-			then "Jardin — à quai : plantez ou récoltez."
-			else "Jardin — en voyage : récolte à quai uniquement."
+			then t("legacy.upgrade.status.gardenStation", nil, "Jardin — à quai : plantez ou récoltez.")
+			else t(
+				"legacy.upgrade.status.gardenTravel",
+				nil,
+				"Jardin — en voyage : récolte à quai uniquement."
+			)
 		if type(garden) == "table" and garden.hasWagon ~= true then
-			statusPrefix = "Aucun Wagon Jardin (voir l'onglet Atelier)."
+			statusPrefix = t("legacy.upgrade.status.noGarden", nil, "Aucun Wagon Jardin (voir l'onglet Atelier).")
 		end
 		statusLabel.Text = statusPrefix
 		local plots = if type(garden) == "table" and type(garden.plots) == "table" then garden.plots else {}
@@ -634,8 +714,12 @@ function UpgradeScreen.new(audio: any?): Screen
 			local plot = plots[index]
 			row.frame.Visible = true
 			if type(plot) ~= "table" then
-				row.label.Text = string.format("Parcelle %d — verrouillée", index)
-				row.button.Text = "Verrouillée"
+				row.label.Text = t(
+					"legacy.upgrade.plotLocked",
+					{ index = index },
+					string.format("Parcelle %d — verrouillée", index)
+				)
+				row.button.Text = t("legacy.upgrade.locked", nil, "Verrouillée")
 				row.button.BackgroundColor3 = OFF
 				row.status = "locked"
 				row.canPlant = false
@@ -644,18 +728,46 @@ function UpgradeScreen.new(audio: any?): Screen
 				row.status = tostring(plot.status or "locked")
 				row.canPlant = plot.canPlant == true
 				row.canHarvest = plot.canHarvest == true
-				row.label.Text = tostring(plot.label or string.format("Parcelle %d", index))
-				if plot.status == "ready" then
-					row.button.Text = if row.canHarvest then "Récolter" else "À quai"
+				local plotSeed = itemName(plot.seedId, tostring(plot.seedName or ""))
+				if row.status == "locked" then
+					row.label.Text = t(
+						"legacy.upgrade.plotLocked",
+						{ index = index },
+						string.format("Parcelle %d — verrouillée", index)
+					)
+				elseif row.status == "empty" then
+					row.label.Text =
+						t("legacy.upgrade.plotEmpty", { index = index }, string.format("Parcelle %d — vide", index))
+				elseif row.status == "ready" then
+					row.label.Text = t(
+						"legacy.upgrade.plotReady",
+						{ seed = plotSeed },
+						tostring(plot.label or string.format("%s — prête à récolter", plotSeed))
+					)
+				elseif row.status == "growing" then
+					row.label.Text = t(
+						"legacy.upgrade.plotGrowing",
+						{ seed = plotSeed },
+						tostring(plot.label or string.format("%s — pousse (expédition suivante)", plotSeed))
+					)
+				else
+					row.label.Text = t("legacy.upgrade.plot", { index = index }, string.format("Parcelle %d", index))
+				end
+				if row.status == "ready" then
+					row.button.Text = if row.canHarvest
+						then t("legacy.upgrade.harvest", nil, "Récolter")
+						else t("legacy.upgrade.atStation", nil, "À quai")
 					row.button.BackgroundColor3 = if row.canHarvest then GOLD else OFF
-				elseif plot.status == "empty" then
-					row.button.Text = if selected ~= nil then "Planter" else "Vide"
+				elseif row.status == "empty" then
+					row.button.Text = if selected ~= nil
+						then t("legacy.upgrade.plant", nil, "Planter")
+						else t("legacy.upgrade.empty", nil, "Vide")
 					row.button.BackgroundColor3 = if row.canPlant and selected ~= nil then GOLD else OFF
-				elseif plot.status == "growing" then
-					row.button.Text = "En pousse"
+				elseif row.status == "growing" then
+					row.button.Text = t("legacy.upgrade.growing", nil, "En pousse")
 					row.button.BackgroundColor3 = OFF
 				else
-					row.button.Text = "Verrouillée"
+					row.button.Text = t("legacy.upgrade.locked", nil, "Verrouillée")
 					row.button.BackgroundColor3 = OFF
 				end
 			end
@@ -669,13 +781,21 @@ function UpgradeScreen.new(audio: any?): Screen
 		prevButton.Visible = true
 		nextButton.Visible = true
 		pageLabel.Visible = true
-		pageLabel.Text = string.format("Page %d/%d", page, pages)
+		prevButton.Text = t("legacy.quests.prev", nil, "‹ Préc.")
+		nextButton.Text = t("legacy.quests.next", nil, "Suiv. ›")
+		pageLabel.Text = t("common.page", { current = page, total = pages }, string.format("Page %d/%d", page, pages))
 		local busy = type(rawPayload) == "table" and rawPayload.busy == true
 		local pendingRecipe = if busy and type(rawPayload.pending) == "table" then rawPayload.pending.recipeId else nil
 		local atStation = type(rawPayload) ~= "table" or rawPayload.stationOpen ~= false
 		statusLabel.Text = if atStation
-			then (if busy then "Fabrication en cours…" else "À quai — fabrication disponible.")
-			else "En voyage — fabrication et déblocages à quai uniquement."
+			then (if busy
+				then t("legacy.upgrade.crafting", nil, "Fabrication en cours…")
+				else t("legacy.upgrade.status.station", nil, "À quai — fabrication disponible."))
+			else t(
+				"legacy.upgrade.status.travel",
+				nil,
+				"En voyage — fabrication et déblocages à quai uniquement."
+			)
 		for index, row in recipeRows do
 			local entry = list[(page - 1) * ROW_COUNT + index]
 			if entry == nil then
@@ -684,27 +804,31 @@ function UpgradeScreen.new(audio: any?): Screen
 				row.canCraft = false
 			else
 				row.frame.Visible = true
-				row.recipeId = tostring(entry.id)
+				local entryId = tostring(entry.id)
+				row.recipeId = entryId
 				local isPending = pendingRecipe == entry.id
 				row.canCraft = entry.ok == true and not busy
-				row.name.Text = tostring(entry.name or entry.id)
-				row.desc.Text = tostring(entry.description or "")
-				row.ingredients.Text = ingredientsText(entry)
+				row.name.Text = t("recipe." .. entryId .. ".name", nil, tostring(entry.name or entry.id))
+				row.desc.Text = t("recipe." .. entryId .. ".desc", nil, tostring(entry.description or ""))
+				row.ingredients.Text = ingredientsText(entry, itemName)
 				if isPending then
-					row.status.Text = "Fabrication en cours (3 s)…"
+					row.status.Text = t("legacy.upgrade.craftingNow", nil, "Fabrication en cours (3 s)…")
 				elseif entry.owned == true then
-					row.status.Text = "Déjà possédé"
+					row.status.Text = t("legacy.upgrade.owned", nil, "Déjà possédé")
 				elseif entry.ok == true then
-					row.status.Text = tostring(entry.requiresText or "")
+					row.status.Text = localize(tostring(entry.requiresText or ""))
 				else
-					row.status.Text = tostring(entry.reasonText or "Indisponible")
+					local reasonKey = "legacy.upgrade.reason." .. tostring(entry.reason or "unavailable")
+					row.status.Text = t(reasonKey, nil, tostring(entry.reasonText or "Indisponible"))
 				end
 				row.status.TextColor3 = if entry.ok == true then GAIN else CORAL
+				local upgradeCategory = tostring(entry.category or "") == "upgrade"
 				row.button.Text = if isPending
-					then "En cours…"
-					elseif entry.owned == true then "Possédé"
-					elseif busy then "Occupé"
-					else tostring(entry.buttonText or "Fabriquer")
+					then t("legacy.upgrade.inProgress", nil, "En cours…")
+					elseif entry.owned == true then t("legacy.upgrade.ownedShort", nil, "Possédé")
+					elseif busy then t("legacy.upgrade.busy", nil, "Occupé")
+					elseif upgradeCategory then t("legacy.upgrade.upgradeAction", nil, "Améliorer")
+					else t("legacy.upgrade.craft", nil, "Fabriquer")
 				row.button.BackgroundColor3 = if row.canCraft then GOLD else OFF
 			end
 		end
@@ -717,8 +841,12 @@ function UpgradeScreen.new(audio: any?): Screen
 		pageLabel.Visible = false
 		local atStation = type(rawPayload) ~= "table" or rawPayload.stationOpen ~= false
 		statusLabel.Text = if atStation
-			then "Voyages — Noyau conservé, Billet consommé au déblocage."
-			else "En voyage — déblocages à quai uniquement."
+			then t(
+				"legacy.upgrade.status.voyagesStation",
+				nil,
+				"Voyages — Noyau conservé, Billet consommé au déblocage."
+			)
+			else t("legacy.upgrade.status.voyagesTravel", nil, "En voyage — déblocages à quai uniquement.")
 		for index, row in voyageRows do
 			local entry = list[index]
 			if entry == nil then
@@ -727,37 +855,64 @@ function UpgradeScreen.new(audio: any?): Screen
 				row.canUnlock = false
 			else
 				row.frame.Visible = true
-				row.biomeId = tostring(entry.id)
+				local biomeId = tostring(entry.id)
+				row.biomeId = biomeId
 				row.canUnlock = entry.canUnlock == true
 					and not (type(rawPayload) == "table" and rawPayload.stationOpen == false)
-				row.name.Text = tostring(entry.name or entry.id)
-				row.core.Text = string.format(
-					"%s %s %s",
-					tostring(entry.coreName or entry.coreId),
-					if entry.coreOwned == true then "✓" else "✗",
-					if entry.coreOwned == true then "(possédé)" else "(requis)"
-				)
-				row.ticket.Text = string.format(
-					"%s %s %s",
-					tostring(entry.ticketName or entry.ticketId),
-					if entry.ticketOwned == true then "✓" else "✗",
-					if entry.ticketOwned == true then "(prêt)" else "(à fabriquer)"
-				)
-				row.status.Text = tostring(entry.reasonText or "")
+				row.name.Text = t("biome." .. biomeId, nil, tostring(entry.name or entry.id))
+				local coreName = itemName(entry.coreId, tostring(entry.coreName or entry.coreId))
+				local coreTag = if entry.coreOwned == true
+					then t("legacy.upgrade.ownedTag", nil, "(possédé)")
+					else t("legacy.upgrade.requiredTag", nil, "(requis)")
+				row.core.Text =
+					string.format("%s %s %s", coreName, if entry.coreOwned == true then "✓" else "✗", coreTag)
+				local ticketName = itemName(entry.ticketId, tostring(entry.ticketName or entry.ticketId))
+				local ticketTag = if entry.ticketOwned == true
+					then t("legacy.upgrade.readyTag", nil, "(prêt)")
+					else t("legacy.upgrade.toCraftTag", nil, "(à fabriquer)")
+				row.ticket.Text =
+					string.format("%s %s %s", ticketName, if entry.ticketOwned == true then "✓" else "✗", ticketTag)
+				if entry.unlocked == true then
+					row.status.Text = t("legacy.upgrade.unlocked", nil, "Débloqué")
+				elseif entry.canUnlock == true then
+					row.status.Text = t("legacy.upgrade.readyToUnlock", nil, "Prêt à débloquer")
+				else
+					local reasonKey = "legacy.upgrade.reason." .. tostring(entry.reason or "unavailable")
+					row.status.Text = t(reasonKey, nil, tostring(entry.reasonText or ""))
+				end
 				row.status.TextColor3 = if entry.unlocked == true then GAIN else CORAL
-				row.button.Text = tostring(entry.buttonText or "Débloquer")
+				row.button.Text = if entry.unlocked == true
+					then t("legacy.upgrade.unlocked", nil, "Débloqué")
+					else t("legacy.upgrade.unlock", nil, "Débloquer")
 				row.button.BackgroundColor3 = if row.canUnlock then GOLD else OFF
 			end
 		end
 	end
 
 	refresh = function()
+		toggleButton.Text = t("legacy.upgrade.toggle", nil, "Atelier")
+		title.Text = t("legacy.upgrade.title", nil, "Atelier & Améliorations")
 		if type(rawPayload) == "table" then
-			rankLabel.Text = statBar(rawPayload.progression, "Rang 1")
+			rankLabel.Text = statBar(
+				rawPayload.progression,
+				t("legacy.quests.rankProgress", {
+					label = t("legacy.quests.rank", { rank = 1 }, "Rang 1"),
+					current = 0,
+					total = 100,
+				}, "Rang 1 · 0/100 XP"),
+				t
+			)
+		else
+			rankLabel.Text = t(
+				"legacy.quests.rankProgress",
+				{ label = t("legacy.quests.rank", { rank = 1 }, "Rang 1"), current = 0, total = 100 },
+				"Rang 1 · 0/100 XP"
+			)
 		end
 		for _, tabId in TAB_IDS do
 			local info = tabButtons[tabId]
 			if info ~= nil then
+				info.button.Text = t("legacy.upgrade.tab." .. tabId, nil, TAB_LABELS[tabId])
 				info.button.BackgroundColor3 = if tabId == activeTab then CORAL else INK
 				info.button.TextColor3 = CREAM
 			end
@@ -804,7 +959,7 @@ function UpgradeScreen.new(audio: any?): Screen
 	end
 
 	local function setOpen(open: boolean)
-		panel.Visible = open == true
+		LegacyChrome.setOpen(panel, open)
 		if panel.Visible then
 			if audio ~= nil then
 				audio:playCue("ui_open")
@@ -899,6 +1054,11 @@ function UpgradeScreen.new(audio: any?): Screen
 			end
 			refresh()
 			buttonConnection = toggleButton.Activated:Connect(toggle)
+			if loc ~= nil then
+				locConnection = loc:onChange(function()
+					refresh()
+				end)
+			end
 			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
 			if remotes ~= nil then
 				local craftSync = remotes:FindFirstChild("CraftSync")
@@ -949,6 +1109,10 @@ function UpgradeScreen.new(audio: any?): Screen
 			if gardenSyncConnection ~= nil then
 				gardenSyncConnection:Disconnect()
 				gardenSyncConnection = nil
+			end
+			if locConnection ~= nil then
+				locConnection()
+				locConnection = nil
 			end
 			for _, extra in extraConnections do
 				extra:Disconnect()
