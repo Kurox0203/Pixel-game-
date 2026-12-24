@@ -294,6 +294,11 @@ CreatureService.init = function(context)
 			notify(player, "Le convoi n'est pas encore arrivé sur l'île.", "info")
 			return
 		end
+		local expedition: any = context.expedition
+		if expedition ~= nil and not expedition:isMember(player) then
+			notify(player, "Tu ne fais pas partie de ce convoi.", "warn")
+			return
+		end
 		if not slot.active or slot.state == "party" then
 			return
 		end
@@ -359,6 +364,11 @@ CreatureService.init = function(context)
 	local function onTameTriggered(slot: Slot, player: Player)
 		if not isExploring() then
 			notify(player, "Le convoi n'est pas encore arrivé sur l'île.", "info")
+			return
+		end
+		local expedition: any = context.expedition
+		if expedition ~= nil and not expedition:isMember(player) then
+			notify(player, "Tu ne fais pas partie de ce convoi.", "warn")
 			return
 		end
 		if not slot.active or slot.state == "party" then
@@ -457,6 +467,10 @@ CreatureService.init = function(context)
 			if chroma then
 				quest.onChromaTamed(player)
 			end
+		end
+		local boarding: any = context.boarding
+		if boarding ~= nil then
+			boarding:count("tames")
 		end
 		logger.info("Echo tamed", {
 			player = player.Name,

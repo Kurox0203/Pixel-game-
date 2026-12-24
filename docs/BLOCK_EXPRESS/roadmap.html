@@ -337,7 +337,7 @@
 // son "done" à true, puis mettre à jour ROADMAP.updated.
 // ---------------------------------------------------------------------------
 const ROADMAP = {
-	updated: "2026-12-23",
+	updated: "2026-12-24",
 	shelves: [
 		{
 			id: "now",
@@ -605,15 +605,18 @@ const ROADMAP = {
 					color: "#b3574a",
 					objective: "Convoi à 8 joueurs et interactions sociales.",
 					tasks: [
-						{ label: "Tableau des départs, embarquement, droits chef/passagers, bonus de convoi, compteurs coopératifs", done: false },
-						{ label: "Émotes, coups de cœur, invitations, gestion des déconnexions, quais de la gare", done: false },
-						{ label: "RemoteGuard final ; BoardingService, ExpeditionService complet, SocialService, EmoteController, EmotePlayed", done: false },
-						{ label: "Tests : 2, 4 et 8 clients ; départ du chef à chaque phase ; passager qui part ; arrivée en cours d'expédition ; isolation des profils ; spam ; latence simulée", done: false }
+						{ label: "Tableau des départs, embarquement, droits chef/passagers, bonus de convoi, compteurs coopératifs", done: true },
+						{ label: "Émotes, coups de cœur, invitations, gestion des déconnexions, quais de la gare", done: true },
+						{ label: "RemoteGuard final ; BoardingService, ExpeditionService complet, SocialService, EmoteController, EmotePlayed", done: true },
+						{ label: "Tests : 2, 4 et 8 clients ; départ du chef à chaque phase ; passager qui part ; arrivée en cours d'expédition ; isolation des profils ; spam ; latence simulée", done: true }
 					],
 					info: [
 						["Durée", "2–3 semaines"],
-						["Objets", "8 quais, fanions, panneaux, bulles d'émote"],
-						["Scripts", "BoardingService, ExpeditionService complet, SocialService, EmoteController, EmotePlayed, RemoteGuard final"],
+						["Objets", "8 quais (fanions, panneaux, lampadaires, bancs), prompt Rejoindre le convoi, bulles d'émote, boutons Cœur exposition / Inviter des amis"],
+						["Scripts", "ConvoyRules, SocialRules, BoardingService, ExpeditionService complet, SocialService, EmoteController, EmotePlayed, RemoteGuard final"],
+						["Convoi", "30 s d'embarquement (ou départ immédiat), openToAll true par défaut ou ConvoyJoin, bonus +5 % par passager plafonné +25 %, compteurs CoopHarvests/Chests/Secrets/Tames/Hearts, urgence 8 s si le chef part (annulation en Boarding, retour en Travel/Exploring), retour continué si le chef part en Returning, arrivée en cours d'expédition gardée à la gare"],
+						["Social & sécurité", "4 émotes relayées à ≤ 60 studs (Saluer/Cœur/Danser/Rire, cooldown 1 s), 1 coup de cœur par joueur/train/jour UTC sur Wagon Exposition (compteur cosmétique heartsReceived), InviteRequest via SocialService:PromptGameInvite, RemoteGuard 8 appels/s/événement/joueur + limites de payload + nettoyage PlayerRemoving"],
+						["Tests phase 7", "182 tests unitaires (34 suites) dont ConvoyRules et SocialRules ; 74 tests headless (22 suites) dont Multiplayer, Social, RemoteGuard et EmoteClient ; run-save 31, mock 9 ; pas de test Studio/visuel"],
 						["Dépendances", "Phases 2, 3, 5 et 6"]
 					],
 					goal: "2 à 8 joueurs terminent une expédition ensemble sans erreur ; le départ du chef est géré ; les gains des passagers sont conservés ; toutes les interactions marchent sur les 3 entrées."
@@ -715,24 +718,28 @@ const ROADMAP = {
 
 // Mini rapport du dernier tour de développement (affiché en tête de page).
 const REPORT = {
-	date: "2026-12-23",
-	title: "23/12/2026 · Phase 6 : crafting, progression, 12 quêtes, jardin, quotidien et écran Bestiaire",
+	date: "2026-12-24",
+	title: "24/12/2026 · Phase 7 : multijoueur, convoi 8 joueurs, social, quais et RemoteGuard final",
 	done: [
-		"Phase 6 règles et serveur : RecipeDefs (20 recettes Atelier + 14 améliorations), CraftRules/UnlockRules/ProgressionRules purs, ProgressionService (XP unique, courbe 80+20×N, rang 30, Prismes, titres, emplacements déco), CraftingService (CraftRequest/UnlockRequest/CraftSync/CraftRefresh, instantané ou 3 s, verrou occupé, receipts idempotents, atelier à quai, Noyaux conservés, billets consommés), GardenService (GardenRequest/Plant/Harvest/Sync, 4/5/6 parcelles, mûre après l'expédition suivante, +6 ressource + 2 graines), DailyRewardService (DailyRequest/Claim/Sync, horloge injectable) ; QuestService réécrit (12 quêtes de ligne, 5 secondaires, 3 quotidiennes par jour UTC, 3 onglets, hooks complets, réconciliation) ; hooks + XP dans HarvestService, SecretService, EventService, CreatureService, ExpeditionService, IslandBuilder ; ProfileTemplate et init.server complétés.",
-		"DailyRules conforme au GDD § 6.9 : D1 10 Prismes + 5 Appâts de Sylve, D2 15 Prismes, D3 2 Graines + 3 Appâts, D4 20 Prismes + 1 Appât Royal, D5 15 Prismes + 10 Fibre de Mousse + 10 Bois de Sylve, D6 25 Prismes + 3 Appâts Royaux, D7 40 Prismes + Casquette de chef de gare (cosmétiques/consommables uniquement, jamais de puissance) ; clé UTC, série conservée 36 h puis reset.",
-		"Écran Bestiaire dédié : BestiaryViewModel pur (10 espèces, états Inconnu/Découvert/Apprivoisé/Chroma, compteurs biome, complétion) + BestiaryScreen (bouton 132 × 46 à 436, 2 pages de 5, fiches ???, BestiaryRequest/BestiarySync, touche B) ; tâche ajoutée et cochée en phase 5.",
-		"UI : UpgradeScreen (bouton 132 × 46 à 296, onglets Atelier/Améliorations/Voyages/Jardin, pagination 4 cartes, sélecteur de graines, CraftSync/GardenSync, touche U) ; QuestScreen étendu (3 onglets, pagination 5, en-tête rang, overlay Cadeau avec grille 7 jours et bouton Réclamer) ; init.client démarre les trois écrans.",
-		"Tests : 174 tests unitaires (32 suites) dont ProgressionSimulation (compte neuf → T5, 5 biomes, 12 quêtes, 3 900 XP) ; 53 tests headless (18 suites) dont Crafting, Garden, Daily, DailyClient, UpgradeClient, BestiaryClient, QuestClient ; run-save 31, mock 9 ; stylua, selene (0 erreur, 0 avertissement), luau-lsp (0 erreur), rojo build place + test-place, verify-project, audit-assets, node --check sur le script de la roadmap ; doc PHASE6_PROGRESSION.md."
+		"Phase 7 règles pures : ConvoyRules (8 membres max, bonus +5 % par passager plafonné +25 %, total additif avec le rendement du train, embarquement 30 s, urgence 8 s, options openToAll/immediate, ETA) et SocialRules (4 émotes à 60 studs, cooldown 1 s, clé UTC, quota de cœur par joueur/train/jour, compteur cosmétique heartsReceived).",
+		"BoardingService : tableau des départs avec prompt Rejoindre le convoi, embarquement 30 s ou immédiat, openToAll ou ConvoyJoin, roster ordonné et places dans les wagons, droits chef/passagers (canModifyTrain, retour réservé au chef), bonus de convoi, compteurs coopératifs CoopHarvests/Chests/Secrets/Tames/Hearts, ETA de retour, arrivée en cours d'expédition gardée à la gare avec notification et prompt « Convoi en voyage », déconnexions (passager retiré + bonus recalculé, urgence 8 s si le chef part en Boarding/Travel/Exploring, retour continué en Returning, retour immédiat si plus aucun membre).",
+		"ExpeditionService complété : hooks Boarding, téléportation/filet de sécurité limités aux membres, rebuild du train du chef, statistiques d'expédition des participants, quêtes d'embarquement/fin d'expédition des participants ; HarvestService (bonus de convoi, appartenance, compteurs coop), SecretService/CreatureService (appartenance + compteurs), EventService (récompenses limitées aux membres), GardenService (passagers en lecture seule hors gare), ProfileTemplate (social) et init.server/init.client mis à jour.",
+		"SocialService : EmotePlay → EmotePlayed (≤ 60 studs, cooldown, payload complet), HeartExposition (Wagon Exposition requis, chef seul cible, pas d'auto-cœur, membre requis, 1/jour/train UTC, notification du chef avec total, CoopHearts), InviteRequest via SocialService:PromptGameInvite ; EmoteController client (bouton Émotes 104 × 46, roue 4 émotes, Cœur exposition, Inviter des amis, bulle auto-masquée, raccourcis G/D-pad protégés).",
+		"RemoteGuard final : 8 appels/s/événement/joueur, 6 args max, chaînes ≤ 200, tables ≤ 16 clés et profondeur 2, nombres finis, types scalaires/table, handler en pcall, nettoyage sur PlayerRemoving, notifications de refus anti-spam (même message) laissant passer les changements d'état distincts.",
+		"Gare : 8 quais (Quay, Quay_2…Quay_8) avec fanions, panneaux de numéro, lampadaires et bancs ; prompt Rejoindre le convoi sur le tableau des départs.",
+		"Tests : 182 tests unitaires (34 suites) dont ConvoyRules, SocialRules et ProfileTemplate social ; 74 tests headless (22 suites) dont Multiplayer (2/4/8 joueurs, rendements 11/12/13, isolation profils/coffres, chef qui part en Boarding/Travel/Exploring/Returning, passager qui part en Boarding et Exploring avec gains rechargés, dernier membre, arrivée en cours d'expédition, latence simulée), Social, RemoteGuard (payloads, spam, erreurs) et EmoteClient (UI, remotes, bulle) ; suites existantes adaptées (30 s, bonus +5 %, quêtes plafonnées).",
+		"Vérifications : stylua --check, selene (0 erreur, 0 avertissement), sourcemap + luau-lsp (0 erreur), run-unit, run-save, run-mock, run-headless, rojo build place + test-place, verify-project, audit-assets, node --check sur le script de la roadmap ; doc PHASE7_MULTIPLAYER.md."
 	],
 	failed: [
-		"Aucune tâche échouée dans ce tour. Le vérificateur garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
-		"Pas de PC : aucun test Roblox Studio (rendu des écrans Atelier/Quêtes/Bestiaire, tactile/gamepad, plusieurs clients réels, DataStore réel).",
-		"Non coché volontairement : « Rythme validé par 5 testeurs » (aucun testeur réel disponible) ; reste antérieur : upload des 21 WAV, « 45 icônes, logo, carte illustrée », « Tests phase 3 » (testeurs réels < 4 min, mesure i/s mobile)."
+		"Aucune tâche de la phase 7 échouée. Le vérificateur garde 2 erreurs préexistantes liées à .env.local (fichier local, non touché) ; la CI n'est pas concernée.",
+		"Pas de PC : aucun test Roblox Studio/visuel, tactile, gamepad ou multi-clients réel ; l'UI EmoteController n'a pas pu être vue à l'écran et les raccourcis G/D-pad ne sont pas exerçables sous FakeRoblox.",
+		"Biomes 2 à 5 non traités dans ce lot : le chantier « Biomes 2 à 5 et 15 Échos » (4 plans d'île, 4 kits, 15 Échos, 4 secrets, 4 événements, éléments interactifs, validate-content) reste trop volumineux pour ce tour et hors du périmètre jouable actuel ; le tableau des départs n'accepte que la Forêt."
 	],
 	left: [
 		"Bloqué sans PC : upload audio réel, import Studio du coffre, test Studio de la phase 1, tests réels multi-clients/visuel/DataStore, testeurs réels < 4 min, mesure i/s mobile, tests tactiles/gamepad réels, rythme validé par 5 testeurs.",
-		"Biomes 2–5 absents du monde (chantier parallèle « Biomes 2 à 5 et 15 Échos ») : les 4 déblocages, billets, Noyaux, recettes et le trajet T0 → T5 sont validés en règles/simulation mais pas encore jouables en expédition réelle ; spawns Désert, pose manuelle d'appât au sol, assignation Exposition automatique et figurines des autres biomes restent à faire.",
-		"Phases suivantes : phase 7 (multijoueur complet : tableau des départs, droits chef/passagers, bonus de convoi, émotes, invitations, déconnexions), phase 8 (11 écrans finaux, 45 icônes/logo/carte, spatialisation et mixage audio, accessibilité, FR/EN), phases 9 et 10 (optimisation, publication)."
+		"Biomes 2–5 absents du monde (chantier parallèle « Biomes 2 à 5 et 15 Échos ») : les 4 déblocages, billets, Noyaux, recettes, bestiaire et le trajet T0 → T5 sont validés en règles/simulation mais pas encore jouables en expédition réelle ; plans d'île, kits, 15 Échos, secrets/événements/coffres/ambiances/sons et éléments interactifs (cristaux résonants, socles de givre, cloches, girouettes, vannes) restent à faire.",
+		"Phase 7 : CraftingService reste limité au quai pour tous (Atelier du convoi en expédition non ouvert) ; limites de passes de studio à vérifier sur PC.",
+		"Phases suivantes : phase 8 (11 écrans finaux, 45 icônes/logo/carte, spatialisation et mixage audio, accessibilité, FR/EN), phase 9 (optimisation, endurance, validate-content, audit d'exploits) et phase 10 (publication)."
 	]
 };
 // ---------------------------------------------------------------------------

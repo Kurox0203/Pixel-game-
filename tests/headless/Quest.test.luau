@@ -21,7 +21,7 @@ local function depart(harness, players)
 end
 
 local function reachIsland(harness)
-	harness:advanceUntilPhase("Travel", 10)
+	harness:advanceUntilPhase("Travel", 35)
 	harness:advanceUntilPhase("Exploring", 20)
 end
 
@@ -83,7 +83,7 @@ return function(t)
 
 		-- Quest 1: completing happens when boarding the train.
 		depart(h, { alice, bob })
-		h:advanceUntilPhase("Travel", 10)
+		h:advanceUntilPhase("Travel", 35)
 		t:equal(stateOf(h, alice, "foret_1_bienvenue"), "complete")
 		t:equal(stateOf(h, bob, "foret_1_bienvenue"), "complete", "all boarded players complete quest 1")
 		t:equal(stateOf(h, alice, "foret_2_premiere_recolte"), "locked")
@@ -116,7 +116,7 @@ return function(t)
 		t:equal(profileOf(h, bob).items.baits.AppatDeSylve, 3)
 		t:equal(profileOf(h, alice).quests.xp, 50, "Bob's claim does not touch Alice")
 
-		-- Quest 2: only Bois de Sylve counts (10 units = 1 hit at T0).
+		-- Quest 2: only Bois de Sylve counts (1 hit at T0 with the 2-player convoy = 11 units, capped at 10).
 		reachIsland(h)
 		mine(h, alice, "Node_Sporange")
 		t:equal(profileOf(h, alice).quests.line.foret_2_premiere_recolte.progress, 0)
@@ -124,13 +124,13 @@ return function(t)
 		h:wait(0.25)
 		mine(h, alice, "Node_BoisDeSylve")
 		profile = profileOf(h, alice)
-		t:equal(profile.quests.line.foret_2_premiere_recolte.progress, 10)
+		t:equal(profile.quests.line.foret_2_premiere_recolte.progress, 10, "quest progress capped at its 10-unit goal")
 		t:equal(profile.quests.line.foret_2_premiere_recolte.state, "complete")
-		t:equal(profile.resources.BoisDeSylve, 10)
+		t:equal(profile.resources.BoisDeSylve, 11)
 
 		-- Fill the cargo to the cap before claiming: quest rewards do not use the cargo capacity.
 		h.context.trainRuntime:updateProfile(keyA, function(data)
-			data.resources.Sporange = 140
+			data.resources.Sporange = 139
 		end)
 		profile = profileOf(h, alice)
 		t:equal(cargoTotal(profile), 150)
@@ -207,7 +207,7 @@ return function(t)
 		local h = Harness.new({ players = { "Alice" } })
 		local alice = h.players[1]
 		depart(h, { alice })
-		h:advanceUntilPhase("Travel", 10)
+		h:advanceUntilPhase("Travel", 35)
 		t:isTrue(claim(h, alice, "foret_1_bienvenue"))
 		reachIsland(h)
 		mine(h, alice, "Node_BoisDeSylve")
@@ -225,7 +225,7 @@ return function(t)
 		h:advanceUntilPhase("Station", 20)
 		h:advance(0.3)
 		depart(h, { alice })
-		h:advanceUntilPhase("Travel", 10)
+		h:advanceUntilPhase("Travel", 35)
 		local profile = profileOf(h, alice)
 		t:equal(profile.quests.xp, 190, "quest XP 150 + 40 expedition XP")
 		t:equal(profile.quests.line.foret_1_bienvenue.state, "claimed")

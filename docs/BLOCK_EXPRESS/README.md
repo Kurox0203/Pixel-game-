@@ -4,25 +4,17 @@ BLOCK EXPRESS est un jeu Roblox multijoueur cosy dans un univers entièrement vo
 possède un train personnalisable qui voyage entre cinq mondes, explore des îles, récolte des
 ressources, apprivoise des créatures (« Échos »), construit des wagons et améliore sa locomotive.
 
-**Statut (23/12/2026)** : conception terminée, documentée et versionnée. **Phase 1 codée** : le
-prototype jouable gare → trajet → île → récolte → retour existe en cubes colorés unis (voir
-[PHASE_1_PROTOTYPE.md](PHASE_1_PROTOTYPE.md)) ; sa logique serveur est vérifiée par le test
-headless Lune (`lune run tests/run-headless.luau`, 17 tests) ; il reste à le tester dans Roblox
-Studio (boucle visuelle et test « 2 clients dans le train »). Côté assets : le coffre est produit
-par GeoMeshy et le manifeste `assets/assets-budget.json` est contrôlé en CI par
-`scripts/audit-assets.luau` (budgets de triangles, MeshParts et teintes de l'annexe). **Phase 2
-terminée pour ce qui est faisable sans PC** : sauvegarde v1 des profils (ProfileTemplate,
-Migrations, ProfileStoreAdapter, TrainService ; 23 tests unitaires + scénario
-`tests/run-save.luau` ; voir [SAVE_V1.md](SAVE_V1.md)), assemblage du train depuis le profil
-(TrainRules, TrainAssembler ; paliers, couleurs, chargement, jusqu'à 7 véhicules ; voir
-[TRAIN_ASSEMBLY.md](TRAIN_ASSEMBLY.md)), modèles procéduraux de la locomotive et des voitures
-Maison/Atelier/Stockage, quai de la gare ([STATION_QUAY.md](STATION_QUAY.md)), TrainScreen v0,
-CarEffects et TrainRideController 7 véhicules ([TRAIN_CLIENT.md](TRAIN_CLIENT.md)), tests
-multi-joueurs simulés (8 joueurs, déconnexion du chef, marche dans les 6 voitures). Restent hors
-périmètre sans PC : test Studio réel, audio, actions de TrainScreen, statistiques branchées sur
-la récolte/soute/trajet, modèles Laboratoire/Jardin/Exposition. Les phases suivantes (Échos,
-crafting) ne sont pas commencées. Les assets sont détaillés en couleurs (4 teintes par voxel)
-tout en restant dans les budgets de polygones.
+**Statut (24/12/2026)** : conception terminée, documentée et versionnée. **Phases 1 à 7 codées et
+vérifiées automatiquement** dans la limite « sans PC » : prototype jouable, sauvegarde v1,
+assemblage du train, île Forêt (secret, événement, quêtes), Échos et Laboratoire, crafting,
+progression, 12 quêtes, jardin, quotidien, Bestiaire, puis **phase 7 multijoueur** (tableau des
+départs, convoi 8 joueurs, bonus de convoi, droits chef/passagers, émotes, coups de cœur,
+invitations, déconnexions, 8 quais, `RemoteGuard` final ; voir
+[PHASE7_MULTIPLAYER.md](PHASE7_MULTIPLAYER.md)). Les **biomes 2–5** restent des données
+(déblocages, recettes, bestiaire, simulation T0 → T5) sans île jouable ni expédition réelle.
+Restent hors périmètre sans PC : tests Roblox Studio/visuel, tactile, gamepad, multi-clients
+réel, upload audio réel et testeurs réels. Les phases 8 à 10 (interface finale, optimisation,
+publication) ne sont pas commencées.
 
 ## Sommaire
 
@@ -45,6 +37,7 @@ tout en restant dans les budgets de polygones.
 | [Forêt — secret et événement Pluie de spores (phase 3)](FOREST_SECRET_EVENT.md) | Totems/voûte/Moussarbre, EventRules/EventService, ambiance par attributs, tests |
 | [Forêt — quêtes de ligne 1 à 5 (phase 3)](FOREST_QUESTS.md) | QuestDefs/QuestRules/QuestService, événements serveur, récompenses, claims idempotents |
 | [Phase 6 — progression, crafting, quêtes, jardin et quotidien](PHASE6_PROGRESSION.md) | 35 recettes, XP/rangs, 12 quêtes + secondaires + quotidiennes, Jardin, récompenses quotidiennes, UpgradeScreen, Bestiaire dédié, tests |
+| [Phase 7 — multijoueur, convoi et social](PHASE7_MULTIPLAYER.md) | 8 quais, tableau des départs, embarquement 30 s/immédiat, bonus +5 %/passager plafonné +25 %, droits, compteurs coopératifs, émotes, cœurs, invitations, RemoteGuard final, tests |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)

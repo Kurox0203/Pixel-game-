@@ -50,6 +50,7 @@ function Harness.new(options)
 	self.world = host.workspace:FindFirstChild("GrayBoxWorld")
 	self.station = if self.world ~= nil then self.world:FindFirstChild("Station") else nil
 	self.island = if self.world ~= nil then self.world:FindFirstChild("Island") else nil
+	self.remotes = replicatedStorage:FindFirstChild("Remotes")
 	self.lastPhase = self.stateFolder:GetAttribute("Phase")
 	self.phaseHistory = { self.lastPhase }
 	return self
@@ -57,6 +58,33 @@ end
 
 function Harness:addPlayer(name)
 	return self.host:addPlayer(name)
+end
+
+function Harness:setLatency(seconds)
+	self.host:setLatency(seconds)
+end
+
+function Harness:fireRemote(player, eventName, ...)
+	self.host:fireRemote(player, eventName, ...)
+	self:recordPhase()
+end
+
+function Harness:remote(eventName)
+	if self.remotes == nil then
+		return nil
+	end
+	return self.remotes:FindFirstChild(eventName)
+end
+
+-- Returns the client events emitted by FireClient, optionally filtered by player and/or name.
+function Harness:clientEvents(player, eventName)
+	local out = {}
+	for _, entry in self.host.clientEvents do
+		if (player == nil or entry.player == player) and (eventName == nil or entry.event == eventName) then
+			table.insert(out, entry)
+		end
+	end
+	return out
 end
 
 function Harness:phase()
@@ -134,6 +162,11 @@ function Harness:trigger(prompt, player)
 	-- are skipped on purpose so the test exercises the server-side validation instead.
 	prompt.Triggered:Fire(player)
 	self:recordPhase()
+end
+
+function Harness:joinPrompt()
+	local board = self.station:FindFirstChild("DepartureBoard")
+	return board:FindFirstChild("JoinConvoyPrompt")
 end
 
 function Harness:rootOf(player)

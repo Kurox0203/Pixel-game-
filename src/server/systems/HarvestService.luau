@@ -92,6 +92,29 @@ HarvestService.init = function(context)
 		return expedition:getPhase() == "Exploring"
 	end
 
+	local function isConvoyMember(player: Player): boolean
+		local expedition: any = context.expedition
+		if expedition == nil then
+			return true
+		end
+		return expedition:isMember(player) == true
+	end
+
+	local function convoyBonusPercent(): number
+		local boarding: any = context.boarding
+		if boarding == nil then
+			return 0
+		end
+		return tonumber(boarding:getBonusPercent()) or 0
+	end
+
+	local function countCoop(name: string)
+		local boarding: any = context.boarding
+		if boarding ~= nil then
+			boarding:count(name)
+		end
+	end
+
 	local function resetNodes()
 		for index, node in world.nodes do
 			remainingHits[index] = node.maxHits
@@ -135,6 +158,10 @@ HarvestService.init = function(context)
 			guard:notify(player, { text = "Le convoi n'est pas encore arrivé sur l'île.", kind = "info" })
 			return
 		end
+		if not isConvoyMember(player) then
+			guard:notify(player, { text = "Tu ne fais pas partie de ce convoi.", kind = "warn" })
+			return
+		end
 		if not Validators.isNear(player, node.part.Position, PROTOTYPE.InteractionDistance + 4) then
 			logger.warn("Rejected node trigger: player too far", { player = player.Name, node = node.part.Name })
 			return
@@ -165,8 +192,8 @@ HarvestService.init = function(context)
 		if event ~= nil then
 			eventMultiplier = event.harvestMultiplier(node.resourceId)
 		end
-		local yield =
-			HarvestRules.computeYield(HarvestRules.BASE_RESOURCE_YIELD, stats.yieldBonusPercent, eventMultiplier)
+		local totalBonus = (tonumber(stats.yieldBonusPercent) or 0) + convoyBonusPercent()
+		local yield = HarvestRules.computeYield(HarvestRules.BASE_RESOURCE_YIELD, totalBonus, eventMultiplier)
 		local cargoResult: any = { added = 0, lost = 0, total = 0, full = false }
 		local mailletBonus = 0
 		mutateProfile(player, function(profile)
@@ -179,6 +206,7 @@ HarvestService.init = function(context)
 			cargoResult = HarvestRules.addToCargo(profile, node.resourceId, yield + mailletBonus, stats.cargoCapacity)
 		end)
 		local finalYield = yield + mailletBonus
+		countCoop("harvests")
 		if event ~= nil then
 			event.onHarvest(player, node.resourceId)
 		end
@@ -217,6 +245,10 @@ HarvestService.init = function(context)
 			guard:notify(player, { text = "Le convoi n'est pas encore arrivé sur l'île.", kind = "info" })
 			return
 		end
+		if not isConvoyMember(player) then
+			guard:notify(player, { text = "Tu ne fais pas partie de ce convoi.", kind = "warn" })
+			return
+		end
 		if not Validators.isNear(player, chest.part.Position, PROTOTYPE.InteractionDistance + 4) then
 			logger.warn("Rejected chest trigger: player too far", { player = player.Name, chest = chest.id })
 			return
@@ -232,6 +264,7 @@ HarvestService.init = function(context)
 		end
 		opened[player] = true
 		addStat(player, STAT_COFFRES, 1)
+		countCoop("chests")
 		local audio: any = context.audio
 		if audio ~= nil then
 			audio:playFor(player, "chest")

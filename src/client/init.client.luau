@@ -7,6 +7,7 @@ local Shared = ReplicatedStorage:WaitForChild("Shared")
 local Logger = require(Shared:WaitForChild("Core"):WaitForChild("Logger"))
 local TrainRideController = require(script.Controllers.TrainRideController)
 local AudioController = require(script.Controllers.AudioController)
+local EmoteController = require(script.Controllers.EmoteController)
 local HarvestHud = require(script.Screens.HarvestHud)
 local TrainScreen = require(script.Screens.TrainScreen)
 local QuestScreen = require(script.Screens.QuestScreen)
@@ -37,6 +38,9 @@ upgradeScreen:start()
 local bestiaryScreen = BestiaryScreen.new(audio)
 bestiaryScreen:start()
 
+local emoteController = EmoteController.new(audio)
+emoteController:start()
+
 logger.info("Client prototype started", {
 	rideController = true,
 	hud = true,
@@ -44,5 +48,6 @@ logger.info("Client prototype started", {
 	questScreen = true,
 	upgradeScreen = true,
 	bestiaryScreen = true,
+	emoteController = true,
 	audio = true,
 })

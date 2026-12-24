@@ -11,7 +11,7 @@ local GameConfig = {
 		RailStart = { x = 0, y = 5, z = 0 },
 		RailEnd = { x = 0, y = 5, z = 600 },
 		TrainSpeed = 60, -- studs per second
-		BoardingSeconds = 3,
+		BoardingSeconds = 30,
 		CarCenters = { -19.5, -32.5 }, -- local z of each car centre (train front = 0, cars are 13 long)
 
 		-- Gray-box island.

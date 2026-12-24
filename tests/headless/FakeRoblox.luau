@@ -590,6 +590,11 @@ function Host.new()
 		players = {},
 		services = {},
 		nextUserId = 1000,
+		scheduled = {},
+		scheduleSeq = 0,
+		latency = 0,
+		invites = 0,
+		lastInvitedPlayer = nil,
 	}, Host)
 	self.Vector3 = Vector3
 	self.CFrame = CFrame
@@ -630,6 +635,13 @@ function Host.new()
 	self.soundService.Name = "SoundService"
 	self.soundService.Parent = self.game
 
+	self.socialService = {
+		PromptGameInvite = function(_self, player)
+			self.invites += 1
+			self.lastInvitedPlayer = player
+			return true
+		end,
+	}
 	self.services = {
 		ReplicatedStorage = self.replicatedStorage,
 		ServerScriptService = self.serverScriptService,
@@ -637,6 +649,7 @@ function Host.new()
 		Players = self.playersService,
 		RunService = self.runService,
 		SoundService = self.soundService,
+		SocialService = self.socialService,
 	}
 	self.heartbeat = self.runService.Heartbeat
 	self.renderStepped = self.runService.RenderStepped
@@ -763,8 +776,68 @@ function Host:wait(seconds)
 	self.clock += seconds
 end
 
+function Host:setLatency(seconds)
+	local safe = tonumber(seconds) or 0
+	self.latency = math.max(0, safe)
+end
+
+function Host:after(delay, callback)
+	self.scheduleSeq += 1
+	table.insert(self.scheduled, {
+		at = self.clock + math.max(0, tonumber(delay) or 0),
+		seq = self.scheduleSeq,
+		fn = callback,
+	})
+end
+
+-- Simulates a client remote call: when latency is configured the delivery is queued on the
+-- host clock so tests can step through delayed delivery and out-of-order arrivals.
+function Host:fireRemote(player, eventName, ...)
+	local remotes = self.replicatedStorage:FindFirstChild("Remotes")
+	local event = if remotes ~= nil then remotes:FindFirstChild(eventName) else nil
+	if event == nil then
+		error("fake engine: unknown remote " .. tostring(eventName), 2)
+	end
+	local args = table.pack(...)
+	local function deliver()
+		local events = rawget(event, "_events")
+		local signal = if events ~= nil then events.OnServerEvent else nil
+		if signal ~= nil then
+			signal:Fire(player, table.unpack(args, 1, args.n))
+		end
+	end
+	if self.latency > 0 then
+		self:after(self.latency, function()
+			pcall(deliver)
+		end)
+	else
+		deliver()
+	end
+end
+
 function Host:step(dt)
 	self.clock += dt
+	while true do
+		local bestIndex = nil
+		local best = nil
+		for index, item in self.scheduled do
+			if
+				item.at <= self.clock
+				and (best == nil or item.at < best.at or (item.at == best.at and item.seq < best.seq))
+			then
+				bestIndex = index
+				best = item
+			end
+		end
+		if bestIndex == nil or best == nil then
+			break
+		end
+		table.remove(self.scheduled, bestIndex)
+		local ok, err = pcall(best.fn)
+		if not ok then
+			self:capture("warn", "scheduled remote failed: " .. tostring(err))
+		end
+	end
 	self.heartbeat:Fire(dt)
 	self.renderStepped:Fire(dt)
 end

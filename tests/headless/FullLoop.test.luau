@@ -90,7 +90,7 @@ local function depart(harness, players)
 end
 
 local function reachIsland(harness)
-	harness:advanceUntilPhase("Travel", 10)
+	harness:advanceUntilPhase("Travel", 35)
 	return harness:advanceUntilPhase("Exploring", 20)
 end
 
@@ -245,7 +245,7 @@ return function(t)
 		h:wait(0.25)
 		h:trigger(departPrompt, alice)
 		t:equal(h:phase(), "Boarding")
-		t:equal(h:attribute("Countdown"), 3)
+		t:equal(h:attribute("Countdown"), 30)
 		t:isTrue(near(h:rootPosition(alice), -1.25, 8.5, -22))
 		t:isTrue(near(h:rootPosition(bob), -1.25, 8.5, -17))
 		t:isTrue(hasNotification(h, alice, "Embarquement"))
@@ -261,7 +261,7 @@ return function(t)
 		h:moveNear(alice, h.station:FindFirstChild("DepartureBoard"))
 		h:trigger(departPrompt, alice)
 		t:equal(h:phase(), "Boarding")
-		t:equal(h:attribute("Countdown"), 3)
+		t:equal(h:attribute("Countdown"), 30)
 
 		-- Both characters are teleported into car 1 slots and their velocity is cleared.
 		local rootA = h:rootOf(alice)
@@ -277,12 +277,14 @@ return function(t)
 			t:isTrue(math.abs(position.Y - 8.5) < 0.01)
 		end
 
-		-- Countdown ticks down, then the train departs at 60 studs per second.
+		-- 30 s boarding countdown ticks down, then the train departs at 60 studs per second.
 		h:advance(1.5)
 		t:equal(h:phase(), "Boarding")
-		t:equal(h:attribute("Countdown"), 2)
+		t:equal(h:attribute("Countdown"), 29)
 		h:advance(1.6)
-		t:equal(h:phase(), "Travel")
+		t:equal(h:phase(), "Boarding")
+		t:equal(h:attribute("Countdown"), 27)
+		h:advanceUntilPhase("Travel", 30)
 		t:equal(h:attribute("Countdown"), 0)
 		t:isTrue(hasNotification(h, alice, "Le convoi part"))
 
@@ -504,7 +506,7 @@ return function(t)
 		assertNoHandlerFailures(t, h)
 	end)
 
-	t:test("8 players board, the chief disconnects during travel and the trip continues", function()
+	t:test("8 players board, the chief disconnects during travel: emergency return after 8 s", function()
 		local names = { "P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8" }
 		local h = Harness.new({ players = names })
 		local players = h.players
@@ -525,26 +527,37 @@ return function(t)
 		end
 
 		local chief = players[1]
-		h:advanceUntilPhase("Travel", 10)
+		h:advanceUntilPhase("Travel", 35)
 		h:advance(1.0)
 		local zBefore = h.train.Root.Position.Z
 		h:wait(0.3) -- stay outside the 0.2 s notification cooldown
 		h.host:removePlayer(chief)
 		t:isTrue(hasNotification(h, players[2], "Le chef de convoi est parti"))
+		t:isTrue(hasNotification(h, players[2], "Retour d'urgence dans 8 s"))
 		t:equal(h:phase(), "Travel")
+		t:equal(h:attribute("EmergencyCountdown"), 8)
+		t:equal(h:attribute("ConvoyMembers"), 7)
 
-		-- The convoi keeps moving and reaches the island without the chief.
-		local travelTime = h:advanceUntilPhase("Exploring", 20)
-		t:isTrue(travelTime < 11)
-		t:isTrue(h.train.Root.Position.Z > zBefore)
-		t:equal(h:phase(), "Exploring")
+		-- The 8 s emergency countdown runs; then the convoy turns back with every passenger.
+		h:advance(4.0)
+		t:equal(h:phase(), "Travel")
+		local remaining = h:attribute("EmergencyCountdown")
+		t:isTrue(remaining > 0 and remaining <= 4, "emergency countdown is ticking")
+		local toReturn = h:advanceUntilPhase("Returning", 8)
+		t:isTrue(toReturn <= 4.5, string.format("emergency return should start after 8 s, got %.2f", toReturn))
+		t:equal(h:attribute("EmergencyCountdown"), 0)
+		t:isTrue(hasNotification(h, players[2], "Retour d'urgence : le convoi rentre"))
+		t:isTrue(h.train.Root.Position.Z > zBefore, "the train kept moving during the countdown")
 
-		-- The 7 remaining players still bring the convoi back to the station.
-		requestReturn(h, { players[2], players[3] })
-		t:equal(h:phase(), "Returning")
-		h:advanceUntilPhase("Station", 20)
+		-- Passengers are seated back in the train and reach the station with everything kept.
+		h:advance(0.3)
+		local p2Local = h.train.Root.CFrame:PointToObjectSpace(h:rootPosition(players[2]))
+		t:isTrue(math.abs(p2Local.X) <= 3.5 and math.abs(p2Local.Y) < 8)
+		local backTime = h:advanceUntilPhase("Station", 20)
+		t:isTrue(backTime < 12, string.format("return to station should be quick, got %.2f", backTime))
 		t:equal(h:phase(), "Station")
 		t:isTrue(near(h.train.Root.Position, 0, 5, 0))
+		t:equal(h:attribute("ConvoyMembers"), 0)
 		assertNoHandlerFailures(t, h)
 	end)
 
@@ -552,7 +565,7 @@ return function(t)
 		local h = Harness.new({ players = { "Alice", "Bob" } })
 		local alice, bob = h.players[1], h.players[2]
 		depart(h, { alice, bob })
-		h:advanceUntilPhase("Travel", 10)
+		h:advanceUntilPhase("Travel", 35)
 		h:advance(0.5)
 
 		-- Bob is far from the train, Alice falls below the track level.

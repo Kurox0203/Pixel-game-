@@ -44,6 +44,7 @@ return function(t)
 		end
 		t:deepEqual(profile.exposition, { slots = {} })
 		t:deepEqual(profile.cosmetics, { prismes = 0, owned = {}, title = "" })
+		t:deepEqual(profile.social, { heartDay = "", heartTargets = {}, heartsReceived = 0 })
 		t:deepEqual(profile.stats, { expeditions = 0, harvests = 0, tames = 0, chests = 0 })
 	end)
 

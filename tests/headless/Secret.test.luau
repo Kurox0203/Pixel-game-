@@ -27,7 +27,7 @@ local function depart(harness, players)
 end
 
 local function reachIsland(harness)
-	harness:advanceUntilPhase("Travel", 10)
+	harness:advanceUntilPhase("Travel", 35)
 	harness:advanceUntilPhase("Exploring", 20)
 	harness:advance(0.3)
 end
@@ -114,7 +114,7 @@ return function(t)
 		t:equal(profileOf(h, alice).resources.SeveCristalline, 0)
 		t:isFalse(totem1:GetAttribute("Activated"))
 
-		-- Mine the rare Sève node 3 times: 3 x 10 = 30 Sève at T0.
+		-- Mine the rare Sève node 3 times: 3 x 11 = 33 Sève at T0 (2-player convoy +5 %).
 		local seveNode = island:FindFirstChild("Node_SeveCristalline")
 		h:moveNear(alice, seveNode)
 		h:advance(0.3)
@@ -125,7 +125,7 @@ return function(t)
 			end
 		end
 		local profile = profileOf(h, alice)
-		t:equal(profile.resources.SeveCristalline, 30)
+		t:equal(profile.resources.SeveCristalline, 33)
 		t:equal(profile.stats.harvests, 3)
 
 		-- Totem 1: costs 1 Sève, lights up, cannot be lit twice.
@@ -133,7 +133,7 @@ return function(t)
 		h:advance(0.3)
 		activateTotem(h, alice, 1)
 		profile = profileOf(h, alice)
-		t:equal(profile.resources.SeveCristalline, 29)
+		t:equal(profile.resources.SeveCristalline, 32)
 		t:isTrue(totem1:GetAttribute("Activated"))
 		t:isTrue(colorNear(totem1.Color, 120, 230, 200), "lit totem color")
 		t:isTrue(hasNotification(h, alice, "Totem 1/3 activé"))
@@ -143,7 +143,7 @@ return function(t)
 		h:wait(0.25)
 		h:trigger(h:prompt(totem1), alice)
 		t:isTrue(hasNotification(h, alice, "Ce totem est déjà activé."))
-		t:equal(profileOf(h, alice).resources.SeveCristalline, 29, "lit totem is free")
+		t:equal(profileOf(h, alice).resources.SeveCristalline, 32, "lit totem is free")
 
 		-- Bob has no Sève: his own progress stays at 0 and the world totem stays off for him.
 		h:clearNotifications(bob)
@@ -158,7 +158,7 @@ return function(t)
 		h:wait(0.25)
 		activateTotem(h, alice, 2)
 		t:isTrue(hasNotification(h, alice, "Totem 2/3 activé"))
-		t:equal(profileOf(h, alice).resources.SeveCristalline, 28)
+		t:equal(profileOf(h, alice).resources.SeveCristalline, 31)
 		t:isFalse(vault:GetAttribute("Open"))
 		t:equal(moussarbre.Transparency, 1)
 
@@ -167,7 +167,7 @@ return function(t)
 		h:wait(0.25)
 		activateTotem(h, alice, 3)
 		profile = profileOf(h, alice)
-		t:equal(profile.resources.SeveCristalline, 27)
+		t:equal(profile.resources.SeveCristalline, 30)
 		t:isTrue(profile.secrets.Foret == true, "profile secret flag")
 		t:isTrue(profile.items.cores.NoyauDeSylve == true, "Noyau de Sylve reward")
 		t:isTrue(hasNotification(h, alice, "Totem 3/3 activé"))
@@ -185,7 +185,7 @@ return function(t)
 		h:wait(0.25)
 		h:trigger(h:prompt(totem3), alice)
 		t:isTrue(hasNotification(h, alice, "Le secret de la Sylve est déjà résolu."))
-		t:equal(profileOf(h, alice).resources.SeveCristalline, 27)
+		t:equal(profileOf(h, alice).resources.SeveCristalline, 30)
 
 		-- Bob can still solve the secret for himself with his own Sève.
 		setSeve(h, bob, 3)

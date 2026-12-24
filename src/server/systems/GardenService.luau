@@ -30,6 +30,7 @@ local REASON_TEXT: { [string]: string } = {
 	empty = "Parcelle vide.",
 	not_ready = "La plante n'est pas encore prête (expédition suivante).",
 	not_ready_profile = "Profil indisponible.",
+	passenger_readonly = "Le Jardin est réservé au chef de convoi (consultation seulement).",
 }
 
 GardenService.init = function(context)
@@ -59,6 +60,19 @@ GardenService.init = function(context)
 			return false
 		end
 		return expedition:getPhase() == "Station"
+	end
+
+	-- GDD part 2 § 7: Garden plots are owner-only while a convoy is active; passengers may
+	-- consult the view but cannot plant or harvest on the chief's train.
+	local function isPassengerReadonly(player: Player): boolean
+		if isAtStation() then
+			return false
+		end
+		local boarding: any = context.boarding
+		if boarding == nil then
+			return false
+		end
+		return not boarding:isChief(player)
 	end
 
 	local function viewFor(player: Player): any
@@ -107,6 +121,10 @@ GardenService.init = function(context)
 		getView = viewFor,
 		plant = function(player: Player, plotIndex: number, seedId: string): any
 			local result: any = nil
+			if isPassengerReadonly(player) then
+				guard:notify(player, { text = REASON_TEXT.passenger_readonly, kind = "warn" })
+				return { ok = false, reason = "passenger_readonly" }
+			end
 			local atStation = isAtStation()
 			mutateProfile(player, function(profile)
 				result = GardenRules.plant(profile, plotIndex, seedId, atStation)
@@ -135,6 +153,10 @@ GardenService.init = function(context)
 		end,
 		harvest = function(player: Player, plotIndex: number): any
 			local result: any = nil
+			if isPassengerReadonly(player) then
+				guard:notify(player, { text = REASON_TEXT.passenger_readonly, kind = "warn" })
+				return { ok = false, reason = "passenger_readonly" }
+			end
 			local atStation = isAtStation()
 			mutateProfile(player, function(profile)
 				result = GardenRules.harvest(profile, plotIndex, atStation)
