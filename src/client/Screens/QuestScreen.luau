@@ -1,9 +1,10 @@
 --!strict
--- QuestScreen — read/claim Forêt quest line panel. Button "Quêtes" (touch target 132 × 46 px)
--- next to the Train button, shortcut Q on PC. Server QuestService pushes QuestSync payloads and
--- handles QuestClaim (idempotent, authoritative); the screen only renders QuestViewModel views
--- and sends claim requests. Rewards/rewards text come from the server payload. Supports touch
--- (button >= 44 px), PC (Q / click) and gamepad (buttons are standard TextButtons).
+-- QuestScreen — quest panel with 3 tabs (Ligne, Secondaires, Quotidiennes), rank/XP header,
+-- 5-row pagination and claim buttons. Button "Quêtes" (touch target 132 × 46 px) at
+-- (0, 156, 1, -16), shortcut Q on PC. Server QuestService pushes QuestSync payloads and handles
+-- QuestClaim (idempotent, authoritative); the screen only renders QuestViewModel views.
+-- The header "Cadeau" button opens the daily login reward overlay (7-case grid, current day
+-- highlighted, Réclamer button, DailyRewardService DailySync/DailyRequest/DailyClaim).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +20,13 @@ export type Screen = {
 	isOpen: (self: Screen) -> boolean,
 	refresh: (self: Screen) -> (),
 	getView: (self: Screen) -> QuestViewModel.View?,
+	setTab: (self: Screen, tabId: string) -> (),
+	getActiveTab: (self: Screen) -> string,
+	getPage: (self: Screen) -> number,
+	isDailyOpen: (self: Screen) -> boolean,
+	openDaily: (self: Screen) -> (),
+	closeDaily: (self: Screen) -> (),
+	getDaily: (self: Screen) -> any,
 }
 
 local QuestScreen = {}
@@ -33,6 +41,8 @@ local ROW_BG = Color3.fromRGB(255, 250, 238)
 
 local REFRESH_SECONDS = 0.2
 local ROW_COUNT = 5
+local TAB_IDS = { "line", "side", "daily" }
+local TAB_NAMES = { line = "TabLine", side = "TabSide", daily = "TabDaily" }
 
 local function addCorner(parent: Instance, radius: number)
 	local corner = Instance.new("UICorner")
@@ -110,7 +120,7 @@ function QuestScreen.new(audio: any?): Screen
 	panel.Name = "Panel"
 	panel.AnchorPoint = Vector2.new(1, 0.5)
 	panel.Position = UDim2.new(1, -18, 0.5, 0)
-	panel.Size = UDim2.fromOffset(360, 480)
+	panel.Size = UDim2.fromOffset(380, 528)
 	panel.BackgroundColor3 = CREAM
 	panel.BackgroundTransparency = 0.04
 	panel.BorderSizePixel = 0
@@ -123,23 +133,52 @@ function QuestScreen.new(audio: any?): Screen
 	accent.Name = "Accent"
 	accent.AnchorPoint = Vector2.new(0, 0.5)
 	accent.Position = UDim2.fromScale(0, 0.5)
-	accent.Size = UDim2.fromOffset(8, 430)
+	accent.Size = UDim2.fromOffset(8, 480)
 	accent.BackgroundColor3 = GOLD
 	accent.BorderSizePixel = 0
 	accent.Parent = panel
 	addCorner(accent, 4)
 
 	local title =
-		newLabel("Title", panel, UDim2.fromOffset(24, 12), UDim2.new(1, -40, 0, 30), Enum.Font.GothamBold, 22, CORAL)
+		newLabel("Title", panel, UDim2.fromOffset(24, 8), UDim2.new(1, -40, 0, 28), Enum.Font.GothamBold, 22, CORAL)
 	title.Text = "Quêtes"
 
 	local xpLabel =
-		newLabel("XP", panel, UDim2.fromOffset(24, 42), UDim2.new(1, -40, 0, 22), Enum.Font.GothamBold, 16, INK)
+		newLabel("XP", panel, UDim2.fromOffset(24, 36), UDim2.new(1, -40, 0, 20), Enum.Font.GothamBold, 16, INK)
 	xpLabel.Text = "0 XP"
 
+	local rankLabel =
+		newLabel("Rank", panel, UDim2.fromOffset(24, 56), UDim2.new(1, -40, 0, 16), Enum.Font.Gotham, 12, MUTED)
+	rankLabel.Text = "Rang 1 · 0/100 XP"
+
 	local hint =
-		newLabel("Hint", panel, UDim2.fromOffset(24, 66), UDim2.new(1, -40, 0, 20), Enum.Font.Gotham, 13, MUTED)
+		newLabel("Hint", panel, UDim2.fromOffset(24, 74), UDim2.new(1, -40, 0, 18), Enum.Font.Gotham, 13, MUTED)
 	hint.Text = "Aucune quête disponible."
+
+	type TabButton = {
+		id: string,
+		button: TextButton,
+		label: string,
+	}
+	local tabButtons: { [string]: TabButton } = {}
+	local extraConnections: { RBXScriptConnection } = {}
+	for index, tabId in TAB_IDS do
+		local button = Instance.new("TextButton")
+		button.Name = TAB_NAMES[tabId]
+		button.Position = UDim2.fromOffset(12 + (index - 1) * 90, 96)
+		button.Size = UDim2.fromOffset(86, 30)
+		button.BackgroundColor3 = INK
+		button.BorderSizePixel = 0
+		button.AutoButtonColor = true
+		button.Text = "Ligne"
+		button.TextColor3 = CREAM
+		button.Font = Enum.Font.GothamBold
+		button.TextSize = 13
+		button.Parent = panel
+		addCorner(button, 8)
+		addStroke(button, INK, 2)
+		tabButtons[tabId] = { id = tabId, button = button, label = "Ligne" }
+	end
 
 	type Row = {
 		frame: Frame,
@@ -157,8 +196,8 @@ function QuestScreen.new(audio: any?): Screen
 	for index = 1, ROW_COUNT do
 		local rowFrame = Instance.new("Frame")
 		rowFrame.Name = "QuestRow_" .. index
-		rowFrame.Position = UDim2.fromOffset(12, 94 + (index - 1) * 67)
-		rowFrame.Size = UDim2.fromOffset(342, 62)
+		rowFrame.Position = UDim2.fromOffset(12, 134 + (index - 1) * 67)
+		rowFrame.Size = UDim2.fromOffset(356, 62)
 		rowFrame.BackgroundColor3 = ROW_BG
 		rowFrame.BackgroundTransparency = 0.02
 		rowFrame.BorderSizePixel = 0
@@ -171,7 +210,7 @@ function QuestScreen.new(audio: any?): Screen
 			"QuestName",
 			rowFrame,
 			UDim2.fromOffset(10, 4),
-			UDim2.fromOffset(184, 20),
+			UDim2.fromOffset(196, 20),
 			Enum.Font.GothamBold,
 			15,
 			INK
@@ -179,7 +218,7 @@ function QuestScreen.new(audio: any?): Screen
 		local stateLabel = newLabel(
 			"QuestState",
 			rowFrame,
-			UDim2.fromOffset(190, 5),
+			UDim2.fromOffset(204, 5),
 			UDim2.fromOffset(142, 18),
 			Enum.Font.GothamBold,
 			13,
@@ -190,7 +229,7 @@ function QuestScreen.new(audio: any?): Screen
 			"QuestDesc",
 			rowFrame,
 			UDim2.fromOffset(10, 24),
-			UDim2.fromOffset(240, 16),
+			UDim2.fromOffset(252, 16),
 			Enum.Font.Gotham,
 			11,
 			MUTED
@@ -208,7 +247,7 @@ function QuestScreen.new(audio: any?): Screen
 			"QuestReward",
 			rowFrame,
 			UDim2.fromOffset(74, 42),
-			UDim2.fromOffset(164, 18),
+			UDim2.fromOffset(178, 18),
 			Enum.Font.Gotham,
 			11,
 			INK
@@ -216,8 +255,8 @@ function QuestScreen.new(audio: any?): Screen
 
 		local claimButton = Instance.new("TextButton")
 		claimButton.Name = "Claim"
-		claimButton.Position = UDim2.fromOffset(244, 9)
-		claimButton.Size = UDim2.fromOffset(90, 44)
+		claimButton.Position = UDim2.fromOffset(256, 9)
+		claimButton.Size = UDim2.fromOffset(92, 44)
 		claimButton.BackgroundColor3 = GOLD
 		claimButton.BorderSizePixel = 0
 		claimButton.AutoButtonColor = true
@@ -265,7 +304,187 @@ function QuestScreen.new(audio: any?): Screen
 		end)
 	end
 
-	local viewLabelHint = hint
+	local prevButton = Instance.new("TextButton")
+	prevButton.Name = "PrevPage"
+	prevButton.Position = UDim2.fromOffset(12, 474)
+	prevButton.Size = UDim2.fromOffset(90, 40)
+	prevButton.BackgroundColor3 = INK
+	prevButton.BorderSizePixel = 0
+	prevButton.AutoButtonColor = true
+	prevButton.Text = "‹ Préc."
+	prevButton.TextColor3 = CREAM
+	prevButton.Font = Enum.Font.GothamBold
+	prevButton.TextSize = 13
+	prevButton.Parent = panel
+	addCorner(prevButton, 8)
+	addStroke(prevButton, GOLD, 2)
+
+	local pageLabel = newLabel(
+		"PageLabel",
+		panel,
+		UDim2.fromOffset(102, 474),
+		UDim2.fromOffset(176, 40),
+		Enum.Font.GothamBold,
+		13,
+		INK
+	)
+	pageLabel.TextXAlignment = Enum.TextXAlignment.Center
+	pageLabel.TextYAlignment = Enum.TextYAlignment.Center
+	pageLabel.Text = "Page 1/1"
+
+	local nextButton = Instance.new("TextButton")
+	nextButton.Name = "NextPage"
+	nextButton.Position = UDim2.fromOffset(278, 474)
+	nextButton.Size = UDim2.fromOffset(90, 40)
+	nextButton.BackgroundColor3 = INK
+	nextButton.BorderSizePixel = 0
+	nextButton.AutoButtonColor = true
+	nextButton.Text = "Suiv. ›"
+	nextButton.TextColor3 = CREAM
+	nextButton.Font = Enum.Font.GothamBold
+	nextButton.TextSize = 13
+	nextButton.Parent = panel
+	addCorner(nextButton, 8)
+	addStroke(nextButton, GOLD, 2)
+
+	-- Daily login reward overlay (accessible from the "Cadeau" button in the panel header).
+	local dailyButton = Instance.new("TextButton")
+	dailyButton.Name = "DailyOpen"
+	dailyButton.Position = UDim2.fromOffset(282, 8)
+	dailyButton.Size = UDim2.fromOffset(86, 38)
+	dailyButton.BackgroundColor3 = GOLD
+	dailyButton.BorderSizePixel = 0
+	dailyButton.AutoButtonColor = true
+	dailyButton.Text = "Cadeau"
+	dailyButton.TextColor3 = INK
+	dailyButton.Font = Enum.Font.GothamBold
+	dailyButton.TextSize = 13
+	dailyButton.Parent = panel
+	addCorner(dailyButton, 8)
+	addStroke(dailyButton, INK, 2)
+
+	local dailyOverlay = Instance.new("Frame")
+	dailyOverlay.Name = "DailyPanel"
+	dailyOverlay.Position = UDim2.fromOffset(12, 94)
+	dailyOverlay.Size = UDim2.fromOffset(356, 422)
+	dailyOverlay.BackgroundColor3 = CREAM
+	dailyOverlay.BackgroundTransparency = 0.02
+	dailyOverlay.BorderSizePixel = 0
+	dailyOverlay.Visible = false
+	dailyOverlay.ZIndex = 5
+	dailyOverlay.Parent = panel
+	addCorner(dailyOverlay, 10)
+	addStroke(dailyOverlay, INK, 2)
+
+	local dailyTitle = newLabel(
+		"DailyTitle",
+		dailyOverlay,
+		UDim2.fromOffset(14, 8),
+		UDim2.fromOffset(328, 24),
+		Enum.Font.GothamBold,
+		18,
+		CORAL
+	)
+	dailyTitle.Text = "Récompense du jour"
+	local dailyStreak = newLabel(
+		"DailyStreak",
+		dailyOverlay,
+		UDim2.fromOffset(14, 34),
+		UDim2.fromOffset(328, 18),
+		Enum.Font.GothamBold,
+		12,
+		INK
+	)
+	dailyStreak.Text = "Série : 0/7 jours"
+	local dailyHint = newLabel(
+		"DailyHint",
+		dailyOverlay,
+		UDim2.fromOffset(14, 52),
+		UDim2.fromOffset(328, 16),
+		Enum.Font.Gotham,
+		10,
+		MUTED
+	)
+	dailyHint.Text = "Une récompense par jour (UTC) · série conservée 36 h."
+
+	type DailyCell = {
+		frame: Frame,
+		day: TextLabel,
+		state: TextLabel,
+		reward: TextLabel,
+	}
+	local dailyCells: { DailyCell } = {}
+	for index = 1, 7 do
+		local col = (index - 1) % 4
+		local rowIndex = math.floor((index - 1) / 4)
+		local cellFrame = Instance.new("Frame")
+		cellFrame.Name = "DailyCell_" .. index
+		cellFrame.Position = UDim2.fromOffset(12 + col * 84, 72 + rowIndex * 112)
+		cellFrame.Size = UDim2.fromOffset(78, 104)
+		cellFrame.BackgroundColor3 = ROW_BG
+		cellFrame.BorderSizePixel = 0
+		cellFrame.Parent = dailyOverlay
+		addCorner(cellFrame, 8)
+		addStroke(cellFrame, INK, 1)
+		local dayLabel =
+			newLabel("Day", cellFrame, UDim2.fromOffset(4, 4), UDim2.fromOffset(70, 16), Enum.Font.GothamBold, 12, INK)
+		dayLabel.Text = "Jour " .. index
+		dayLabel.TextXAlignment = Enum.TextXAlignment.Center
+		local stateLabel = newLabel(
+			"DayState",
+			cellFrame,
+			UDim2.fromOffset(4, 21),
+			UDim2.fromOffset(70, 14),
+			Enum.Font.GothamBold,
+			9,
+			CORAL
+		)
+		stateLabel.TextXAlignment = Enum.TextXAlignment.Center
+		stateLabel.Text = "À venir"
+		local rewardLabel = newLabel(
+			"DayReward",
+			cellFrame,
+			UDim2.fromOffset(4, 38),
+			UDim2.fromOffset(70, 62),
+			Enum.Font.Gotham,
+			9,
+			INK
+		)
+		rewardLabel.TextXAlignment = Enum.TextXAlignment.Center
+		rewardLabel.TextYAlignment = Enum.TextYAlignment.Top
+		rewardLabel.TextWrapped = true
+		table.insert(dailyCells, { frame = cellFrame, day = dayLabel, state = stateLabel, reward = rewardLabel })
+	end
+
+	local dailyClaimButton = Instance.new("TextButton")
+	dailyClaimButton.Name = "DailyClaim"
+	dailyClaimButton.Position = UDim2.fromOffset(14, 310)
+	dailyClaimButton.Size = UDim2.fromOffset(150, 44)
+	dailyClaimButton.BackgroundColor3 = GOLD
+	dailyClaimButton.BorderSizePixel = 0
+	dailyClaimButton.AutoButtonColor = true
+	dailyClaimButton.Text = "Réclamer"
+	dailyClaimButton.TextColor3 = INK
+	dailyClaimButton.Font = Enum.Font.GothamBold
+	dailyClaimButton.TextSize = 14
+	dailyClaimButton.Parent = dailyOverlay
+	addCorner(dailyClaimButton, 10)
+	addStroke(dailyClaimButton, INK, 2)
+
+	local dailyBackButton = Instance.new("TextButton")
+	dailyBackButton.Name = "DailyBack"
+	dailyBackButton.Position = UDim2.fromOffset(242, 310)
+	dailyBackButton.Size = UDim2.fromOffset(100, 44)
+	dailyBackButton.BackgroundColor3 = INK
+	dailyBackButton.BorderSizePixel = 0
+	dailyBackButton.AutoButtonColor = true
+	dailyBackButton.Text = "Fermer"
+	dailyBackButton.TextColor3 = CREAM
+	dailyBackButton.Font = Enum.Font.GothamBold
+	dailyBackButton.TextSize = 13
+	dailyBackButton.Parent = dailyOverlay
+	addCorner(dailyBackButton, 10)
+	addStroke(dailyBackButton, GOLD, 2)
 
 	local connection: RBXScriptConnection? = nil
 	local inputConnection: RBXScriptConnection? = nil
@@ -274,16 +493,74 @@ function QuestScreen.new(audio: any?): Screen
 	local elapsed = 0
 	local currentView: QuestViewModel.View? = nil
 	local rawPayload: any = nil
+	local activeTab = "line"
+	local page = 1
+	local refresh: () -> ()
+	local rawDaily: any = nil
+	local dailyClaimable = false
+	local dailyPending = false
+	local dailySyncConnection: RBXScriptConnection? = nil
+
+	local function setTabInternal(tabId: string)
+		if tabButtons[tabId] == nil then
+			return
+		end
+		activeTab = tabId
+		page = 1
+		if rawPayload ~= nil then
+			local view = QuestViewModel.fromPayload(rawPayload)
+			currentView = view
+			-- render is defined below; calling refresh is safe because Lua closures resolve at runtime.
+			refresh()
+		end
+	end
 
 	local function render(view: QuestViewModel.View)
 		currentView = view
 		xpLabel.Text = view.xpText
-		viewLabelHint.Text = view.hint
-		toggleButton.Text = if view.claimableCount > 0
-			then string.format("Quêtes (%d)", view.claimableCount)
+		rankLabel.Text = view.rankText
+		toggleButton.Text = if view.totalClaimableCount > 0
+			then string.format("Quêtes (%d)", view.totalClaimableCount)
 			else "Quêtes"
+		for _, tab in view.tabs do
+			local tabInfo = tabButtons[tab.id]
+			if tabInfo ~= nil then
+				tabInfo.label = tab.label
+				tabInfo.button.Text = if tab.claimableCount > 0
+					then string.format("%s (%d)", tab.label, tab.claimableCount)
+					else tab.label
+				tabInfo.button.BackgroundColor3 = if tab.id == activeTab then CORAL else INK
+				tabInfo.button.TextColor3 = CREAM
+			end
+		end
+
+		local activeTabView: QuestViewModel.TabView? = nil
+		for _, tab in view.tabs do
+			if tab.id == activeTab then
+				activeTabView = tab
+				break
+			end
+		end
+		if activeTabView == nil then
+			activeTab = "line"
+			activeTabView = view.tabs[1]
+		end
+		local list = if activeTabView ~= nil then activeTabView.quests else view.quests
+		hint.Text = if activeTabView ~= nil then activeTabView.hint else view.hint
+		local pages = math.max(1, math.ceil(#list / ROW_COUNT))
+		if page > pages then
+			page = pages
+		end
+		if page < 1 then
+			page = 1
+		end
+		prevButton.Visible = pages > 1
+		nextButton.Visible = pages > 1
+		pageLabel.Text = string.format("Page %d/%d", page, pages)
+
 		for index, row in rows do
-			local quest = view.quests[index]
+			local listIndex = (page - 1) * ROW_COUNT + index
+			local quest = list[listIndex]
 			if quest == nil then
 				row.frame.Visible = false
 				row.questId = nil
@@ -312,10 +589,9 @@ function QuestScreen.new(audio: any?): Screen
 		end
 	end
 
-	local function refresh()
+	refresh = function()
 		if rawPayload == nil then
-			local view = QuestViewModel.fromPayload(nil)
-			render(view)
+			render(QuestViewModel.fromPayload(nil))
 		else
 			render(QuestViewModel.fromPayload(rawPayload))
 		end
@@ -332,6 +608,74 @@ function QuestScreen.new(audio: any?): Screen
 		end
 	end
 
+	local function requestDailySync()
+		local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+		if remotes == nil then
+			return
+		end
+		local request = remotes:FindFirstChild("DailyRequest")
+		if request ~= nil and request:IsA("RemoteEvent") then
+			request:FireServer()
+		end
+	end
+
+	local function renderDaily()
+		local data = if type(rawDaily) == "table" then rawDaily else {}
+		dailyStreak.Text = if type(data.streakText) == "string" then data.streakText else "Série : 0/7 jours"
+		dailyClaimable = data.canClaim == true and not dailyPending
+		if dailyPending then
+			dailyClaimButton.Text = "…"
+		elseif dailyClaimable then
+			dailyClaimButton.Text = "Réclamer"
+		elseif data.claimedToday == true then
+			dailyClaimButton.Text = "Réclamé aujourd'hui"
+		else
+			dailyClaimButton.Text = "Indisponible"
+		end
+		dailyClaimButton.BackgroundColor3 = if dailyClaimable then GOLD else INK
+		dailyClaimButton.TextColor3 = if dailyClaimable then INK else CREAM
+		local days = if type(data.days) == "table" then data.days else {}
+		for index, cell in dailyCells do
+			local entry = days[index]
+			local state = if type(entry) == "table" and type(entry.state) == "string" then entry.state else "upcoming"
+			cell.day.Text = string.format("Jour %d", index)
+			cell.reward.Text = if type(entry) == "table" and type(entry.label) == "string" then entry.label else ""
+			if state == "today" then
+				cell.state.Text = "Aujourd'hui"
+				cell.state.TextColor3 = CORAL
+				cell.frame.BackgroundColor3 = Color3.fromRGB(252, 232, 190)
+			elseif state == "claimed" then
+				cell.state.Text = "Réclamé"
+				cell.state.TextColor3 = GAIN
+				cell.frame.BackgroundColor3 = Color3.fromRGB(214, 236, 220)
+			elseif state == "done" then
+				cell.state.Text = "Reçu"
+				cell.state.TextColor3 = MUTED
+				cell.frame.BackgroundColor3 = ROW_BG
+			else
+				cell.state.Text = "À venir"
+				cell.state.TextColor3 = MUTED
+				cell.frame.BackgroundColor3 = ROW_BG
+			end
+		end
+	end
+
+	local function openDaily()
+		dailyOverlay.Visible = true
+		if audio ~= nil then
+			audio:playCue("ui_click")
+		end
+		renderDaily()
+		requestDailySync()
+	end
+
+	local function closeDaily()
+		dailyOverlay.Visible = false
+		if audio ~= nil then
+			audio:playCue("ui_click")
+		end
+	end
+
 	local function setOpen(open: boolean)
 		panel.Visible = open == true
 		if panel.Visible then
@@ -340,12 +684,99 @@ function QuestScreen.new(audio: any?): Screen
 			end
 			refresh()
 			requestSync()
+			requestDailySync()
+		else
+			dailyOverlay.Visible = false
 		end
 	end
 
 	local function toggle()
 		setOpen(not panel.Visible)
 	end
+
+	for _, tabId in TAB_IDS do
+		local button = tabButtons[tabId].button
+		local activated = button.Activated:Connect(function()
+			if audio ~= nil then
+				audio:playCue("ui_click")
+			end
+			setTabInternal(tabId)
+		end)
+		table.insert(extraConnections, activated)
+	end
+	table.insert(
+		extraConnections,
+		prevButton.Activated:Connect(function()
+			if page > 1 then
+				page -= 1
+				if audio ~= nil then
+					audio:playCue("ui_click")
+				end
+				refresh()
+			end
+		end)
+	)
+	table.insert(
+		extraConnections,
+		nextButton.Activated:Connect(function()
+			local view = currentView
+			if view == nil then
+				return
+			end
+			local pages = 1
+			for _, tab in view.tabs do
+				if tab.id == activeTab then
+					pages = math.max(1, math.ceil(#tab.quests / ROW_COUNT))
+					break
+				end
+			end
+			if page < pages then
+				page += 1
+				if audio ~= nil then
+					audio:playCue("ui_click")
+				end
+				refresh()
+			end
+		end)
+	)
+
+	table.insert(
+		extraConnections,
+		dailyButton.Activated:Connect(function()
+			openDaily()
+		end)
+	)
+	table.insert(
+		extraConnections,
+		dailyBackButton.Activated:Connect(function()
+			closeDaily()
+		end)
+	)
+	table.insert(
+		extraConnections,
+		dailyClaimButton.Activated:Connect(function()
+			if not dailyClaimable or dailyPending then
+				return
+			end
+			local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+			if remotes == nil then
+				return
+			end
+			local claimEvent = remotes:FindFirstChild("DailyClaim")
+			if claimEvent == nil or not claimEvent:IsA("RemoteEvent") then
+				return
+			end
+			if audio ~= nil then
+				audio:playCue("ui_click")
+			end
+			dailyPending = true
+			dailyClaimable = false
+			renderDaily()
+			claimEvent:FireServer()
+			dailyPending = false
+			renderDaily()
+		end)
+	)
 
 	local api: Screen = {
 		start = function(_self: Screen)
@@ -363,8 +794,18 @@ function QuestScreen.new(audio: any?): Screen
 						render(QuestViewModel.fromPayload(payload))
 					end)
 				end
+				local dailySyncEvent = remotes:FindFirstChild("DailySync")
+				if dailySyncEvent ~= nil and dailySyncEvent:IsA("RemoteEvent") then
+					dailySyncConnection = dailySyncEvent.OnClientEvent:Connect(function(payload: any)
+						rawDaily = payload
+						dailyPending = false
+						renderDaily()
+					end)
+				end
 			end
+			renderDaily()
 			requestSync()
+			requestDailySync()
 			connection = RunService.Heartbeat:Connect(function(dt: number)
 				elapsed += math.min(math.max(dt, 0), 0.1)
 				if elapsed >= REFRESH_SECONDS then
@@ -401,6 +842,14 @@ function QuestScreen.new(audio: any?): Screen
 				syncConnection:Disconnect()
 				syncConnection = nil
 			end
+			if dailySyncConnection ~= nil then
+				dailySyncConnection:Disconnect()
+				dailySyncConnection = nil
+			end
+			for _, extra in extraConnections do
+				extra:Disconnect()
+			end
+			table.clear(extraConnections)
 			if screenGui.Parent ~= nil then
 				screenGui:Destroy()
 			end
@@ -420,6 +869,28 @@ function QuestScreen.new(audio: any?): Screen
 		end,
 		getView = function(_self: Screen): QuestViewModel.View?
 			return currentView
+		end,
+		setTab = function(_self: Screen, tabId: string)
+			setTabInternal(tabId)
+			refresh()
+		end,
+		getActiveTab = function(_self: Screen): string
+			return activeTab
+		end,
+		getPage = function(_self: Screen): number
+			return page
+		end,
+		isDailyOpen = function(_self: Screen): boolean
+			return dailyOverlay.Visible == true
+		end,
+		openDaily = function(_self: Screen)
+			openDaily()
+		end,
+		closeDaily = function(_self: Screen)
+			closeDaily()
+		end,
+		getDaily = function(_self: Screen): any
+			return rawDaily
 		end,
 	}
 

@@ -219,6 +219,16 @@ ExpeditionService.init = function(context)
 		elseif nextPhase == "Station" then
 			stateFolder:SetAttribute("Countdown", 0)
 			chiefKey = nil
+			local runtime: any = context.trainRuntime
+			if runtime ~= nil then
+				for _, player in Players:GetPlayers() do
+					runtime:updateProfile(TrainService.playerKey(player), function(profile)
+						if type(profile.stats) == "table" then
+							profile.stats.expeditions = (tonumber(profile.stats.expeditions) or 0) + 1
+						end
+					end)
+				end
+			end
 			broadcast("Retour à la gare. Prêt pour un nouveau départ.", "gain")
 			local quest: any = context.quest
 			if quest ~= nil then

@@ -12,6 +12,8 @@ local RunService = game:GetService("RunService")
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local CreatureDefs = require(ReplicatedStorage.Shared.Config.CreatureDefs)
 local TameRules = require(ReplicatedStorage.Shared.Game.TameRules)
+local ProgressionRules = require(ReplicatedStorage.Shared.Game.ProgressionRules)
+local BestiaryViewModel = require(ReplicatedStorage.Shared.Game.BestiaryViewModel)
 local ExpositionRules = require(ReplicatedStorage.Shared.Game.ExpositionRules)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
 local CreatureBuilder = require(script.Parent.Parent.World.CreatureBuilder)
@@ -22,6 +24,7 @@ export type CreatureApi = {
 	reset: () -> (),
 	getActiveCount: () -> number,
 	getSpeciesState: (string) -> string?,
+	sync: (Player) -> (),
 }
 
 local CreatureService: Lifecycle.System = {
@@ -273,6 +276,19 @@ CreatureService.init = function(context)
 		guard:notify(player, { text = text, kind = kind })
 	end
 
+	local bestiarySyncEvent: RemoteEvent = guard:createEvent("BestiarySync")
+	local function syncBestiary(player: Player)
+		local profile = getProfile(player)
+		if profile == nil then
+			return
+		end
+		local bestiary = if type(profile.bestiary) == "table" then profile.bestiary else {}
+		bestiarySyncEvent:FireClient(player, BestiaryViewModel.buildPayload(bestiary, CreatureDefs.ALL))
+	end
+	guard:createEvent("BestiaryRequest", function(player: Player)
+		syncBestiary(player)
+	end)
+
 	local function onBaitTriggered(slot: Slot, player: Player)
 		if not isExploring() then
 			notify(player, "Le convoi n'est pas encore arrivé sur l'île.", "info")
@@ -307,6 +323,10 @@ CreatureService.init = function(context)
 				"warn"
 			)
 			return
+		end
+		local baitQuest: any = context.quest
+		if baitQuest ~= nil then
+			baitQuest.onBaitPlaced(player)
 		end
 		local nextState, seconds = TameRules.baitOutcome(outcome)
 		local now = os.clock()
@@ -368,6 +388,7 @@ CreatureService.init = function(context)
 
 		local outcome: any = nil
 		local assignedSlot: number? = nil
+		local tameProgression: any = nil
 		local chroma = slot.chroma
 		mutateProfile(player, function(data)
 			if type(data.bestiary) ~= "table" then
@@ -376,10 +397,11 @@ CreatureService.init = function(context)
 			local result = TameRules.tame(data.bestiary, slot.def, chroma)
 			outcome = result
 			if result.ok then
-				if type(data.quests) ~= "table" then
-					data.quests = { line = {}, side = {}, daily = { dayKey = "", entries = {} }, xp = 0 }
+				ProgressionRules.ensure(data)
+				local gained = tonumber(result.xp) or 0
+				if gained > 0 then
+					tameProgression = ProgressionRules.applyXp(data, gained, "tame")
 				end
-				data.quests.xp = (tonumber(data.quests.xp) or 0) + (tonumber(result.xp) or 0)
 				data.stats.tames = (tonumber(data.stats.tames) or 0) + 1
 				local assigned, slotIndex = ExpositionRules.autoAssign(data, slot.def.id)
 				if assigned then
@@ -421,10 +443,20 @@ CreatureService.init = function(context)
 		notify(player, text, "gain")
 		playCue("echo_tame", slot.center)
 		playCue("echo_cry_" .. string.lower(slot.def.rarity), slot.center)
+		if tameProgression ~= nil and context.progression ~= nil then
+			context.progression:announce(player, tameProgression)
+		end
+		syncBestiary(player)
 
 		local quest: any = context.quest
 		if quest ~= nil then
 			quest.onTamed(player, slot.def.id)
+			if outcome.firstDiscovery then
+				quest.onDiscovered(player, slot.def.id, chroma)
+			end
+			if chroma then
+				quest.onChromaTamed(player)
+			end
 		end
 		logger.info("Echo tamed", {
 			player = player.Name,
@@ -468,6 +500,7 @@ CreatureService.init = function(context)
 									local gained = 0
 									local firstSpecies = false
 									local firstChroma = false
+									local discoveryProgression: any = nil
 									mutateProfile(player, function(data)
 										if type(data.bestiary) ~= "table" then
 											data.bestiary = {}
@@ -477,18 +510,19 @@ CreatureService.init = function(context)
 										firstSpecies = result.first
 										firstChroma = result.chromaFirst
 										if gained > 0 then
-											if type(data.quests) ~= "table" then
-												data.quests = {
-													line = {},
-													side = {},
-													daily = { dayKey = "", entries = {} },
-													xp = 0,
-												}
-											end
-											data.quests.xp = (tonumber(data.quests.xp) or 0) + gained
+											ProgressionRules.ensure(data)
+											discoveryProgression = ProgressionRules.applyXp(data, gained, "discovery")
 										end
 									end)
 									if gained > 0 then
+										if discoveryProgression ~= nil and context.progression ~= nil then
+											context.progression:announce(player, discoveryProgression)
+										end
+										syncBestiary(player)
+										local discoveryQuest: any = context.quest
+										if discoveryQuest ~= nil and firstSpecies then
+											discoveryQuest.onDiscovered(player, slot.def.id, false)
+										end
 										local label = if slot.chroma
 											then slot.def.name .. " chromatique"
 											else slot.def.name
@@ -593,6 +627,7 @@ CreatureService.init = function(context)
 			end
 			return slot.state
 		end,
+		sync = syncBestiary,
 	}
 	context.creatures = api
 	context.creatureConnections = connections

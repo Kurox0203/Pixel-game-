@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local SecretRules = require(ReplicatedStorage.Shared.Game.SecretRules)
+local ProgressionRules = require(ReplicatedStorage.Shared.Game.ProgressionRules)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
 local Validators = require(script.Parent.Parent.Security.Validators)
 local TrainService = require(script.Parent.TrainService)
@@ -117,6 +118,7 @@ SecretService.init = function(context)
 		end
 
 		local outcome: string = "error"
+		local progression: any = nil
 		mutateProfile(player, function(profile)
 			if profile.secrets.Foret == true then
 				outcome = "solved_already"
@@ -132,6 +134,7 @@ SecretService.init = function(context)
 			if result == "solved" then
 				profile.secrets.Foret = true
 				profile.items.cores[SecretRules.REWARD_CORE] = true
+				progression = ProgressionRules.applyXp(profile, 200, "secret")
 			end
 		end)
 
@@ -166,6 +169,9 @@ SecretService.init = function(context)
 				if other ~= player then
 					guard:notify(other, { text = "La voûte de la Sylve s'est ouverte !", kind = "info" })
 				end
+			end
+			if progression ~= nil and context.progression ~= nil then
+				context.progression:announce(player, progression)
 			end
 			local quest: any = context.quest
 			if quest ~= nil then

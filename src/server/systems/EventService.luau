@@ -11,6 +11,7 @@ local RunService = game:GetService("RunService")
 local Lifecycle = require(ReplicatedStorage.Shared.Core.Lifecycle)
 local HarvestRules = require(ReplicatedStorage.Shared.Game.HarvestRules)
 local EventRules = require(ReplicatedStorage.Shared.Game.EventRules)
+local ProgressionRules = require(ReplicatedStorage.Shared.Game.ProgressionRules)
 local IslandBuilder = require(script.Parent.Parent.World.IslandBuilder)
 local EnvironmentController = require(script.Parent.Parent.World.EnvironmentController)
 local TrainService = require(script.Parent.TrainService)
@@ -92,15 +93,21 @@ EventService.init = function(context)
 		end
 		local capacity = cargoCapacity()
 		local outcome: { [Player]: { added: number, lost: number } } = {}
+		local progressions: { [Player]: any } = {}
 		for _, player in Players:GetPlayers() do
 			local result = { added = 0, lost = 0 }
+			local progression: any = nil
 			mutateProfile(player, function(profile)
 				local cargo = HarvestRules.addToCargo(profile, EventRules.SPORE_RAIN.rewardResource, amount, capacity)
 				result.added = cargo.added
 				result.lost = cargo.lost
+				progression = ProgressionRules.applyXp(profile, 60, "event")
 			end)
 			outcome[player] = result
+			progressions[player] = progression
 		end
+		local quest: any = context.quest
+		local progressionApi: any = context.progression
 		for _, player in Players:GetPlayers() do
 			local result = outcome[player]
 			if result ~= nil and result.added > 0 then
@@ -113,6 +120,14 @@ EventService.init = function(context)
 					text = "Pluie de spores terminée : soute pleine, récompense perdue.",
 					kind = "warn",
 				})
+			end
+		end
+		for _, player in Players:GetPlayers() do
+			if progressions[player] ~= nil and progressionApi ~= nil then
+				progressionApi:announce(player, progressions[player])
+			end
+			if quest ~= nil then
+				quest.onEventSuccess(player)
 			end
 		end
 		logger.info("Spore rain reward granted", { harvestCount = harvestCount, amount = amount })

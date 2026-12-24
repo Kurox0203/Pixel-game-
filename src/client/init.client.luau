@@ -1,5 +1,6 @@
 --!strict
--- Client entry point. Starts the prototype controllers (train ride lock, HUD) and TrainScreen v0.
+-- Client entry point. Starts the prototype controllers (train ride lock, HUD) and the screens
+-- (Train, Quêtes, Atelier/Améliorations/Voyages/Jardin, Bestiaire, audio).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Shared = ReplicatedStorage:WaitForChild("Shared")
@@ -9,6 +10,8 @@ local AudioController = require(script.Controllers.AudioController)
 local HarvestHud = require(script.Screens.HarvestHud)
 local TrainScreen = require(script.Screens.TrainScreen)
 local QuestScreen = require(script.Screens.QuestScreen)
+local UpgradeScreen = require(script.Screens.UpgradeScreen)
+local BestiaryScreen = require(script.Screens.BestiaryScreen)
 
 local logger = Logger.new("Client")
 logger.info("Client bootstrap started", { placeId = game.PlaceId })
@@ -28,10 +31,18 @@ audio:start()
 local questScreen = QuestScreen.new(audio)
 questScreen:start()
 
+local upgradeScreen = UpgradeScreen.new(audio)
+upgradeScreen:start()
+
+local bestiaryScreen = BestiaryScreen.new(audio)
+bestiaryScreen:start()
+
 logger.info("Client prototype started", {
 	rideController = true,
 	hud = true,
 	trainScreen = true,
 	questScreen = true,
+	upgradeScreen = true,
+	bestiaryScreen = true,
 	audio = true,
 })

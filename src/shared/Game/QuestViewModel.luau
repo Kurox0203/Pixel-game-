@@ -1,8 +1,7 @@
 --!strict
--- BLOCK EXPRESS — pure view model for the Quests screen (phase 6 écran Quêtes, Forêt line).
--- No Roblox APIs and no requires. QuestService builds the payload with buildPayload; the client
--- renders it with fromPayload. The server stays authoritative: the screen only shows states and
--- sends claim requests, then re-renders the payload pushed by QuestSync.
+-- BLOCK EXPRESS — pure view model for the Quests screen (phase 6): 3 tabs (Ligne,
+-- Secondaires, Quotidiennes), line XP/rank header and pagination support. No Roblox APIs and no
+-- requires. QuestService builds the payload; QuestScreen renders it with fromPayload.
 
 export type QuestView = {
 	id: string,
@@ -18,6 +17,16 @@ export type QuestView = {
 	rewardText: string,
 }
 
+export type TabView = {
+	id: string,
+	label: string,
+	quests: { QuestView },
+	activeCount: number,
+	claimableCount: number,
+	hint: string,
+	empty: boolean,
+}
+
 export type View = {
 	xp: number,
 	xpText: string,
@@ -26,6 +35,16 @@ export type View = {
 	claimableCount: number,
 	hint: string,
 	empty: boolean,
+	sideQuests: { QuestView },
+	dailyQuests: { QuestView },
+	tabs: { TabView },
+	totalClaimableCount: number,
+	rank: number,
+	rankLabel: string,
+	xpIntoRank: number,
+	xpForNext: number,
+	rankText: string,
+	dailyDayKey: string,
 }
 
 local QuestViewModel: any = {}
@@ -42,6 +61,17 @@ local STATE_ORDER: { [string]: number } = {
 	complete = 2,
 	locked = 3,
 	claimed = 4,
+}
+
+local TAB_IDS = { "line", "side", "daily" }
+local TAB_LABELS: { [string]: string } = {
+	line = "Ligne",
+	side = "Secondaires",
+	daily = "Quotidiennes",
+}
+local TAB_EMPTY_HINTS: { [string]: string } = {
+	side = "Aucune quête secondaire disponible.",
+	daily = "Aucune quête quotidienne aujourd'hui.",
 }
 
 local function finiteNumber(value: any, fallback: number): number
@@ -116,11 +146,10 @@ function QuestViewModel.buildPayload(line: any, defs: { any }, xp: number, rewar
 	}
 end
 
--- Sanitises a payload (server or fake) into the render model used by QuestScreen.
-function QuestViewModel.fromPayload(payload: any): View
+local function parseQuests(source: any): ({ QuestView }, number, number)
 	local sourceQuests: { any } = {}
-	if type(payload) == "table" and type(payload.quests) == "table" then
-		for _, entry in payload.quests do
+	if type(source) == "table" then
+		for _, entry in source do
 			if type(entry) == "table" and type(entry.id) == "string" then
 				table.insert(sourceQuests, entry)
 			end
@@ -134,7 +163,6 @@ function QuestViewModel.fromPayload(payload: any): View
 		end
 		return tostring(a.id) < tostring(b.id)
 	end)
-
 	local quests: { QuestView } = {}
 	local activeCount = 0
 	local claimableCount = 0
@@ -166,24 +194,81 @@ function QuestViewModel.fromPayload(payload: any): View
 			rewardText = if type(entry.rewardText) == "string" then entry.rewardText else "",
 		})
 	end
+	return quests, activeCount, claimableCount
+end
+
+local function hintFor(tabId: string, count: number, activeCount: number, claimableCount: number): string
+	if count == 0 then
+		return TAB_EMPTY_HINTS[tabId] or "Aucune quête disponible."
+	elseif claimableCount > 0 then
+		return "Réclamez vos quêtes terminées."
+	elseif activeCount > 0 then
+		return "Continuez la quête en cours."
+	end
+	return "Toutes les quêtes sont réclamées."
+end
+
+-- Sanitises a payload (server or fake) into the render model used by QuestScreen.
+function QuestViewModel.fromPayload(payload: any): View
+	local lineQuests, lineActive, lineClaimable = parseQuests(if type(payload) == "table" then payload.quests else nil)
+	local sideSource = if type(payload) == "table" then payload.side else nil
+	local dailySource = if type(payload) == "table" then payload.daily else nil
+	local sideQuests, sideActive, sideClaimable = parseQuests(sideSource)
+	local dailyQuests, dailyActive, dailyClaimable = parseQuests(dailySource)
+
+	local lists: { [string]: { QuestView } } = { line = lineQuests, side = sideQuests, daily = dailyQuests }
+	local actives: { [string]: number } = { line = lineActive, side = sideActive, daily = dailyActive }
+	local claimables: { [string]: number } = { line = lineClaimable, side = sideClaimable, daily = dailyClaimable }
+	local tabs: { TabView } = {}
+	for _, tabId in TAB_IDS do
+		local quests = lists[tabId]
+		local active = actives[tabId]
+		local claimable = claimables[tabId]
+		table.insert(tabs, {
+			id = tabId,
+			label = TAB_LABELS[tabId],
+			quests = quests,
+			activeCount = active,
+			claimableCount = claimable,
+			hint = hintFor(tabId, #quests, active, claimable),
+			empty = #quests == 0,
+		})
+	end
 
 	local xp = math.max(0, math.floor(finiteNumber(payload and payload.xp, 0)))
-	local hint = "Toutes les quêtes sont réclamées."
-	if #quests == 0 then
-		hint = "Aucune quête disponible."
-	elseif claimableCount > 0 then
-		hint = "Réclamez vos quêtes terminées."
-	elseif activeCount > 0 then
-		hint = "Continuez la quête en cours."
-	end
+	local rank = math.clamp(math.floor(finiteNumber(payload and payload.rank, 1)), 1, 30)
+	local maxed = rank >= 30
+	local xpForNext = if maxed then 0 else math.max(0, math.floor(finiteNumber(payload and payload.xpForNext, 0)))
+	local xpIntoRank = math.max(0, math.floor(finiteNumber(payload and payload.xpIntoRank, 0)))
+	local rankLabel = if type(payload) == "table"
+			and type(payload.rankLabel) == "string"
+			and payload.rankLabel ~= ""
+		then payload.rankLabel
+		else string.format("Rang %d", rank)
+	local rankText = if maxed
+		then string.format("%s · rang max", rankLabel)
+		else string.format("%s · %d/%d XP", rankLabel, xpIntoRank, if xpForNext > 0 then xpForNext else 1)
+
 	return {
 		xp = xp,
 		xpText = string.format("%d XP", xp),
-		quests = quests,
-		activeCount = activeCount,
-		claimableCount = claimableCount,
-		hint = hint,
-		empty = #quests == 0,
+		quests = lineQuests,
+		activeCount = lineActive,
+		claimableCount = lineClaimable,
+		hint = hintFor("line", #lineQuests, lineActive, lineClaimable),
+		empty = #lineQuests == 0,
+		sideQuests = sideQuests,
+		dailyQuests = dailyQuests,
+		tabs = tabs,
+		totalClaimableCount = lineClaimable + sideClaimable + dailyClaimable,
+		rank = rank,
+		rankLabel = rankLabel,
+		xpIntoRank = xpIntoRank,
+		xpForNext = xpForNext,
+		rankText = rankText,
+		dailyDayKey = if type(payload) == "table" and type(payload.dailyDayKey) == "string"
+			then payload.dailyDayKey
+			else "",
 	}
 end
 
