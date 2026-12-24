@@ -21,7 +21,7 @@ local GameConfig = {
 
 		-- Gameplay.
 		NodeMaxHits = 3,
-		HarvestHoldSeconds = 1,
+		HarvestHoldSeconds = 1.2, -- T0 default; per-tier holds live in HarvestRules.toolHoldSeconds
 		InteractionDistance = 12,
 	},
 }

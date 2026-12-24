@@ -16,9 +16,31 @@ export type CargoResult = {
 local HarvestRules: any = {}
 
 HarvestRules.BASE_RESOURCE_YIELD = 10
+HarvestRules.MAILLET_BONUS_INTERVAL = 3
+HarvestRules.COOP_VEIN_MULTIPLIER = 3
+HarvestRules.COOP_VEIN_MIN_PLAYERS = 2
+HarvestRules.COOP_VEIN_RADIUS = 8
+
+local TOOL_HOLD_SECONDS = { 1.2, 0.9, 0.7 }
 
 local function isFinite(value: any): boolean
 	return type(value) == "number" and value == value and value ~= math.huge and value ~= -math.huge
+end
+
+-- Maillet hold time: T0 1.2 s, T1 0.9 s, T2 0.7 s. Invalid tiers fall back to T0.
+function HarvestRules.toolHoldSeconds(toolTier: number?): number
+	local tier = if isFinite(toolTier) then math.clamp(math.floor(toolTier :: number), 0, 2) else 0
+	return TOOL_HOLD_SECONDS[tier + 1]
+end
+
+-- T2 (Maillet Prismatique) adds +1 resource every 3 successful harvests.
+function HarvestRules.mailletBonus(toolTier: number?, harvests: number?): number
+	local tier = if isFinite(toolTier) then math.floor(toolTier :: number) else 0
+	local count = if isFinite(harvests) and (harvests :: number) > 0 then math.floor(harvests :: number) else 0
+	if tier >= 2 and count > 0 and count % HarvestRules.MAILLET_BONUS_INTERVAL == 0 then
+		return 1
+	end
+	return 0
 end
 
 function HarvestRules.computeYield(baseAmount: number, yieldBonusPercent: number?, eventMultiplier: number?): number

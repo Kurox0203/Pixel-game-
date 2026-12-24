@@ -118,11 +118,9 @@ return function(t)
 		local seveNode = island:FindFirstChild("Node_SeveCristalline")
 		h:moveNear(alice, seveNode)
 		h:advance(0.3)
-		for hit = 1, 3 do
+		for _ = 1, 3 do
+			h:wait(1.25) -- respect the T0 maillet hold (1.2 s)
 			h:trigger(h:prompt(seveNode), alice)
-			if hit < 3 then
-				h:wait(0.25)
-			end
 		end
 		local profile = profileOf(h, alice)
 		t:equal(profile.resources.SeveCristalline, 33)

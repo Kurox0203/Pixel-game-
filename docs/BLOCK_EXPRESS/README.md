@@ -4,29 +4,31 @@ BLOCK EXPRESS est un jeu Roblox multijoueur cosy dans un univers entièrement vo
 possède un train personnalisable qui voyage entre cinq mondes, explore des îles, récolte des
 ressources, apprivoise des créatures (« Échos »), construit des wagons et améliore sa locomotive.
 
-**Statut (24/12/2026)** : conception terminée, documentée et versionnée. **Phases 1 à 7 codées et
-vérifiées automatiquement** dans la limite « sans PC » : prototype jouable, sauvegarde v1,
-assemblage du train, île Forêt (secret, événement, quêtes), Échos et Laboratoire, crafting,
-progression, 12 quêtes, jardin, quotidien, Bestiaire, puis **phase 7 multijoueur** (tableau des
-départs, convoi 8 joueurs, bonus de convoi, droits chef/passagers, émotes, coups de cœur,
-invitations, déconnexions, 8 quais, `RemoteGuard` final ; voir
-[PHASE7_MULTIPLAYER.md](PHASE7_MULTIPLAYER.md)). **Phase 8 interface** livrée en grande partie :
-thème et composants, 7 nouveaux écrans finaux, 4 écrans historiques intégrés, HUD final,
-notifications, réglages persistants FR/EN, boutique, tableau des départs, butin automatique,
-45 icônes SVG + logo + carte, puis traduction FR/EN exhaustive et refonte des 4 écrans
-historiques et des émotes (voir [PHASE8_UI.md](PHASE8_UI.md)) ; restent le test de compréhension
-avec 3 nouveaux joueurs et l'upload Roblox réel. **Phase 9 optimisation et robustesse** livrée
-pour sa partie automatisable : budget de triangles/textures § 7 et streaming 256/1024, 12 PNG
-procéduraux, endurance 8 joueurs 1 h simulée, pannes DataStore, `BindToClose`, reprise de verrou
-de session, audit d'exploits et test de fuite de connexions, `validate-content` et
-`audit-assets` à jour (voir [PHASE9_ROBUSTESSE.md](PHASE9_ROBUSTESSE.md)). Restent bloqués sans
-PC/Studio : profilage MicroProfiler et onglet Performance, mesures CPU/mémoire mobile, 3 passes
-de QA, mobile réel, validation visuelle. Les **biomes 2 à 5** (Désert de cristal, Royaume
-glacé, Îles célestes, Monde volcanique) sont jouables : îles 160 × 160, kits de décor, 4
-ressources et 2 coffres par biome, 3 activateurs et secret par biome, événement ×2, ambiance et
-sons, 15 nouveaux Échos (25 au total), cloches et ponts de nuages des Îles célestes, carte à 5
-nœuds jouables et bestiaire 25/25 (voir [BIOMES_2_5.md](BIOMES_2_5.md)). La phase 10
-(publication) n'est pas commencée.
+**Statut (24/12/2026)** : conception terminée, documentée et versionnée. **Phases 1 à 9 codées et
+vérifiées automatiquement** dans la limite « sans PC » ; **62 tâches sur 84** sont cochées dans
+[roadmap.html](roadmap.html). Livrés : prototype jouable, sauvegarde v1, assemblage du train,
+île Forêt (secret, événement, quêtes), Échos et Laboratoire, crafting, progression, jardin,
+quotidien, Bestiaire, **phase 4 récolte et inventaire** (20 nœuds, 5 nœuds rares, **5 grandes
+veines co-op**, maillets T0 1,2 s / T1 0,9 s / T2 0,7 s avec +1 ressource sur 3, soute 150–550,
+inventaire et barre rapide, tests ; voir [HARVEST_RULES.md](HARVEST_RULES.md)), **phase 7
+multijoueur** (tableau des départs, convoi 8 joueurs, bonus +5 %/passager plafonné à +25 %,
+droits chef/passagers, émotes, coups de cœur, invitations, déconnexions, 8 quais, `RemoteGuard`
+final ; voir [PHASE7_MULTIPLAYER.md](PHASE7_MULTIPLAYER.md)), **phase 8 interface** (thème,
+7 écrans finaux + 4 écrans historiques intégrés, HUD, notifications, réglages FR/EN persistants,
+boutique, tableau des départs, butin automatique, 45 icônes SVG + logo + carte ; voir
+[PHASE8_UI.md](PHASE8_UI.md)), **phase 9 optimisation et robustesse** pour sa partie
+automatisable (budgets de triangles/textures et streaming 256/1024, 12 PNG procéduraux,
+endurance 8 joueurs 1 h simulée, pannes DataStore, `BindToClose`, reprise de verrou, audit
+d'exploits et fuites, `validate-content` et `audit-assets` ; voir
+[PHASE9_ROBUSTESSE.md](PHASE9_ROBUSTESSE.md)) et les **biomes 2 à 5** (Désert de cristal, Royaume
+glacé, Îles célestes, Monde volcanique : îles 160 × 160, kits, 4 ressources et 2 coffres par
+biome, secret et événement, 25 Échos au total, cloches et ponts de nuages, carte à 5 nœuds,
+bestiaire 25/25 ; voir [BIOMES_2_5.md](BIOMES_2_5.md)). **Il reste 22 tâches ouvertes**, toutes
+bloquées sans PC/Studio/appareils/joueurs : imports et uploads Roblox, tests visuels réels,
+matrice d'entrées, test de compréhension avec 3 nouveaux joueurs, MicroProfiler/Performance,
+mesures CPU/mémoire mobile, 3 passes de QA, tests à 3/5 testeurs et phase 10 (publication).
+Tout est préparé pour le PC dans [GUIDE_TEST_STUDIO.md](GUIDE_TEST_STUDIO.md) et
+[ETAT_FINAL.md](ETAT_FINAL.md).
 
 ## Sommaire
 
@@ -44,7 +46,7 @@ nœuds jouables et bestiaire 25/25 (voir [BIOMES_2_5.md](BIOMES_2_5.md)). La pha
 | [Assemblage du train — Profils (phase 2)](TRAIN_ASSEMBLY.md) | TrainRules, TrainAssembler depuis le profil, paliers, couleurs, plan des voitures, tests |
 | [Client train — TrainScreen v0, CarEffects, 7 véhicules (phase 2)](TRAIN_CLIENT.md) | Panneau train, effets vapeur/poussière/roues, contrôleur de trajet 7 véhicules, déconnexion du chef, tests |
 | [Quai de la gare (phase 2)](STATION_QUAY.md) | Modèle Quay (tablier, bandeau, fanion, panneau, lampadaires, banc), attributs, test headless |
-| [Règles de récolte, soute et trajet](HARVEST_RULES.md) | Rendement par palier, capacité de soute 150–550, surplus perdu, vitesse effective, tests |
+| [Règles de récolte, soute et trajet](HARVEST_RULES.md) | Rendement par palier, capacité de soute 150–550, surplus perdu, vitesse effective, grandes veines co-op, maillets T0/T1/T2, tests |
 | [Île Forêt — plan, terrain, ressources, coffres (phase 3)](FOREST_ISLAND.md) | BiomeDefs, plan 160 × 160, 4 ressources, 2 coffres, LootRules, budget d'île, tests |
 | [Forêt — secret et événement Pluie de spores (phase 3)](FOREST_SECRET_EVENT.md) | Totems/voûte/Moussarbre, EventRules/EventService, ambiance par attributs, tests |
 | [Forêt — quêtes de ligne 1 à 5 (phase 3)](FOREST_QUESTS.md) | QuestDefs/QuestRules/QuestService, événements serveur, récompenses, claims idempotents |
@@ -53,6 +55,8 @@ nœuds jouables et bestiaire 25/25 (voir [BIOMES_2_5.md](BIOMES_2_5.md)). La pha
 | [Phase 8 — interface finale](PHASE8_UI.md) | Thème, composants, 7 nouveaux écrans + 4 historiques intégrés, HUD, notifications, UIService, réglages FR/EN persistants, boutique, départs, butin automatique, 45 icônes SVG + logo + carte, tests matrice 4 profils |
 | [Phase 9 — optimisation et robustesse](PHASE9_ROBUSTESSE.md) | Streaming et budgets, textures § 7, endurance 8 joueurs, pannes DataStore, reprise de verrou, audit d'exploits et fuites, validate-content, audit-assets |
 | [Biomes 2 à 5](BIOMES_2_5.md) | Désert, Royaume glacé, Îles célestes, Monde volcanique : plans, kits, ressources, secrets, événements, butins, Échos, cloches, ambiances, tests |
+| [Guide de test Studio et préparation PC](GUIDE_TEST_STUDIO.md) | Imports/coffre GLB, upload des 25 WAV, 45 icônes SVG + logo/carte, 12 textures PNG, checklist des 3 passes de QA, préparation phase 10 |
+| [État final du projet](ETAT_FINAL.md) | Tableau de bord 62/84 tâches, livrables, vérifications, assets prêts, tâches bloquées sans PC, limites connues |
 | [Étagère du développement](roadmap.html) | Page HTML : toutes les tâches restantes sur des étagères, livres cliquables et cases à cocher |
 
 ## Décisions de cadrage (V1)

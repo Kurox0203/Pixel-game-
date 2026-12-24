@@ -117,11 +117,9 @@ local function mine(harness, player, nodeName: string, hits: number)
 	local node = activeIsland(harness):FindFirstChild(nodeName)
 	harness:moveNear(player, node)
 	harness:advance(0.3)
-	for hit = 1, hits do
+	for _ = 1, hits do
+		harness:wait(1.25) -- respect the T0 maillet hold (1.2 s)
 		harness:trigger(harness:prompt(node), player)
-		if hit < hits then
-			harness:wait(0.25)
-		end
 	end
 end
 
@@ -179,6 +177,11 @@ local function assertIslandHidden(t, island: Instance, biomeId: string)
 	local prompt = node:FindFirstChildOfClass("ProximityPrompt")
 	t:isTrue(prompt ~= nil)
 	t:isFalse(prompt.Enabled)
+	local vein = island:FindFirstChild("CoopVein")
+	t:isTrue(vein ~= nil, biomeId .. " coop vein exists")
+	local veinPrompt = vein:FindFirstChildOfClass("ProximityPrompt")
+	t:isTrue(veinPrompt ~= nil)
+	t:isFalse(veinPrompt.Enabled, biomeId .. " coop vein prompt hidden")
 end
 
 return function(t)
@@ -306,6 +309,18 @@ return function(t)
 				t:isTrue(prompt.Enabled == true, resource.nodeName .. " prompt enabled")
 				t:equal(prompt.ObjectText, resource.name)
 			end
+			local veinPart = island:FindFirstChild("CoopVein")
+			t:isTrue(veinPart ~= nil, "missing CoopVein")
+			t:equal(veinPart:GetAttribute("ResourceId"), def.coopVein.resourceId)
+			t:equal(veinPart:GetAttribute("Rare"), true)
+			t:equal(veinPart:GetAttribute("Coop"), true)
+			t:equal(veinPart:GetAttribute("HitsLeft"), 3)
+			local veinPrompt = h:prompt(veinPart)
+			t:isTrue(veinPrompt.Enabled == true, "CoopVein prompt enabled")
+			t:equal(veinPrompt.ActionText, "Récolter à 2")
+			t:equal(veinPrompt.ObjectText, string.format("%s — %s", def.coopVein.name, def.coopVein.resourceName))
+			t:equal(veinPrompt.MaxActivationDistance, 8)
+			t:equal(veinPrompt.HoldDuration, 1.2)
 			for _, chest in def.chests do
 				local part = island:FindFirstChild(chest.id)
 				t:isTrue(part ~= nil, "missing chest " .. chest.id)

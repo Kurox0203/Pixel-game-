@@ -108,7 +108,7 @@ return function(t)
 			end
 			p.resources.BoisDeSylve = 540
 		end)
-		h:wait(0.25)
+		h:wait(1.3)
 		h:clearNotifications(alice)
 		h:trigger(h:prompt(node), alice)
 		profile = h.context.trainRuntime:getProfile(key)
@@ -119,7 +119,7 @@ return function(t)
 		t:isTrue(hasNotification(h, alice, "5 perdu"))
 
 		-- Another hit on the full cargo adds nothing and loses all 15 units.
-		h:wait(0.25)
+		h:wait(1.3)
 		h:clearNotifications(alice)
 		h:trigger(h:prompt(node), alice)
 		profile = h.context.trainRuntime:getProfile(key)
