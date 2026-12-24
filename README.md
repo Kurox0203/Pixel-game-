@@ -13,8 +13,10 @@ attendent un PC/Studio, des appareils réels ou des joueurs (voir
 [`ETAT_FINAL.md`](docs/BLOCK_EXPRESS/ETAT_FINAL.md)). Les **127 modèles 3D** du jeu sont refaits
 en voxel avec GeoMeshy (sources Rhai, GLB et aperçus dans
 [`assets/BLOCK_EXPRESS/models/`](assets/BLOCK_EXPRESS/models/) ; galerie de revue :
-[`docs/BLOCK_EXPRESS/MODELES_VOXEL.html`](docs/BLOCK_EXPRESS/MODELES_VOXEL.html)) ; ils ne sont
-pas encore importés dans Roblox Studio.
+[`docs/BLOCK_EXPRESS/MODELES_VOXEL.html`](docs/BLOCK_EXPRESS/MODELES_VOXEL.html)). Le jeu charge
+ces modèles dès qu'ils sont importés en MeshParts dans `ReplicatedStorage.Assets.VoxelModels`
+(nom du MeshPart = id du GLB) et garde les formes procédurales en secours sinon ; aucun n'est
+encore importé dans Roblox Studio.
 
 ## Mise en route sur PC
 

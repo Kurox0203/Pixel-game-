@@ -5,7 +5,7 @@
   "pipeline": "Rhai source -> build/asset-compare/GeoMeshy/target/debug/geomeshy build -> GLB + PNG preview",
   "sourceRoot": "assets/BLOCK_EXPRESS/models",
   "notes": [
-    "Modeles voxel refaits avec GeoMeshy (Rhai -> GLB), pas encore importes dans Roblox Studio.",
+    "Modeles voxel refaits avec GeoMeshy (Rhai -> GLB) ; a importer en MeshParts dans ReplicatedStorage.Assets.VoxelModels pour que le jeu les charge (sinon repli procedural).",
     "Chaque GLB contient 1 mesh / 1 primitive avec COLOR_0 + NORMAL + POSITION ; apercus 4 vues dans previews/.",
     "Les budgets sont ceux de src/shared/Game/AssetBudget.luau ; les avertissements au-dessus de la cible sont admis, aucun max n'est depasse."
   ],

@@ -55,8 +55,8 @@ Dernier état connu dans le cloud (à rejouer avant chaque PR, commandes dans le
 | Vérification | Résultat |
 | --- | --- |
 | `stylua --check .`, `selene .`, `luau-lsp analyze` | 0 erreur, 0 avertissement |
-| `tests/run-unit.luau` | 218 tests, 42 suites, 0 échec |
-| `tests/run-headless.luau` | 102 tests, 29 suites, 0 échec (dont `Phase4.test.luau`) |
+| `tests/run-unit.luau` | 221 tests, 43 suites, 0 échec |
+| `tests/run-headless.luau` | 105 tests, 30 suites, 0 échec (dont `Phase4.test.luau`, `VoxelModels.test.luau`) |
 | `tests/run-save.luau` | 31 tests, 0 échec |
 | `tests/run-mock.luau` | 9 tests, 0 échec |
 | `scripts/validate-content.luau` | 0 erreur, 0 avertissement (5 biomes, 25 quêtes, 25 Échos, 25 cues) |
@@ -70,6 +70,7 @@ Dernier état connu dans le cloud (à rejouer avant chaque PR, commandes dans le
 | Asset | Emplacement | Nombre | État |
 | --- | --- | ---: | --- |
 | Coffre GLB | `assets/BLOCK_EXPRESS/chest/chest.glb` | 1 | 132 triangles, 1 MeshPart, 6 couleurs ; import Studio à faire. |
+| Modèles voxel | `assets/BLOCK_EXPRESS/models/**/*.glb` | 127 | 107 148 triangles, 1 MeshPart chacun ; importés en MeshParts dans `ReplicatedStorage.Assets.VoxelModels` (nom = id GLB) pour être chargés par le jeu, repli procédural sinon ; import Studio à faire. |
 | Audio WAV | `assets/BLOCK_EXPRESS/audio/*.wav` | 25 | 22 050 Hz mono 16 bits + `audio-manifest.json` ; branchés en `testAssetId` ; upload à faire. |
 | Icônes SVG | `assets/BLOCK_EXPRESS/ui/icons/*.svg` | 45 | 20 ressources, 8 navigation, 5 raretés, 4 actions, 4 objets, 4 statuts ; à exporter en PNG pour Roblox. |
 | Logo + carte | `assets/BLOCK_EXPRESS/ui/logo.svg`, `map.svg` | 2 | Utilisables pour la fiche et les miniatures. |
@@ -95,8 +96,10 @@ Procédure détaillée, réglages d'import et suivi : [`GUIDE_TEST_STUDIO.md`](G
 
 ## 6. Limites connues et choix honnêtes
 
-- Les modèles sont des volumes colorés procéduraux (gray-box) ; les modèles finis 3D et les
-  textures ne sont pas intégrés au rendu.
+- Les 127 modèles voxel GeoMeshy existent en GLB et le jeu sait les charger en MeshParts
+  (`ReplicatedStorage.Assets.VoxelModels`), mais aucun n'est encore importé dans Studio : le
+  rendu actuel reste les volumes procéduraux de secours (gray-box), et les textures ne sont pas
+  appliquées aux surfaces.
 - La recharge automatique d'un nœud 30 s après épuisement n'est pas implémentée : un nœud ou
   une veine épuisé reste désactivé jusqu'à la prochaine expédition (`HarvestService.reset`).
 - Le bouton « Poser » de l'écran Inventaire prépare le choix localement et ferme l'écran
@@ -112,8 +115,9 @@ Procédure détaillée, réglages d'import et suivi : [`GUIDE_TEST_STUDIO.md`](G
 ## 7. Ordre conseillé sur PC
 
 1. Lire [`GUIDE_TEST_STUDIO.md`](GUIDE_TEST_STUDIO.md) § 0 et ouvrir `build/place.rbxl`.
-2. Importer le coffre, uploader les 25 WAV (et les SVG exportés en PNG si souhaité), relancer
-   les tests unitaires après modification de `AudioDefs`.
+2. Importer le coffre et les 127 modèles voxel en MeshParts (`ReplicatedStorage.Assets.VoxelModels`,
+   voir [`GUIDE_TEST_STUDIO.md`](GUIDE_TEST_STUDIO.md) § 1.2), uploader les 25 WAV (et les SVG
+   exportés en PNG si souhaité), relancer les tests unitaires après modification de `AudioDefs`.
 3. Exécuter les 3 passes de QA, remplir la fiche de résultat, corriger les bugs.
 4. Mettre à jour `roadmap.html` (cases faites + mini rapport) et ouvrir une PR vers `main`.
 5. Passer à la phase 10 dans l'ordre : test privé, fiche/badges/icônes, produits et achats de

@@ -9,8 +9,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local GameConfig = require(ReplicatedStorage.Shared.Config.GameConfig)
 local BiomeDefs = require(ReplicatedStorage.Shared.Config.BiomeDefs)
 local BiomeSecrets = require(ReplicatedStorage.Shared.Game.BiomeSecrets)
+local VoxelModelDefs = require(ReplicatedStorage.Shared.Game.VoxelModelDefs)
 local ForestKit = require(script.Parent.ForestKit)
 local BiomeKit = require(script.Parent.BiomeKit)
+local VoxelModels = require(script.Parent.VoxelModels)
 
 local PROTOTYPE = GameConfig.Prototype
 
@@ -250,6 +252,25 @@ local function buildQuay(parent: Instance): Model
 	quay:SetAttribute("Length", 70)
 	quay:SetAttribute("TopY", 5.02)
 
+	-- Detailed quay: imported voxel mesh when available (deck top aligned at TopY = 5.02).
+	local quayMesh = VoxelModels.spawn(
+		VoxelModelDefs.STATION_QUAY,
+		quay,
+		{ x = 8.5, y = 5.02 - 1.4, z = -25 },
+		{ name = "QuayMesh", collide = true, touch = true, query = true }
+	)
+	if quayMesh ~= nil then
+		quay:SetAttribute("Source", "Voxel")
+		quay:SetAttribute("VoxelModelId", VoxelModelDefs.STATION_QUAY)
+		quay:SetAttribute("PartCount", 1)
+		quay:SetAttribute("Triangles", tonumber(quayMesh:GetAttribute("VoxelTriangles")) or 0)
+		quay:SetAttribute("MeshParts", 1)
+		quay.Parent = parent
+		return quay
+	end
+	quay:SetAttribute("Source", "Procedural")
+	quay:SetAttribute("MeshParts", 0)
+
 	newPart("QuayDeck", Vector3.new(9, 0.6, 70), CFrame.new(8.5, 4.72, -25), COLORS.quayDeck, quay)
 	newPart("QuayEdge", Vector3.new(0.5, 0.3, 70), CFrame.new(4.25, 5.17, -25), COLORS.quayEdge, quay)
 
@@ -281,6 +302,22 @@ local function buildModuleQuay(parent: Instance, number: number): Model
 	quay:SetAttribute("TonesPerFace", 4)
 	local cx = -24 - (number - 2) * 14
 	local cz = -25
+	local quayMesh = VoxelModels.spawn(
+		VoxelModelDefs.STATION_QUAY,
+		quay,
+		{ x = cx, y = 5.02 - 1.4, z = cz },
+		{ name = "QuayMesh", collide = true, touch = true, query = true }
+	)
+	if quayMesh ~= nil then
+		quay:SetAttribute("Source", "Voxel")
+		quay:SetAttribute("VoxelModelId", VoxelModelDefs.STATION_QUAY)
+		quay:SetAttribute("PartCount", 1)
+		quay:SetAttribute("Triangles", tonumber(quayMesh:GetAttribute("VoxelTriangles")) or 0)
+		quay:SetAttribute("MeshParts", 1)
+		quay.Parent = parent
+		return quay
+	end
+	quay:SetAttribute("Source", "Procedural")
 	local parts: { Part } = {
 		newPart("QuayDeck", Vector3.new(9, 0.6, 70), CFrame.new(cx, 4.72, cz), COLORS.quayDeck, quay),
 		newPart("QuayEdge", Vector3.new(0.5, 0.3, 70), CFrame.new(cx - 4.25, 5.17, cz), COLORS.quayEdge, quay),
@@ -385,47 +422,104 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 	island:SetAttribute("Cell", def.island.cell)
 	island:SetAttribute("Active", def.id == "Foret")
 
-	buildTerrain(island, def, palette)
+	local plan = def.island
+	local groundY = plan.center.y
 
-	newPart("Dock", Vector3.new(8, 4, 60), CFrame.new(def.dock.x, def.dock.y, def.dock.z), palette.dock, island)
+	local function propBase(position: { x: number, y: number, z: number }): { x: number, y: number, z: number }
+		return { x = position.x, y = groundY, z = position.z }
+	end
 
-	local streamFrom = def.stream.from
-	local streamTo = def.stream.to
-	local streamLength = streamTo.z - streamFrom.z
-	local stream = newPart(
-		"Stream",
-		Vector3.new(6, 0.12, streamLength),
-		CFrame.new(streamFrom.x, streamFrom.y + 0.06, (streamFrom.z + streamTo.z) / 2),
-		palette.water,
-		island
-	)
-	stream.Transparency = 0.25
-	stream.CanCollide = false
-	stream.Locked = true
+	-- Spawns an imported voxel MeshPart on the island ground (base y = clearing top, centered x/z).
+	local function spawnProp(
+		voxelId: string?,
+		name: string,
+		position: { x: number, y: number, z: number },
+		solid: boolean
+	): MeshPart?
+		if voxelId == nil then
+			return nil
+		end
+		return VoxelModels.spawn(voxelId, island, propBase(position), {
+			name = name,
+			collide = solid,
+			touch = solid,
+			query = solid,
+		})
+	end
 
-	if def.id ~= "Foret" then
-		local waterfall = newPart(
-			"Waterfall",
-			Vector3.new(6, 7, 0.8),
-			CFrame.new(def.waterfall.x, def.waterfall.y, def.waterfall.z),
+	-- Island terrain: the imported voxel territory mesh (heightPlan 20 x 20, dock, stream and
+	-- waterfall included, lowest layer at levelHeight below the clearing top) when available;
+	-- otherwise the procedural terrain columns, dock, stream and waterfall.
+	local territoryDef = VoxelModelDefs.forTerritory(def.id)
+	local terrainMesh: MeshPart? = nil
+	if territoryDef ~= nil then
+		terrainMesh = VoxelModels.spawn(
+			territoryDef.id,
+			island,
+			{ x = plan.center.x, y = groundY - plan.levelHeight, z = plan.center.z },
+			{ name = "Terrain", collide = true, touch = true, query = true }
+		)
+	end
+	if terrainMesh ~= nil and territoryDef ~= nil then
+		terrainMesh.Locked = true
+		island:SetAttribute("TerrainSource", "Voxel")
+		island:SetAttribute("TerrainVoxelModelId", territoryDef.id)
+	else
+		island:SetAttribute("TerrainSource", "Procedural")
+		buildTerrain(island, def, palette)
+
+		newPart("Dock", Vector3.new(8, 4, 60), CFrame.new(def.dock.x, def.dock.y, def.dock.z), palette.dock, island)
+
+		local streamFrom = def.stream.from
+		local streamTo = def.stream.to
+		local streamLength = streamTo.z - streamFrom.z
+		local stream = newPart(
+			"Stream",
+			Vector3.new(6, 0.12, streamLength),
+			CFrame.new(streamFrom.x, streamFrom.y + 0.06, (streamFrom.z + streamTo.z) / 2),
 			palette.water,
 			island
 		)
-		waterfall.Transparency = 0.35
-		waterfall.CanCollide = false
-		waterfall.Locked = true
+		stream.Transparency = 0.25
+		stream.CanCollide = false
+		stream.Locked = true
+
+		if def.id ~= "Foret" then
+			local waterfall = newPart(
+				"Waterfall",
+				Vector3.new(6, 7, 0.8),
+				CFrame.new(def.waterfall.x, def.waterfall.y, def.waterfall.z),
+				palette.water,
+				island
+			)
+			waterfall.Transparency = 0.35
+			waterfall.CanCollide = false
+			waterfall.Locked = true
+		end
 	end
 
 	local nodes: { NodeHandle } = {}
 	for _, nodeDef in def.resources do
 		local color = colorFromList(nodeDef.color)
-		local nodePart = newPart(
-			nodeDef.nodeName,
-			Vector3.new(4, 4, 4),
-			CFrame.new(nodeDef.position.x, nodeDef.position.y, nodeDef.position.z),
-			color,
-			island
-		)
+		local nodeVoxelDef = VoxelModelDefs.forResource(nodeDef.id)
+		local nodeMesh =
+			spawnProp(if nodeVoxelDef ~= nil then nodeVoxelDef.id else nil, nodeDef.nodeName, nodeDef.position, true)
+		local nodePart: BasePart
+		local nodeColor: Color3
+		if nodeMesh ~= nil then
+			-- Voxel meshes carry vertex colors: white keeps them intact and lets harvest darken them.
+			nodePart = nodeMesh
+			nodeColor = Color3.new(1, 1, 1)
+		else
+			nodePart = newPart(
+				nodeDef.nodeName,
+				Vector3.new(4, 4, 4),
+				CFrame.new(nodeDef.position.x, nodeDef.position.y, nodeDef.position.z),
+				color,
+				island
+			)
+			nodeColor = color
+		end
 		nodePart:SetAttribute("HitsLeft", PROTOTYPE.NodeMaxHits)
 		nodePart:SetAttribute("ResourceId", nodeDef.id)
 		nodePart:SetAttribute("Rare", nodeDef.rare)
@@ -437,7 +531,7 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 			resourceName = nodeDef.name,
 			resourceId = nodeDef.id,
 			maxHits = PROTOTYPE.NodeMaxHits,
-			color = color,
+			color = nodeColor,
 			rare = nodeDef.rare == true,
 		}
 		table.insert(nodes, node)
@@ -452,13 +546,24 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 		end
 	end
 	local veinColor = colorFromList(veinResource.color)
-	local veinPart = newPart(
-		veinDef.partName,
-		Vector3.new(6, 6, 6),
-		CFrame.new(veinDef.position.x, veinDef.position.y, veinDef.position.z),
-		veinColor,
-		island
-	)
+	local veinVoxelDef = VoxelModelDefs.forVein(def.id)
+	local veinMesh =
+		spawnProp(if veinVoxelDef ~= nil then veinVoxelDef.id else nil, veinDef.partName, veinDef.position, true)
+	local veinPart: BasePart
+	local veinHandleColor: Color3
+	if veinMesh ~= nil then
+		veinPart = veinMesh
+		veinHandleColor = Color3.new(1, 1, 1)
+	else
+		veinPart = newPart(
+			veinDef.partName,
+			Vector3.new(6, 6, 6),
+			CFrame.new(veinDef.position.x, veinDef.position.y, veinDef.position.z),
+			veinColor,
+			island
+		)
+		veinHandleColor = veinColor
+	end
 	veinPart:SetAttribute("HitsLeft", PROTOTYPE.NodeMaxHits)
 	veinPart:SetAttribute("ResourceId", veinDef.resourceId)
 	veinPart:SetAttribute("Rare", true)
@@ -478,18 +583,26 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 		resourceName = veinDef.resourceName,
 		resourceId = veinDef.resourceId,
 		maxHits = PROTOTYPE.NodeMaxHits,
-		color = veinColor,
+		color = veinHandleColor,
 	}
 
 	local chests: { ChestHandle } = {}
 	for _, chestDef in def.chests do
-		local chestPart = newPart(
-			chestDef.id,
-			Vector3.new(4, 3, 2),
-			CFrame.new(chestDef.position.x, chestDef.position.y, chestDef.position.z),
-			if chestDef.hidden then COLORS.chestHidden else COLORS.chest,
-			island
-		)
+		local chestVoxelDef = VoxelModelDefs.chest(chestDef.hidden)
+		local chestMesh =
+			spawnProp(if chestVoxelDef ~= nil then chestVoxelDef.id else nil, chestDef.id, chestDef.position, true)
+		local chestPart: BasePart
+		if chestMesh ~= nil then
+			chestPart = chestMesh
+		else
+			chestPart = newPart(
+				chestDef.id,
+				Vector3.new(4, 3, 2),
+				CFrame.new(chestDef.position.x, chestDef.position.y, chestDef.position.z),
+				if chestDef.hidden then COLORS.chestHidden else COLORS.chest,
+				island
+			)
+		end
 		chestPart:SetAttribute("Kind", chestDef.kind)
 		chestPart:SetAttribute("Hidden", chestDef.hidden)
 		local chestPrompt = newPrompt(chestPart, "Ouvrir", chestDef.name, 0.5, 8)
@@ -514,15 +627,27 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 	local returnPrompt = newPrompt(returnBoard, "Rentrer à la gare", "Tableau de retour", 1, 10)
 
 	-- Biome secret: 3 activators, the Vault and the guardian (hidden until solved).
+	local totemVoxelDef = VoxelModelDefs.forSecret(def.id, "totem")
 	local totems: { TotemHandle } = {}
 	for _, totemDef in def.totems do
-		local totemPart = newPart(
+		local totemMesh = spawnProp(
+			if totemVoxelDef ~= nil then totemVoxelDef.id else nil,
 			totemDef.partName,
-			Vector3.new(2, 5, 2),
-			CFrame.new(totemDef.position.x, totemDef.position.y, totemDef.position.z),
-			palette.totemIdle,
-			island
+			totemDef.position,
+			true
 		)
+		local totemPart: BasePart
+		if totemMesh ~= nil then
+			totemPart = totemMesh
+		else
+			totemPart = newPart(
+				totemDef.partName,
+				Vector3.new(2, 5, 2),
+				CFrame.new(totemDef.position.x, totemDef.position.y, totemDef.position.z),
+				palette.totemIdle,
+				island
+			)
+		end
 		totemPart:SetAttribute("TotemIndex", totemDef.index)
 		totemPart:SetAttribute("Activated", false)
 		local totemPrompt = newPrompt(
@@ -538,17 +663,30 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 
 	local extras: { ExtraHandle } = {}
 	local extraDef = def.extraMechanism
+	local extraVoxelId: string? = nil
+	if extraDef ~= nil and extraDef.kind == "Cloche" then
+		local bellDef = VoxelModelDefs.windBell()
+		if bellDef ~= nil then
+			extraVoxelId = bellDef.id
+		end
+	end
 	if extraDef ~= nil then
 		for index = 1, #extraDef.partNames do
 			local position = extraDef.positions[index]
 			if position ~= nil then
-				local part = newPart(
-					extraDef.partNames[index],
-					Vector3.new(2, 3, 2),
-					CFrame.new(position.x, position.y, position.z),
-					palette.totemIdle,
-					island
-				)
+				local mesh = spawnProp(extraVoxelId, extraDef.partNames[index], position, true)
+				local part: BasePart
+				if mesh ~= nil then
+					part = mesh
+				else
+					part = newPart(
+						extraDef.partNames[index],
+						Vector3.new(2, 3, 2),
+						CFrame.new(position.x, position.y, position.z),
+						palette.totemIdle,
+						island
+					)
+				end
 				part:SetAttribute("ExtraKind", extraDef.kind)
 				part:SetAttribute("ExtraIndex", index)
 				part:SetAttribute("Activated", false)
@@ -588,23 +726,38 @@ local function buildIsland(parent: Instance, def: BiomeDefs.BiomeDef): IslandRec
 		end
 	end
 
-	local vault = newPart(
-		"Vault",
-		Vector3.new(5, 4, 2),
-		CFrame.new(def.vault.x, def.vault.y, def.vault.z),
-		palette.vaultClosed,
-		island
-	)
+	local vaultVoxelDef = VoxelModelDefs.forSecret(def.id, "voute")
+	local vaultMesh = spawnProp(if vaultVoxelDef ~= nil then vaultVoxelDef.id else nil, "Vault", def.vault, true)
+	local vault: BasePart
+	if vaultMesh ~= nil then
+		vault = vaultMesh
+	else
+		vault = newPart(
+			"Vault",
+			Vector3.new(5, 4, 2),
+			CFrame.new(def.vault.x, def.vault.y, def.vault.z),
+			palette.vaultClosed,
+			island
+		)
+	end
 	vault:SetAttribute("Open", false)
 
 	local guardianName = if def.id == "Foret" then "Moussarbre" else "Guardian"
-	local guardian = newPart(
-		guardianName,
-		Vector3.new(4, 6, 4),
-		CFrame.new(def.moussarbre.x, def.moussarbre.y, def.moussarbre.z),
-		palette.guardian,
-		island
-	)
+	local guardianVoxelDef = VoxelModelDefs.forSecret(def.id, "gardien")
+	local guardianMesh =
+		spawnProp(if guardianVoxelDef ~= nil then guardianVoxelDef.id else nil, guardianName, def.moussarbre, true)
+	local guardian: BasePart
+	if guardianMesh ~= nil then
+		guardian = guardianMesh
+	else
+		guardian = newPart(
+			guardianName,
+			Vector3.new(4, 6, 4),
+			CFrame.new(def.moussarbre.x, def.moussarbre.y, def.moussarbre.z),
+			palette.guardian,
+			island
+		)
+	end
 	guardian.CanCollide = false
 	guardian.Transparency = 1
 	guardian:SetAttribute("Awake", false)
@@ -692,6 +845,7 @@ end
 
 function IslandBuilder.build(parent: Instance?): World
 	local container = parent or workspace
+	VoxelModels.reset()
 	for _, name in
 		{
 			"Station",

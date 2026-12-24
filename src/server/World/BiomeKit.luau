@@ -1,10 +1,12 @@
 --!strict
--- Builds the 8 procedural kit models of a biome (2 to 5) on its island from BiomeKits specs.
--- Every Part carries its 4 face tints (Tint1..Tint4, TonesPerFace = 4) and the model exposes
--- its triangle count (1 Part = 12 triangles, 0 MeshParts) for per-island budget checks.
+-- Builds the 8 kit models of a biome (2 to 5) on its island from BiomeKits specs. When the
+-- matching voxel model is imported as a MeshPart template, the model is a single MeshPart clone
+-- instead of the Part boxes; otherwise the procedural recipe is built (4 face tints, 0 MeshParts).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local BiomeKits = require(ReplicatedStorage.Shared.Game.BiomeKits)
+local VoxelModelDefs = require(ReplicatedStorage.Shared.Game.VoxelModelDefs)
+local VoxelModels = require(script.Parent.VoxelModels)
 
 export type Placement = { id: string, position: { x: number, y: number, z: number } }
 
@@ -44,13 +46,36 @@ function BiomeKit.build(
 	model:SetAttribute("KitId", spec.id)
 	model:SetAttribute("KitName", spec.name)
 	model:SetAttribute("Category", spec.category)
-	model:SetAttribute("PartCount", spec.parts)
-	model:SetAttribute("Triangles", spec.triangles)
-	model:SetAttribute("MeshParts", spec.meshParts)
-	model:SetAttribute("TonesPerFace", spec.tonesPerFace)
+	model:SetAttribute("TonesPerFace", BiomeKits.TONES_PER_FACE)
 	model:SetAttribute("PositionX", position.x)
 	model:SetAttribute("PositionY", position.y)
 	model:SetAttribute("PositionZ", position.z)
+
+	-- Imported voxel MeshPart when its GLB template exists (accented kit ids map to ASCII ids).
+	local voxelDef = VoxelModelDefs.forKit(biomeId, spec.id)
+	if voxelDef ~= nil then
+		local mesh = VoxelModels.spawn(
+			voxelDef.id,
+			model,
+			{ x = position.x, y = position.y, z = position.z },
+			{ name = "Mesh", collide = false, touch = false, query = false }
+		)
+		if mesh ~= nil then
+			model:SetAttribute("Source", "Voxel")
+			model:SetAttribute("VoxelModelId", voxelDef.id)
+			model:SetAttribute("PartCount", 1)
+			model:SetAttribute("Triangles", voxelDef.triangles)
+			model:SetAttribute("MeshParts", 1)
+			model.Parent = parent
+			return model
+		end
+	end
+
+	-- Procedural fallback: Parts with 4 tints per face, 0 MeshParts.
+	model:SetAttribute("Source", "Procedural")
+	model:SetAttribute("PartCount", spec.parts)
+	model:SetAttribute("Triangles", spec.triangles)
+	model:SetAttribute("MeshParts", spec.meshParts)
 
 	for _, box in spec.boxes do
 		local base = BiomeKits.color(biomeId, box.color)
@@ -96,18 +121,33 @@ function BiomeKit.buildAll(island: Instance, biomeId: string): Model?
 	folder:SetAttribute("BiomeId", biomeId)
 	local count = 0
 	local totalTriangles = 0
+	local meshParts = 0
+	local voxelCount = 0
+	local proceduralCount = 0
 	for index, spec in specs do
 		local placement = PLACEMENTS[(index - 1) % #PLACEMENTS + 1]
 		local model = BiomeKit.build(folder, biomeId, spec.id, placement.position)
 		if model ~= nil then
 			count += 1
 			totalTriangles += tonumber(model:GetAttribute("Triangles")) or 0
+			meshParts += tonumber(model:GetAttribute("MeshParts")) or 0
+			if model:GetAttribute("Source") == "Voxel" then
+				voxelCount += 1
+			else
+				proceduralCount += 1
+			end
 		end
 	end
 	folder:SetAttribute("KitModelCount", count)
 	folder:SetAttribute("TonesPerFace", 4)
-	folder:SetAttribute("MeshParts", 0)
+	folder:SetAttribute("MeshParts", meshParts)
 	folder:SetAttribute("Triangles", totalTriangles)
+	folder:SetAttribute("VoxelModelCount", voxelCount)
+	folder:SetAttribute("ProceduralModelCount", proceduralCount)
+	folder:SetAttribute(
+		"Source",
+		if voxelCount == 0 then "Procedural" elseif proceduralCount == 0 then "Voxel" else "Mixed"
+	)
 	folder.Parent = island
 	return folder
 end

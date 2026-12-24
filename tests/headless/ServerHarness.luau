@@ -28,6 +28,12 @@ function Harness.new(options)
 	local serverScriptService = host:getService("ServerScriptService")
 	local serverScript = loader:mount(serverScriptService, "src/server", "Server")
 
+	-- Test hook run after the services exist and before the server boots (for example to create
+	-- ReplicatedStorage.Assets.VoxelModels templates before the world is built).
+	if opts.setup ~= nil then
+		opts.setup(host, loader)
+	end
+
 	for _, name in opts.players or {} do
 		host:addPlayer(name)
 	end
