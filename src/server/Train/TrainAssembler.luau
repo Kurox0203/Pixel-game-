@@ -7,6 +7,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TrainRules = require(ReplicatedStorage.Shared.Game.TrainRules)
 local ExpositionRules = require(ReplicatedStorage.Shared.Game.ExpositionRules)
+local VoxelModelDefs = require(ReplicatedStorage.Shared.Game.VoxelModelDefs)
+local VoxelModels = require(script.Parent.Parent.World.VoxelModels)
 
 export type PartOffset = { part: BasePart, offset: CFrame }
 
@@ -51,6 +53,34 @@ local DECOR: PartOptions = { collide = false }
 
 local function toColor3(color: TrainRules.RGB): Color3
 	return Color3.fromRGB(color.r, color.g, color.b)
+end
+
+-- Triangles counted per part: voxel MeshParts carry their GLB triangle count as an attribute.
+local function partTriangles(part: BasePart): number
+	local voxel = part:GetAttribute("VoxelTriangles")
+	if type(voxel) == "number" then
+		return voxel
+	end
+	return 12
+end
+
+-- Wagon kind stored on the car model (CarModel attribute), without building procedural details.
+local function carModelKind(entry: TrainRules.CarPlanEntry): string
+	local wagonId = entry.wagonId
+	if wagonId == "maison" then
+		return "Maison"
+	elseif wagonId == "atelier" then
+		return "Atelier"
+	elseif wagonId == "stockage" then
+		return "Stockage"
+	elseif wagonId == "laboratoire" then
+		return "Laboratoire"
+	elseif wagonId == "jardin" then
+		return "Jardin"
+	elseif wagonId == "exposition" then
+		return "Exposition"
+	end
+	return "Standard"
 end
 
 -- Four face tints per part (78 %, 90 %, 100 %, 112 % of the base color), stored as attributes
@@ -674,18 +704,34 @@ function TrainAssembler.build(parent: Instance?, trainData: any?): TrainInstance
 		transparency = 1,
 	})
 
-	-- Locomotive: single solid block from z = -13 to z = 0, flush with the first car.
-	addPart(parts, "Locomotive", Vector3.new(7, 6, 13), CFrame.new(0, 3, -6.5), toColor3(tier.color), model)
-	addPart(
-		parts,
-		"LocomotiveTrim",
-		Vector3.new(7.2, 1.2, 0.8),
-		CFrame.new(0, 4.2, -0.4),
-		toColor3(tier.accent),
-		model,
-		{ collide = false }
-	)
-	addLocomotiveDetails(parts, model, tier)
+	-- Locomotive: imported voxel mesh for the T0 "Vapeur de Bois" when its template exists;
+	-- tiers 1-5 and the no-template case keep the procedural block and details.
+	local locomotiveDef = VoxelModelDefs.forLocomotive(stats.tier)
+	local locomotiveMesh: MeshPart? = nil
+	if locomotiveDef ~= nil then
+		locomotiveMesh = VoxelModels.spawn(
+			locomotiveDef.id,
+			model,
+			{ x = 0, y = 0, z = -6.5 },
+			{ name = "Locomotive", collide = false, touch = false, query = false }
+		)
+	end
+	if locomotiveMesh ~= nil then
+		table.insert(parts, { part = locomotiveMesh, offset = locomotiveMesh.CFrame })
+	else
+		-- Single solid block from z = -13 to z = 0, flush with the first car, plus details.
+		addPart(parts, "Locomotive", Vector3.new(7, 6, 13), CFrame.new(0, 3, -6.5), toColor3(tier.color), model)
+		addPart(
+			parts,
+			"LocomotiveTrim",
+			Vector3.new(7.2, 1.2, 0.8),
+			CFrame.new(0, 4.2, -0.4),
+			toColor3(tier.accent),
+			model,
+			{ collide = false }
+		)
+		addLocomotiveDetails(parts, model, tier)
+	end
 
 	for _, entry in plan do
 		local index = entry.index
@@ -701,9 +747,29 @@ function TrainAssembler.build(parent: Instance?, trainData: any?): TrainInstance
 		local floorColor = toColor3(entry.palette.primary)
 		local wallColor = toColor3(entry.palette.secondary)
 		local accentColor = toColor3(entry.palette.accent)
-		car:SetAttribute("CarModel", addCarDetails(parts, car, entry, accentColor, data))
 
-		-- Floor: top at local y = 0.
+		-- Imported voxel wagon when its template exists: shell, walls and interior details are one
+		-- MeshPart; the colliding procedural floor and the invisible RideZone are kept for gameplay.
+		local wagonDef = VoxelModelDefs.forWagon(entry.wagonId)
+		local wagonMesh: MeshPart? = nil
+		if wagonDef ~= nil then
+			-- Wagon GLB: floor top at local y = 1.85, base at y = 0; base at -1.85 puts the voxel
+			-- floor top on the procedural floor plane (local y = 0).
+			wagonMesh = VoxelModels.spawn(
+				wagonDef.id,
+				car,
+				{ x = 0, y = -1.85, z = carZ },
+				{ name = string.format("WagonMesh_%d", index), collide = false, touch = false, query = false }
+			)
+		end
+		if wagonMesh ~= nil then
+			table.insert(parts, { part = wagonMesh, offset = wagonMesh.CFrame })
+			car:SetAttribute("CarModel", carModelKind(entry))
+		else
+			car:SetAttribute("CarModel", addCarDetails(parts, car, entry, accentColor, data))
+		end
+
+		-- Floor: top at local y = 0 (always procedural so characters stand inside the car).
 		addPart(
 			parts,
 			string.format("CarFloor_%d", index),
@@ -713,42 +779,44 @@ function TrainAssembler.build(parent: Instance?, trainData: any?): TrainInstance
 			car
 		)
 
-		-- Side walls with a 3-stud doorway in the middle (z from carZ - 1.5 to carZ + 1.5).
-		for _, side in { -1, 1 } do
-			local x = side * (CAR_WIDTH / 2 - WALL_THICKNESS / 2)
-			local prefix = if side < 0 then "Left" else "Right"
+		if wagonMesh == nil then
+			-- Side walls with a 3-stud doorway in the middle (z from carZ - 1.5 to carZ + 1.5).
+			for _, side in { -1, 1 } do
+				local x = side * (CAR_WIDTH / 2 - WALL_THICKNESS / 2)
+				local prefix = if side < 0 then "Left" else "Right"
+				for _, along in { -1, 1 } do
+					addPart(
+						parts,
+						string.format("%sWall%s_%d", prefix, if along < 0 then "Rear" else "Front", index),
+						Vector3.new(WALL_THICKNESS, WALL_HEIGHT, 5),
+						CFrame.new(x, WALL_HEIGHT / 2, carZ + along * 4),
+						wallColor,
+						car
+					)
+				end
+				-- Accent trim along the top of each side wall (palette accent color).
+				addPart(
+					parts,
+					string.format("%sTrim_%d", prefix, index),
+					Vector3.new(WALL_THICKNESS + 0.1, 0.6, entry.length - 1),
+					CFrame.new(x, WALL_HEIGHT - 0.5, carZ),
+					accentColor,
+					car,
+					{ collide = false }
+				)
+			end
+
+			-- End walls.
 			for _, along in { -1, 1 } do
 				addPart(
 					parts,
-					string.format("%sWall%s_%d", prefix, if along < 0 then "Rear" else "Front", index),
-					Vector3.new(WALL_THICKNESS, WALL_HEIGHT, 5),
-					CFrame.new(x, WALL_HEIGHT / 2, carZ + along * 4),
+					string.format("EndWall%s_%d", if along < 0 then "Rear" else "Front", index),
+					Vector3.new(CAR_WIDTH, WALL_HEIGHT, WALL_THICKNESS),
+					CFrame.new(0, WALL_HEIGHT / 2, carZ + along * (entry.length / 2 - WALL_THICKNESS / 2)),
 					wallColor,
 					car
 				)
 			end
-			-- Accent trim along the top of each side wall (palette accent color).
-			addPart(
-				parts,
-				string.format("%sTrim_%d", prefix, index),
-				Vector3.new(WALL_THICKNESS + 0.1, 0.6, entry.length - 1),
-				CFrame.new(x, WALL_HEIGHT - 0.5, carZ),
-				accentColor,
-				car,
-				{ collide = false }
-			)
-		end
-
-		-- End walls.
-		for _, along in { -1, 1 } do
-			addPart(
-				parts,
-				string.format("EndWall%s_%d", if along < 0 then "Rear" else "Front", index),
-				Vector3.new(CAR_WIDTH, WALL_HEIGHT, WALL_THICKNESS),
-				CFrame.new(0, WALL_HEIGHT / 2, carZ + along * (entry.length / 2 - WALL_THICKNESS / 2)),
-				wallColor,
-				car
-			)
 		end
 
 		-- Invisible ride zone: a character whose root is inside is carried by TrainRideController.
@@ -770,30 +838,44 @@ function TrainAssembler.build(parent: Instance?, trainData: any?): TrainInstance
 			end
 		end
 
-		-- Mesh and tint metadata for this car (1 Part = 12 triangles, 0 MeshParts).
-		local carPartCount = 0
+		-- Mesh and tint metadata for this car (procedural Part = 12 triangles, voxel MeshPart = GLB
+		-- triangle count).
+		local carTriangles = 0
+		local carMeshParts = 0
 		for _, item in parts do
 			if item.part.Parent == car then
-				carPartCount += 1
+				carTriangles += partTriangles(item.part)
+				if item.part:IsA("MeshPart") then
+					carMeshParts += 1
+				end
 			end
 		end
-		car:SetAttribute("Triangles", carPartCount * 12)
-		car:SetAttribute("MeshParts", 0)
+		car:SetAttribute("Triangles", carTriangles)
+		car:SetAttribute("MeshParts", carMeshParts)
 		car:SetAttribute("TonesPerFace", 4)
+		car:SetAttribute("Source", if carMeshParts > 0 then "Voxel" else "Procedural")
 	end
 
-	local locomotivePartCount = 0
+	local totalTriangles = 0
+	local locomotiveTriangles = 0
+	local meshParts = 0
 	for _, item in parts do
+		local triangles = partTriangles(item.part)
+		totalTriangles += triangles
+		if item.part:IsA("MeshPart") then
+			meshParts += 1
+		end
 		if item.part.Parent == model then
-			locomotivePartCount += 1
+			locomotiveTriangles += triangles
 		end
 	end
-	model:SetAttribute("Triangles", #parts * 12)
-	model:SetAttribute("ConvoyTriangles", #parts * 12)
-	model:SetAttribute("LocomotiveTriangles", locomotivePartCount * 12)
-	model:SetAttribute("MeshParts", 0)
+	model:SetAttribute("Triangles", totalTriangles)
+	model:SetAttribute("ConvoyTriangles", totalTriangles)
+	model:SetAttribute("LocomotiveTriangles", locomotiveTriangles)
+	model:SetAttribute("MeshParts", meshParts)
 	model:SetAttribute("TonesPerFace", 4)
 	model:SetAttribute("BudgetCategory", "train_convoy")
+	model:SetAttribute("Source", if meshParts > 0 then "Voxel" else "Procedural")
 
 	model.Parent = container
 	return {

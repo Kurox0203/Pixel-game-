@@ -269,6 +269,7 @@ local CLASS_PARENT = {
 	Model = "Instance",
 	BasePart = "Instance",
 	Part = "BasePart",
+	MeshPart = "BasePart",
 	SpawnLocation = "Part",
 	ProximityPrompt = "Instance",
 	RemoteEvent = "Instance",
@@ -303,7 +304,7 @@ local CLASS_PARENT = {
 	UserInputService = "Instance",
 }
 
-local PART_CLASSES = { BasePart = true, Part = true, SpawnLocation = true }
+local PART_CLASSES = { BasePart = true, Part = true, MeshPart = true, SpawnLocation = true }
 
 local EVENTS_BY_CLASS = {
 	ProximityPrompt = { "Triggered" },
@@ -464,6 +465,25 @@ end
 
 function InstanceMethods.Destroy(self)
 	destroyInstance(self)
+end
+
+-- Deep copy used by the voxel template loader (MeshPart templates are cloned into the world).
+function InstanceMethods.Clone(self)
+	local host = rawget(self, "_host")
+	local clone = host:newInstance(rawget(self, "_className"))
+	local cloneProps = getProps(clone)
+	for key, value in getProps(self) do
+		cloneProps[key] = value
+	end
+	local cloneAttributes = rawget(clone, "_attributes")
+	for key, value in rawget(self, "_attributes") do
+		cloneAttributes[key] = value
+	end
+	for _, child in getChildren(self) do
+		local childClone = child:Clone()
+		childClone.Parent = clone
+	end
+	return clone
 end
 
 function InstanceMethods.SetAttribute(self, name, value)

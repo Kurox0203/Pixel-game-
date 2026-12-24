@@ -1,10 +1,14 @@
 --!strict
--- Builds procedural Echo rigs from CreatureDefs: 1 Part = 12 triangles, 0 MeshPart, 4 tints
--- per face (TonesPerFace = 4, Tint1..Tint4). Rarity VFX and the 3 chroma trail parts are
--- included in the rig budget. Also provides visibility/chroma helpers for CreatureService.
+-- Builds Echo rigs from CreatureDefs. When the species voxel model is imported as a MeshPart
+-- template, the Body is that MeshPart clone (vertex colors) and only the rarity VFX and the
+-- 3 chroma trail Parts are added; otherwise the full procedural rig of tinted Parts is built
+-- (1 Part = 12 triangles, 0 MeshPart, 4 tints per face: TonesPerFace = 4, Tint1..Tint4).
+-- Also provides visibility/chroma helpers for CreatureService.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CreatureDefs = require(ReplicatedStorage.Shared.Config.CreatureDefs)
+local VoxelModelDefs = require(ReplicatedStorage.Shared.Game.VoxelModelDefs)
+local VoxelModels = require(script.Parent.VoxelModels)
 
 export type PartEntry = {
 	part: BasePart,
@@ -150,6 +154,7 @@ function CreatureBuilder.build(def: any, options: any?): Bundle
 	model:SetAttribute("PartCount", def.parts)
 	model:SetAttribute("Triangles", def.triangles)
 	model:SetAttribute("MeshParts", 0)
+	model:SetAttribute("Source", "Procedural")
 	model:SetAttribute("TonesPerFace", 4)
 	model:SetAttribute("SpawnPointX", position.x)
 	model:SetAttribute("SpawnPointY", position.y)
@@ -167,30 +172,71 @@ function CreatureBuilder.build(def: any, options: any?): Bundle
 		trail = {},
 	}
 
-	for _, box in def.rig.boxes do
-		local part = Instance.new("Part")
-		part.Name = box.name
-		part.Anchored = true
-		part.Size = Vector3.new(box.size[1], box.size[2], box.size[3])
-		part.CFrame = CFrame.new(position.x + box.pos[1], position.y + box.pos[2], position.z + box.pos[3])
-		part.Material = Enum.Material.SmoothPlastic
-		part.TopSurface = Enum.SurfaceType.Smooth
-		part.BottomSurface = Enum.SurfaceType.Smooth
-		part.CanCollide = false
-		part.CanTouch = false
-		part.CanQuery = false
-		part:SetAttribute("VFX", box.vfx == true)
-		part:SetAttribute("BaseTransparency", defaultTransparency(box))
-		part.Transparency = defaultTransparency(box)
-		local entry: PartEntry = { part = part, box = box, baseColor = { box.color[1], box.color[2], box.color[3] } }
-		applyPartColor(entry, entry.baseColor)
-		part.Parent = model
-		table.insert(bundle.parts, entry)
-		if box.name == "Body" then
-			bundle.root = part
+	-- Imported voxel MeshPart: replaces the body boxes; rarity VFX and the 3 chroma trail Parts
+	-- are still built so gameplay visuals keep working. Falls back to all procedural boxes.
+	local voxelDef = VoxelModelDefs.forEcho(def.id)
+	local mesh: MeshPart? = nil
+	if voxelDef ~= nil then
+		mesh = VoxelModels.spawn(
+			voxelDef.id,
+			model,
+			{ x = position.x, y = position.y, z = position.z },
+			{ name = "Body", collide = false, touch = false, query = false }
+		)
+	end
+	local usingVoxel = mesh ~= nil
+	local extraParts = 0
+
+	if mesh ~= nil and voxelDef ~= nil then
+		local height = mesh.Size.Y
+		if height <= 0 then
+			height = voxelDef.size.y
 		end
-		if isTrailName(box.name) then
-			table.insert(bundle.trail, part)
+		-- Synthetic rig box: CreatureService animates entries at center.X/Z + pos and baseY + pos[2].
+		local meshBox = {
+			name = "Body",
+			size = { 2.2, height, 3.0 },
+			pos = { 0, height / 2, 0 },
+			color = { 255, 255, 255 },
+			vfx = false,
+		}
+		local meshEntry: PartEntry = { part = mesh, box = meshBox, baseColor = { 255, 255, 255 } }
+		applyPartColor(meshEntry, meshEntry.baseColor)
+		table.insert(bundle.parts, meshEntry)
+		bundle.root = mesh
+	end
+
+	for _, box in def.rig.boxes do
+		local include = if usingVoxel then (box.vfx == true or isTrailName(box.name)) else true
+		if include then
+			local part = Instance.new("Part")
+			part.Name = box.name
+			part.Anchored = true
+			part.Size = Vector3.new(box.size[1], box.size[2], box.size[3])
+			part.CFrame = CFrame.new(position.x + box.pos[1], position.y + box.pos[2], position.z + box.pos[3])
+			part.Material = Enum.Material.SmoothPlastic
+			part.TopSurface = Enum.SurfaceType.Smooth
+			part.BottomSurface = Enum.SurfaceType.Smooth
+			part.CanCollide = false
+			part.CanTouch = false
+			part.CanQuery = false
+			part:SetAttribute("VFX", box.vfx == true)
+			part:SetAttribute("BaseTransparency", defaultTransparency(box))
+			part.Transparency = defaultTransparency(box)
+			local entry: PartEntry =
+				{ part = part, box = box, baseColor = { box.color[1], box.color[2], box.color[3] } }
+			applyPartColor(entry, entry.baseColor)
+			part.Parent = model
+			table.insert(bundle.parts, entry)
+			if box.name == "Body" then
+				bundle.root = part
+			end
+			if isTrailName(box.name) then
+				table.insert(bundle.trail, part)
+			end
+			if usingVoxel then
+				extraParts += 1
+			end
 		end
 	end
 
@@ -199,6 +245,14 @@ function CreatureBuilder.build(def: any, options: any?): Bundle
 	end
 	model.PrimaryPart = bundle.root
 	bundle.parts[1].part.Parent = model
+
+	if usingVoxel and voxelDef ~= nil then
+		model:SetAttribute("Source", "Voxel")
+		model:SetAttribute("VoxelModelId", voxelDef.id)
+		model:SetAttribute("PartCount", #bundle.parts)
+		model:SetAttribute("Triangles", voxelDef.triangles + extraParts * 12)
+		model:SetAttribute("MeshParts", 1)
+	end
 
 	CreatureBuilder.applyChroma(bundle, chroma)
 	if opts.parent ~= nil then

@@ -1,8 +1,10 @@
 # BLOCK EXPRESS — Modèles voxel GeoMeshy (revue visuelle)
 
 **Statut (24/12/2026)** : les **127 modèles 3D du jeu** sont refaits en voxel avec **GeoMeshy**
-(sources Rhai → GLB + aperçus PNG). Ils sont prêts pour tes retours visuels ; **aucun n'est encore
-importé ni uploadé dans Roblox Studio** (pas de PC/Studio ni de clés Roblox dans le workspace).
+(sources Rhai → GLB + aperçus PNG). Le jeu charge désormais les MeshParts importés dans
+`ReplicatedStorage.Assets.VoxelModels` et garde les formes procédurales en secours ; **aucun GLB
+n'est encore importé dans Roblox Studio** (pas de PC/Studio ni de clés Roblox dans le workspace),
+l'import reste à faire sur PC (voir [GUIDE_TEST_STUDIO.md](GUIDE_TEST_STUDIO.md) § 1.2).
 
 - **Galerie interactive** : [MODELES_VOXEL.html](MODELES_VOXEL.html) (page statique, aperçus,
   filtres par famille via ancres, liens GLB et Rhai ; s'ouvre sans serveur).
@@ -10,7 +12,10 @@ importé ni uploadé dans Roblox Studio** (pas de PC/Studio ni de clés Roblox d
 - **Sources, GLB et aperçus** : `assets/BLOCK_EXPRESS/models/<famille>/<id>.rhai|.glb` et
   `assets/BLOCK_EXPRESS/models/previews/<famille>/<id>.png`.
 - **Générateur du catalogue** : `node scripts/build-voxel-catalog.mjs` (relit les définitions du
-  jeu, les rapports GeoMeshy et les GLB pour régénérer le manifeste et la galerie).
+  jeu, les rapports GeoMeshy et les GLB pour régénérer le manifeste, la galerie et
+  `src/shared/Game/VoxelModelDefs.luau`, la table de correspondance id de jeu → id GLB).
+- **Chargeur jeu** : `src/server/World/VoxelModels.luau` (clone le template MeshPart, le place
+  base au sol, couleur blanche ; `nil` si le template manque → repli procédural).
 - **Audit** : `lune run scripts/audit-assets.luau --manifest assets/BLOCK_EXPRESS/models/models-manifest.json`
   → **127 assets, 12 textures, 0 erreur, 114 avertissements** (modèles au-dessus de la cible
   indicative mais **tous sous le max strict**). L'étape est aussi exécutée par la CI.
@@ -80,6 +85,61 @@ Détail par famille :
   fichiers ASCII : `glace_stelle_runique` (`glace_stèle_runique`) et `volcan_stelle_magma`
   (`volcan_stèle_magma`). Le champ `gameId` du manifeste conserve l'id d'origine.
 
+## Chargement dans le jeu (MeshPart voxel ou procédural)
+
+Roblox ne lit pas un `.glb` à l'exécution. Chaque GLB s'importe **une fois dans Studio**
+(File → Import 3D, réglages par défaut, couleurs par sommet conservées) puis se range dans
+`ReplicatedStorage.Assets.VoxelModels`, nommé **exactement comme le fichier GLB** (par exemple
+`arbre_geant_sylve`, `wagon_maison`, `totem_foret`, `ile_foret`). Un `Model` nommé comme l'id et
+contenant un `MeshPart` est aussi accepté (le chargeur prend le premier MeshPart du nœud).
+
+À chaque construction de monde, `VoxelModels.spawn(id, parent, base, options)` (module
+`src/server/World/VoxelModels.luau`) cherche le template, le clone, met sa couleur sur blanc
+(255, 255, 255) pour laisser voir les couleurs par sommet, l'ancre et le place base au centre
+(`y = base.y + hauteur / 2`). Il porte les attributs `VoxelModelId` et `VoxelTriangles`. Si le
+template manque (ou si le MeshPart n'est pas dans le dossier), le builder construit exactement la
+forme procédurale d'avant : le jeu démarre et se joue avec 0 template importé, ou avec un mélange.
+
+| Élément en jeu | Template(s) utilisé(s) | Repli procédural |
+| --- | --- | --- |
+| Sol, quai, cascade des 5 îles | `ile_foret`, `ile_desert`, `ile_royaume_glace`, `ile_iles_celestes`, `ile_monde_volcanique` (1 MeshPart `Terrain`, dock et cascade inclus) | 400 cubes `Ground_*` + `Dock` + `Stream` + `Waterfall` |
+| Décors Forêt (15) et biomes 2–5 (8 chacun) | kit du biome (`forKit` ; `moussarbre` → `moussarbre_kit`, `glace_stèle_runique` → `glace_stelle_runique`) | boîtes `Part` teintées `Kit_*` |
+| Nœuds, nœuds rares, veines, coffres | `node_*`, `veine_*`, `coffre_chemin`, `coffre_cache` | cubes colorés + prompts |
+| Totems, voûte, gardien, cloche de vent | `totem_<biome>`, `voute_<biome>`, `gardien_<biome>`, `cloche_vent` | Parts colorés + prompts |
+| Quai 1 et modules 2–8 de la gare | `quai_gare` (base calée pour un tablier à y = 5,02) | quai détaillé et modules compacts |
+| Locomotive | `locomotive_t0` (T0 « Vapeur de Bois » seulement) | bloc + détails ; tiers 1–5 toujours procéduraux |
+| Wagons | `wagon_maison`, `wagon_atelier`, `wagon_stockage`, `wagon_laboratoire`, `wagon_jardin`, `wagon_exposition` | coque, murs, portes, trims, détails |
+| Échos (25) | `<id>` en minuscules (`sporrin`, `moussarbre`, …), MeshPart `Body` | 12–25 boîtes `Part` + VFX + traînées chroma |
+
+Choix de gameplay conservés :
+
+- **Sol de wagon** : `CarFloor_<n>` (collision) et `RideZone_<n>` (zone de trajet invisible)
+  restent procéduraux ; le MeshPart `WagonMesh_<n>` a `CanCollide = false` pour ne jamais bloquer
+  ni expulser les joueurs. Le MeshPart est placé pour poser le sol du GLB (y local 1,85) sur le
+  plan du sol procédural.
+- **Échos** : le MeshPart `Body` reste `PrimaryPart` et la cible des animations, prompts et
+  chroma ; les VFX de rareté et les 3 traînées `VFX_RainbowTrail*` restent des Parts. La couleur
+  de base est blanche ; la chroma teinte le MeshPart comme les anciennes boîtes.
+- **Secrets** : les totems, la cloche et la voûte gardent leur couleur blanche au repos (couleurs
+  voxel visibles) ; activés/ouverts, ils prennent la teinte active de la palette ; au reset, ils
+  redeviennent blancs.
+- **`gare_station` (bâtiment de gare) volontairement non remplacé** : le tableau des départs, les
+  prompts et le point d'apparition procéduraux ont des positions critiques différentes de celles
+  du GLB ; il reste procédural.
+- **Attributs de diagnostic** : chaque modèle porte `Source` (`Voxel`, `Procedural` ou `Mixed`
+  pour les dossiers de kit), `MeshParts` (nombre réel), `VoxelModelId` et `Triangles` (somme des
+  `VoxelTriangles` et des 12 triangles par Part). Avec 0 template, `MeshParts = 0` et les valeurs
+  d'attributs d'avant sont inchangées.
+
+Vérifié dans le workspace cloud (tests headless avec faux moteur) :
+
+- `tests/headless/VoxelModels.test.luau` : 127 templates simulés → terrain, kits, quais, train et
+  25 Échos en MeshParts, totem activé teinté ; 3 templates seulement → repli procédural modèle
+  par modèle ; template rangé dans un `Model` → accepté.
+- `tests/unit/VoxelModelDefs.test.luau` : 127 ids uniques, 107 148 triangles, correspondances
+  complètes (kits, biomes, Échos, ressources, veines, secrets, territoires, train).
+- Non vérifié : import réel dans Studio et rendu visuel (pas de PC/Studio dans le workspace).
+
 ## Rebuilder un modèle
 
 Le binaire GeoMeshy se trouve dans `build/asset-compare/GeoMeshy/target/debug/geomeshy`
@@ -104,10 +164,10 @@ Vérifications faites dans le workspace cloud :
 
 ## Limites et suite
 
-- **Pas d'import Roblox Studio** : ni `MeshPart` dans le jeu, ni upload d'assets, ni vérification
-  des couleurs par sommet / `SurfaceAppearance` dans Studio. Les scripts actuels
-  (`IslandBuilder`, `TrainAssembler`, `CreatureBuilder`, etc.) construisent toujours les Parts
-  procédurales ; ils ne consomment pas encore ces GLB.
+- **Pas d'import Roblox Studio** : les GLB ne sont pas encore importés en MeshParts dans
+  `ReplicatedStorage.Assets.VoxelModels` ni uploadés ; le rendu des couleurs par sommet dans
+  Studio reste à vérifier. Tant que les templates manquent, le jeu affiche les formes
+  procédurales de secours (comportement et budgets inchangés).
 - Les **budgets de scène** (somme des modèles dans une scène) restent à vérifier au moment de
   l'intégration, en particulier pour les îles (11,4–11,8 k tris de terrain + kits + Échos + train).
 - Les **114 avertissements** sont des modèles au-dessus de la cible indicative (souvent 72–84 tris

@@ -34,6 +34,12 @@ SecretService.init = function(context)
 	local logger: any = context.logger.child("Secret")
 	local connections: { RBXScriptConnection } = {}
 	local states: { [Player]: { [string]: SecretRules.State } } = {}
+	local WHITE = Color3.new(1, 1, 1)
+
+	-- Imported voxel MeshParts carry vertex colors: white keeps them intact between states.
+	local function isVoxelPart(part: BasePart): boolean
+		return part:GetAttribute("VoxelModelId") ~= nil
+	end
 
 	local function paletteFor(biomeId: string): any
 		return IslandBuilder.PALETTES[biomeId] or IslandBuilder.PALETTES.Foret
@@ -73,14 +79,18 @@ SecretService.init = function(context)
 		end
 		local palette = paletteFor(biomeId)
 		totem.part:SetAttribute("Activated", active)
-		totem.part.Color = if active then palette.totemActive else palette.totemIdle
+		if active then
+			totem.part.Color = palette.totemActive
+		else
+			totem.part.Color = if isVoxelPart(totem.part) then WHITE else palette.totemIdle
+		end
 	end
 
 	local function resetExtras(biomeId: string, record: IslandBuilder.IslandRecord)
 		local palette = paletteFor(biomeId)
 		for _, extra in record.extras do
 			extra.part:SetAttribute("Activated", false)
-			extra.part.Color = palette.totemIdle
+			extra.part.Color = if isVoxelPart(extra.part) then WHITE else palette.totemIdle
 		end
 		for _, bridge in record.cloudBridges do
 			bridge.Transparency = 1
@@ -99,7 +109,7 @@ SecretService.init = function(context)
 				setTotemVisual(biomeId, index, false)
 			end
 			record.vault:SetAttribute("Open", false)
-			record.vault.Color = palette.vaultClosed
+			record.vault.Color = if isVoxelPart(record.vault) then WHITE else palette.vaultClosed
 			record.guardian:SetAttribute("Awake", false)
 			record.guardian.Transparency = 1
 			record.guardian.CanCollide = false

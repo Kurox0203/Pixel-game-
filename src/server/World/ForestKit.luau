@@ -1,10 +1,14 @@
 --!strict
--- Builds the 15 procedural Forêt kit models on the island from ProceduralKit recipes.
--- Every Part carries its 4 face tints as attributes (Tint1..Tint4, TonesPerFace = 4) and the
--- model exposes its triangle count (1 Part = 12 triangles, 0 MeshParts) for budget checks.
+-- Builds the 15 Forêt kit models on the island from ProceduralKit recipes. When the matching
+-- voxel model is imported as a MeshPart template, the model is a single MeshPart clone instead
+-- of the Part boxes; otherwise the procedural recipe is built (Parts with 4 face tints stored as
+-- Tint1..Tint4, TonesPerFace = 4). MeshParts, VoxelModelCount and ProceduralModelCount
+-- attributes tell which path was used.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ProceduralKit = require(ReplicatedStorage.Shared.Game.ProceduralKit)
+local VoxelModelDefs = require(ReplicatedStorage.Shared.Game.VoxelModelDefs)
+local VoxelModels = require(script.Parent.VoxelModels)
 
 export type Placement = { id: string, position: { x: number, y: number, z: number } }
 
@@ -45,13 +49,36 @@ function ForestKit.build(parent: Instance, modelId: string, position: { x: numbe
 	model:SetAttribute("KitId", spec.id)
 	model:SetAttribute("KitName", spec.name)
 	model:SetAttribute("Category", spec.category)
-	model:SetAttribute("PartCount", spec.parts)
-	model:SetAttribute("Triangles", spec.triangles)
-	model:SetAttribute("MeshParts", spec.meshParts)
-	model:SetAttribute("TonesPerFace", spec.tonesPerFace)
+	model:SetAttribute("TonesPerFace", ProceduralKit.TONES_PER_FACE)
 	model:SetAttribute("PositionX", position.x)
 	model:SetAttribute("PositionY", position.y)
 	model:SetAttribute("PositionZ", position.z)
+
+	-- Imported voxel MeshPart when its GLB template exists (Forêt kit ids map to file ids).
+	local voxelDef = VoxelModelDefs.forKit("Foret", modelId)
+	if voxelDef ~= nil then
+		local mesh = VoxelModels.spawn(
+			voxelDef.id,
+			model,
+			{ x = position.x, y = position.y, z = position.z },
+			{ name = "Mesh", collide = false, touch = false, query = false }
+		)
+		if mesh ~= nil then
+			model:SetAttribute("Source", "Voxel")
+			model:SetAttribute("VoxelModelId", voxelDef.id)
+			model:SetAttribute("PartCount", 1)
+			model:SetAttribute("Triangles", voxelDef.triangles)
+			model:SetAttribute("MeshParts", 1)
+			model.Parent = parent
+			return model
+		end
+	end
+
+	-- Procedural fallback: Parts with 4 tints per face, 0 MeshParts.
+	model:SetAttribute("Source", "Procedural")
+	model:SetAttribute("PartCount", spec.parts)
+	model:SetAttribute("Triangles", spec.triangles)
+	model:SetAttribute("MeshParts", spec.meshParts)
 
 	for _, box in spec.boxes do
 		local base = ProceduralKit.color(box.color)
@@ -90,17 +117,32 @@ function ForestKit.buildAll(island: Instance): Model
 	folder.Name = "KitForet"
 	local count = 0
 	local totalTriangles = 0
+	local meshParts = 0
+	local voxelCount = 0
+	local proceduralCount = 0
 	for _, placement in PLACEMENTS do
 		local model = ForestKit.build(folder, placement.id, placement.position)
 		if model ~= nil then
 			count += 1
 			totalTriangles += tonumber(model:GetAttribute("Triangles")) or 0
+			meshParts += tonumber(model:GetAttribute("MeshParts")) or 0
+			if model:GetAttribute("Source") == "Voxel" then
+				voxelCount += 1
+			else
+				proceduralCount += 1
+			end
 		end
 	end
 	folder:SetAttribute("KitModelCount", count)
 	folder:SetAttribute("TonesPerFace", 4)
-	folder:SetAttribute("MeshParts", 0)
+	folder:SetAttribute("MeshParts", meshParts)
 	folder:SetAttribute("Triangles", totalTriangles)
+	folder:SetAttribute("VoxelModelCount", voxelCount)
+	folder:SetAttribute("ProceduralModelCount", proceduralCount)
+	folder:SetAttribute(
+		"Source",
+		if voxelCount == 0 then "Procedural" elseif proceduralCount == 0 then "Voxel" else "Mixed"
+	)
 	folder.Parent = island
 	return folder
 end

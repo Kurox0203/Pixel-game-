@@ -74,10 +74,50 @@ sommet, 6 couleurs, 20,4 × 16,01 × 9,39 studs). Référence détaillée :
       4 studs) ; noter le résultat dans la checklist de [`PIPELINE_ASSETS.md`](PIPELINE_ASSETS.md).
 - [ ] Noter le résultat ici : date, taille, couleurs visibles, éventuels défauts.
 
-Note : ce coffre importé sert à valider le pipeline d'assets ; les coffres en jeu restent pour
-l'instant les Parts procédurales de `IslandBuilder` (mêmes positions et prompts).
+Note : ce coffre importé sert à valider le pipeline d'assets ; les coffres en jeu utilisent les
+modèles voxel `coffre_chemin` et `coffre_cache` du § 1.2 (sinon repli procédural de
+`IslandBuilder`, mêmes positions et prompts).
 
-### 1.2 Upload des 25 sons WAV
+### 1.2 Modèles voxel (127 GLB) — chargement automatique
+
+Les 127 modèles (`assets/BLOCK_EXPRESS/models/<famille>/<id>.glb`, liste et correspondances
+dans [`MODELES_VOXEL.md`](MODELES_VOXEL.md)) ne sont pas lus directement par Roblox : il faut
+les importer en MeshParts pour que le jeu les utilise. Sans import, le jeu garde ses formes
+procédurales de secours : rien n'est bloquant.
+
+- [ ] Créer dans `ReplicatedStorage` un dossier `Assets`, puis dedans un dossier `VoxelModels`.
+      (Le chargeur accepte aussi `ReplicatedStorage.VoxelModels` ou `ServerStorage.VoxelModels`.)
+- [ ] Pour chaque famille utile, Studio → **File → Import 3D…** → choisir les `.glb`
+      (réglages par défaut : **Import Only As Model**, **Scale Unit = Studs**, **Ignore Vertex
+      Colors désactivé**, **Make Double Sided désactivé**).
+- [ ] Regrouper les MeshParts importés dans `ReplicatedStorage.Assets.VoxelModels` et **nommer
+      chaque MeshPart exactement comme le fichier GLB** : `arbre_geant_sylve`, `moussarbre_kit`,
+      `ile_foret`, `node_bois_de_sylve`, `totem_foret`, `coffre_chemin`, `quai_gare`,
+      `locomotive_t0`, `wagon_maison`, `sporrin`… (un `Model` nommé comme l'id et contenant un
+      `MeshPart` est aussi accepté). Les 127 ids sont dans `models-manifest.json` et dans
+      `src/shared/Game/VoxelModelDefs.luau`.
+- [ ] Laisser les MeshParts sur **Color blanc (255, 255, 255)** : le chargeur force déjà le blanc
+      pour préserver les couleurs par sommet ; il force aussi `Anchored`, la collision et la
+      position (base au sol de l'île, centrée sur l'emplacement).
+- [ ] Lancer **Play** : chaque modèle importé est cloné au démarrage (le dossier de templates
+      reste intact). Vérifier dans l'Explorer les attributs `Source` (`Voxel` / `Procedural` /
+      `Mixed`), `VoxelModelId`, `MeshParts` et `Triangles` sur `Terrain`, `KitForet`,
+      `Quay`/`Quay_2..8`, `ActiveTrain`, `Car_<n>`, `Body` des Échos, `Totem_<n>` et `Vault`.
+- [ ] Noter ce qui ne s'affiche pas comme prévu (couleurs, échelle, orientation, collisions) :
+      familles à retoucher, ids concernés.
+
+Repères :
+
+- **Remplacés quand le template existe** : terrain + dock + cascade des îles, kits de décor
+  (Forêt 15, biomes 2–5 : 8 chacun), nœuds/veines/coffres, totems/voûte/gardien/cloche de vent,
+  quai 1 et modules 2–8 (`quai_gare`), locomotive T0 (`locomotive_t0`), les 6 wagons, les 25
+  Échos (MeshPart `Body`). Détails et choix de gameplay : `MODELES_VOXEL.md`.
+- **Toujours procéduraux** : le bâtiment de gare (`gare_station`), les locomotives T1–T5, le sol
+  `CarFloor_<n>` et la `RideZone_<n>` des wagons, les VFX et traînées chroma des Échos.
+- **Priorité de test** : commencer par `ile_foret`, `quai_gare`, `locomotive_t0`,
+  `wagon_maison`, `totem_foret`, `sporrin`, `moussarbre_kit` pour couvrir chaque builder.
+
+### 1.3 Upload des 25 sons WAV
 
 Fichiers : `assets/BLOCK_EXPRESS/audio/*.wav` (22 050 Hz, mono, 16 bits PCM ; générés par
 `scripts/generate-audio.py`), référencés par `assets/BLOCK_EXPRESS/audio/audio-manifest.json`.
@@ -131,7 +171,7 @@ Procédure :
 
 En attendant cet upload, le jeu reste testable avec les sons intégrés : aucune étape bloquée.
 
-### 1.3 SVG d'interface (45 icônes, logo, carte)
+### 1.4 SVG d'interface (45 icônes, logo, carte)
 
 Source : `assets/BLOCK_EXPRESS/ui/icons/*.svg` (20 ressources, 8 navigation, 5 raretés,
 4 actions, 4 objets, 4 statuts), `assets/BLOCK_EXPRESS/ui/logo.svg` et
@@ -149,7 +189,7 @@ Source : `assets/BLOCK_EXPRESS/ui/icons/*.svg` (20 ressources, 8 navigation, 5 r
       matrice d'écrans. L'interface actuelle reste utilisable sans ces uploads (glyphes
       procéduraux) : l'upload des SVG n'est pas bloquant pour le test privé.
 
-### 1.4 Textures PNG (optionnel pour la QA visuelle)
+### 1.5 Textures PNG (optionnel pour la QA visuelle)
 
 12 PNG dans `src/assets/textures/` (5 atlas de biome 64 × 64, `atlas_commun` et `atlas_heros`
 128 × 128, 4 normal maps 64 × 64, `ui_atlas` 512 × 512 ; voir `assets/assets-budget.json`).
