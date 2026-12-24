@@ -3,6 +3,8 @@
 --   Station -> Boarding -> Travel -> Exploring -> Returning -> Station
 -- and mirrors the public state into ReplicatedStorage.ExpeditionState attributes for the HUD.
 -- The server owns the phase, the train position and every teleport; the client only renders.
+-- Boarding roster, rights, convoy bonus and emergency returns live in BoardingService, which
+-- drives this state machine through the ExpeditionApi below.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -26,6 +28,14 @@ export type Phase = "Station" | "Boarding" | "Travel" | "Exploring" | "Returning
 
 export type ExpeditionApi = {
 	getPhase: (self: ExpeditionApi) -> Phase,
+	setPhase: (self: ExpeditionApi, nextPhase: Phase) -> (),
+	startTravel: (self: ExpeditionApi) -> (),
+	startReturn: (self: ExpeditionApi) -> (),
+	abortToStation: (self: ExpeditionApi) -> (),
+	rebuildTrainFor: (self: ExpeditionApi, player: Player) -> (),
+	seatPlayer: (self: ExpeditionApi, player: Player) -> (),
+	isMember: (self: ExpeditionApi, player: Player) -> boolean,
+	getChief: (self: ExpeditionApi) -> Player?,
 }
 
 export type Runtime = {
@@ -67,22 +77,6 @@ local function isSupportedByTrain(trainCFrame: CFrame, train: any, position: Vec
 	return false
 end
 
-local function boardAllPlayers(trainCFrame: CFrame, slots: { CFrame })
-	local players = Players:GetPlayers()
-	for index, player in players do
-		local character = player.Character
-		if character ~= nil then
-			local slot = slots[(index - 1) % #slots + 1]
-			character:PivotTo(trainCFrame * slot)
-			local root = Validators.getRoot(player)
-			if root ~= nil then
-				root.AssemblyLinearVelocity = Vector3.zero
-				root.AssemblyAngularVelocity = Vector3.zero
-			end
-		end
-	end
-end
-
 ExpeditionService.init = function(context)
 	local logger: any = context.logger.child("Expedition")
 
@@ -110,6 +104,12 @@ ExpeditionService.init = function(context)
 	stateFolder:SetAttribute("TrainDistance", 0)
 	stateFolder:SetAttribute("TrainTier", train.stats.tier)
 	stateFolder:SetAttribute("TrainWagons", #train.cars)
+	stateFolder:SetAttribute("ChiefName", "")
+	stateFolder:SetAttribute("ConvoyMembers", 0)
+	stateFolder:SetAttribute("ConvoyPassengers", 0)
+	stateFolder:SetAttribute("ConvoyBonusPercent", 0)
+	stateFolder:SetAttribute("EmergencyCountdown", 0)
+	stateFolder:SetAttribute("ReturnEta", 0)
 
 	context.world = world
 	context.railPath = railPath
@@ -121,12 +121,50 @@ ExpeditionService.init = function(context)
 
 	local phase: Phase = "Station"
 	local countdown = 0
-	local chiefKey: string? = nil
 	local connections: { RBXScriptConnection } = {}
+	local api: ExpeditionApi
+	local setPhase: (Phase) -> ()
+	local startTravel: () -> ()
+	local startReturn: () -> ()
+	local abortToStation: () -> ()
+	local rebuildTrainFor: (Player) -> ()
+	local seatPlayer: (Player) -> ()
 
-	local api: ExpeditionApi = {
+	api = {
 		getPhase = function(_self: ExpeditionApi): Phase
 			return phase
+		end,
+		setPhase = function(_self: ExpeditionApi, nextPhase: Phase)
+			setPhase(nextPhase)
+		end,
+		startTravel = function(_self: ExpeditionApi)
+			startTravel()
+		end,
+		startReturn = function(_self: ExpeditionApi)
+			startReturn()
+		end,
+		abortToStation = function(_self: ExpeditionApi)
+			abortToStation()
+		end,
+		rebuildTrainFor = function(_self: ExpeditionApi, player: Player)
+			rebuildTrainFor(player)
+		end,
+		seatPlayer = function(_self: ExpeditionApi, player: Player)
+			seatPlayer(player)
+		end,
+		isMember = function(_self: ExpeditionApi, player: Player): boolean
+			local boarding: any = context.boarding
+			if boarding == nil then
+				return true
+			end
+			return boarding:isMember(player) == true
+		end,
+		getChief = function(_self: ExpeditionApi): Player?
+			local boarding: any = context.boarding
+			if boarding == nil then
+				return nil
+			end
+			return boarding:getChief()
 		end,
 	}
 	context.expedition = api
@@ -137,8 +175,46 @@ ExpeditionService.init = function(context)
 		end
 	end
 
+	local function convoyMembers(): { Player }
+		local boarding: any = context.boarding
+		if boarding ~= nil then
+			return boarding:getMembers()
+		end
+		return Players:GetPlayers()
+	end
+
+	local function memberSlotIndex(player: Player, members: { Player }): number
+		for index, member in members do
+			if member == player then
+				return index
+			end
+		end
+		return 1
+	end
+
+	local function placePlayer(player: Player, trainCFrame: CFrame, index: number)
+		local character = player.Character
+		local slots: { CFrame } = train.slots
+		if character == nil or #slots == 0 then
+			return
+		end
+		local slot = slots[(index - 1) % #slots + 1]
+		character:PivotTo(trainCFrame * slot)
+		local root = Validators.getRoot(player)
+		if root ~= nil then
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end
+	end
+
+	local function boardMembers(trainCFrame: CFrame)
+		for index, player in convoyMembers() do
+			placePlayer(player, trainCFrame, index)
+		end
+	end
+
 	-- Rebuild the station train from the chief's profile (tier colors, loadout limited by tier).
-	local function rebuildTrainFor(player: Player)
+	rebuildTrainFor = function(player: Player)
 		local trainRuntime: any = context.trainRuntime
 		if trainRuntime == nil then
 			return
@@ -161,47 +237,60 @@ ExpeditionService.init = function(context)
 		logger.info("Train rebuilt from profile", { tier = nextTrain.stats.tier, wagons = #nextTrain.cars })
 	end
 
-	local function setPhase(nextPhase: Phase)
+	local function resetWorldHooks()
+		local harvest: any = context.harvest
+		if harvest ~= nil then
+			harvest.reset()
+		end
+		local secret: any = context.secret
+		if secret ~= nil then
+			secret.reset()
+		end
+		local event: any = context.event
+		if event ~= nil then
+			event.reset()
+		end
+		local creatures: any = context.creatures
+		if creatures ~= nil then
+			creatures.reset()
+		end
+	end
+
+	setPhase = function(nextPhase: Phase)
 		phase = nextPhase
 		stateFolder:SetAttribute("Phase", nextPhase)
 		logger.info("Phase changed", { phase = nextPhase, trainDistance = math.floor(motion:getDistance()) })
 
 		if nextPhase == "Boarding" then
-			countdown = PROTOTYPE.BoardingSeconds
+			local boarding: any = context.boarding
+			local seconds = if boarding ~= nil then boarding:getBoardingSeconds() else PROTOTYPE.BoardingSeconds
+			countdown = seconds
 			stateFolder:SetAttribute("Countdown", countdown)
-			boardAllPlayers(motion:getCFrame(), train.slots)
 			context.expeditionCount = (tonumber(context.expeditionCount) or 0) + 1
-			local harvest: any = context.harvest
-			if harvest ~= nil then
-				harvest.reset()
+			resetWorldHooks()
+			boardMembers(motion:getCFrame())
+			if seconds > 0 then
+				broadcast(string.format("Embarquement ! Départ dans %d s.", seconds), "info")
 			end
-			local secret: any = context.secret
-			if secret ~= nil then
-				secret.reset()
-			end
-			local event: any = context.event
-			if event ~= nil then
-				event.reset()
-			end
-			local creatures: any = context.creatures
-			if creatures ~= nil then
-				creatures.reset()
-			end
-			broadcast(string.format("Embarquement ! Départ dans %d s.", PROTOTYPE.BoardingSeconds), "info")
 			local quest: any = context.quest
 			if quest ~= nil then
-				for _, player in Players:GetPlayers() do
+				for _, player in convoyMembers() do
 					quest.onBoarded(player)
 				end
 			end
 		elseif nextPhase == "Travel" then
 			stateFolder:SetAttribute("Countdown", 0)
+			local boarding: any = context.boarding
+			if boarding ~= nil then
+				boarding:onTravelStarted()
+			end
 			motion:moveTo(railLength, TrainRules.effectiveSpeed(PROTOTYPE.TrainSpeed, train.stats.travelFactor))
 			local audio: any = context.audio
 			if audio ~= nil then
 				audio:play("train_whistle")
 			end
-			broadcast("Le convoi part vers la Forêt de Sylve.", "info")
+			local biomeName = if boarding ~= nil then boarding:getBiomeName() else PROTOTYPE.BiomeName
+			broadcast(string.format("Le convoi part vers %s.", biomeName), "info")
 		elseif nextPhase == "Exploring" then
 			local audio: any = context.audio
 			if audio ~= nil then
@@ -209,77 +298,83 @@ ExpeditionService.init = function(context)
 			end
 			broadcast("Arrivée sur l'île ! Récoltez les nœuds et ouvrez le coffre.", "gain")
 		elseif nextPhase == "Returning" then
+			local boarding: any = context.boarding
+			if boarding ~= nil then
+				boarding:onReturningStarted()
+			end
 			local secret: any = context.secret
 			if secret ~= nil then
 				secret.reset()
 			end
 			broadcast("Retour vers la gare…", "info")
-			boardAllPlayers(motion:getCFrame(), train.slots)
+			boardMembers(motion:getCFrame())
 			motion:moveTo(0, TrainRules.effectiveSpeed(PROTOTYPE.TrainSpeed, train.stats.travelFactor))
 		elseif nextPhase == "Station" then
 			stateFolder:SetAttribute("Countdown", 0)
-			chiefKey = nil
+			local boarding: any = context.boarding
 			local runtime: any = context.trainRuntime
 			if runtime ~= nil then
-				for _, player in Players:GetPlayers() do
-					runtime:updateProfile(TrainService.playerKey(player), function(profile)
-						if type(profile.stats) == "table" then
-							profile.stats.expeditions = (tonumber(profile.stats.expeditions) or 0) + 1
-						end
-					end)
+				if boarding ~= nil then
+					for _, key in boarding:getParticipantKeys() do
+						runtime:updateProfile(key, function(profile)
+							if type(profile.stats) == "table" then
+								profile.stats.expeditions = (tonumber(profile.stats.expeditions) or 0) + 1
+							end
+						end)
+					end
+				else
+					for _, player in Players:GetPlayers() do
+						runtime:updateProfile(TrainService.playerKey(player), function(profile)
+							if type(profile.stats) == "table" then
+								profile.stats.expeditions = (tonumber(profile.stats.expeditions) or 0) + 1
+							end
+						end)
+					end
 				end
 			end
 			broadcast("Retour à la gare. Prêt pour un nouveau départ.", "gain")
 			local quest: any = context.quest
 			if quest ~= nil then
-				for _, player in Players:GetPlayers() do
+				local finished = if boarding ~= nil then boarding:getParticipantPlayers() else Players:GetPlayers()
+				for _, player in finished do
 					quest.onExpeditionCompleted(player)
 				end
 			end
+			if boarding ~= nil then
+				boarding:onStationReached()
+			end
 		end
 	end
 
-	local function onDepartTriggered(player: Player)
-		if phase ~= "Station" then
-			guard:notify(player, { text = "Le convoi n'est pas en gare.", kind = "warn" })
-			return
+	startTravel = function()
+		if phase == "Boarding" then
+			setPhase("Travel")
 		end
-		if not Validators.isNear(player, world.departPart.Position, PROTOTYPE.InteractionDistance) then
-			logger.warn("Rejected depart trigger: player too far", { player = player.Name })
-			return
-		end
-		chiefKey = TrainService.playerKey(player)
-		rebuildTrainFor(player)
-		setPhase("Boarding")
 	end
 
-	local function onReturnTriggered(player: Player)
-		if phase ~= "Exploring" then
-			guard:notify(player, { text = "Le retour n'est possible que depuis l'île.", kind = "warn" })
-			return
+	startReturn = function()
+		if phase == "Travel" or phase == "Exploring" then
+			setPhase("Returning")
 		end
-		if not Validators.isNear(player, world.returnPart.Position, PROTOTYPE.InteractionDistance) then
-			logger.warn("Rejected return trigger: player too far", { player = player.Name })
-			return
-		end
-		setPhase("Returning")
 	end
 
-	table.insert(connections, world.departPrompt.Triggered:Connect(onDepartTriggered))
-	table.insert(connections, world.returnPrompt.Triggered:Connect(onReturnTriggered))
-	table.insert(
-		connections,
-		Players.PlayerRemoving:Connect(function(player: Player)
-			if chiefKey == nil or TrainService.playerKey(player) ~= chiefKey then
+	abortToStation = function()
+		resetWorldHooks()
+		motion:snapTo(0)
+		stateFolder:SetAttribute("TrainDistance", 0)
+		setPhase("Station")
+	end
+
+	seatPlayer = function(player: Player)
+		local members = convoyMembers()
+		for index, member in members do
+			if member == player then
+				placePlayer(player, motion:getCFrame(), index)
 				return
 			end
-			chiefKey = nil
-			if phase ~= "Station" then
-				logger.warn("Chief left during expedition", { phase = phase })
-				broadcast("Le chef de convoi est parti. Le voyage continue pour les passagers.", "warn")
-			end
-		end)
-	)
+		end
+		placePlayer(player, motion:getCFrame(), memberSlotIndex(player, members))
+	end
 
 	context.expeditionConnections = connections
 	context.setPhase = setPhase
@@ -301,56 +396,53 @@ ExpeditionService.start = function(context)
 	local stateFolder = runtime.stateFolder
 	local setPhase = context.setPhase :: (Phase) -> ()
 	local syncElapsed = 0
-	-- Countdown is kept here (not read back from the rounded attribute) so no fraction is lost per frame.
-	local boardingRemaining: number? = nil
 
 	runtime.connection = RunService.Heartbeat:Connect(function(dt: number)
 		-- Resolve each tick: a departure rebuilds the train and its motion object.
 		local motion: any = context.motion
+		local train: any = context.train
 		local stepDt = math.min(math.max(dt, 0), 0.1)
 		local phase: Phase = (context.expedition :: ExpeditionApi):getPhase()
 
-		if phase == "Boarding" then
-			local remaining: number = boardingRemaining or PROTOTYPE.BoardingSeconds
-			remaining = math.max(0, remaining - stepDt)
-			boardingRemaining = remaining
-			stateFolder:SetAttribute("Countdown", math.ceil(remaining))
-			if remaining <= 0 then
-				boardingRemaining = nil
-				stateFolder:SetAttribute("Countdown", 0)
-				setPhase("Travel")
+		if phase == "Travel" then
+			if motion:step(stepDt) then
+				setPhase("Exploring")
 			end
-		else
-			boardingRemaining = nil
-			if phase == "Travel" then
-				if motion:step(stepDt) then
-					setPhase("Exploring")
-				end
-			elseif phase == "Returning" then
-				if motion:step(stepDt) then
-					motion:snapTo(0)
-					setPhase("Station")
-				end
+		elseif phase == "Returning" then
+			if motion:step(stepDt) then
+				motion:snapTo(0)
+				setPhase("Station")
 			end
 		end
 
-		-- Server safety net: during a trip, a character under the track or more than 30 studs from
-		-- every RideZone is put back into a car slot (GDD part 1 § 4.4).
+		-- Server safety net: during a trip, a convoy member under the track or more than 30 studs
+		-- from every RideZone is put back into a car slot (GDD part 1 § 4.4). Players who stayed
+		-- at the station (late joiners) are never moved.
 		local livePhase: Phase = (context.expedition :: ExpeditionApi):getPhase()
-		local train: any = context.train
 		if (livePhase == "Travel" or livePhase == "Returning") and train ~= nil and #train.slots > 0 then
 			local trainCFrame = motion:getCFrame()
+			local boarding: any = context.boarding
 			for index, player in Players:GetPlayers() do
-				local character = player.Character
-				local root = Validators.getRoot(player)
-				if character ~= nil and root ~= nil and not isSupportedByTrain(trainCFrame, train, root.Position) then
-					local slot = train.slots[(index - 1) % #train.slots + 1]
-					character:PivotTo(trainCFrame * slot)
-					root.AssemblyLinearVelocity = Vector3.zero
-					root.AssemblyAngularVelocity = Vector3.zero
-					local guard: any = context.guard
-					if guard ~= nil then
-						guard:notify(player, { text = "Replacé dans le train.", kind = "warn" })
+				if boarding == nil or boarding:isMember(player) then
+					local character = player.Character
+					local root = Validators.getRoot(player)
+					if
+						character ~= nil
+						and root ~= nil
+						and not isSupportedByTrain(trainCFrame, train, root.Position)
+					then
+						local slotIndex = index
+						if boarding ~= nil then
+							slotIndex = boarding:getMemberIndex(player)
+						end
+						local slot = train.slots[(slotIndex - 1) % #train.slots + 1]
+						character:PivotTo(trainCFrame * slot)
+						root.AssemblyLinearVelocity = Vector3.zero
+						root.AssemblyAngularVelocity = Vector3.zero
+						local guard: any = context.guard
+						if guard ~= nil then
+							guard:notify(player, { text = "Replacé dans le train.", kind = "warn" })
+						end
 					end
 				end
 			end

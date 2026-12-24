@@ -46,6 +46,8 @@ export type World = {
 	departPrompt: ProximityPrompt,
 	returnPart: BasePart,
 	returnPrompt: ProximityPrompt,
+	joinPart: BasePart,
+	joinPrompt: ProximityPrompt,
 	nodes: { NodeHandle },
 	chest: ChestHandle,
 	chests: { ChestHandle },
@@ -181,7 +183,9 @@ local function buildModuleQuay(parent: Instance, number: number): Model
 	return quay
 end
 
-local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, ProximityPrompt, Model, { Model })
+local function buildStation(
+	parent: Instance
+): (Model, SpawnLocation, BasePart, ProximityPrompt, ProximityPrompt, Model, { Model })
 	local station = Instance.new("Model")
 	station.Name = "Station"
 
@@ -202,6 +206,9 @@ local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, 
 
 	local board = newPart("DepartureBoard", Vector3.new(3, 4, 0.5), CFrame.new(12, 7, -34), COLORS.board, station)
 	local prompt = newPrompt(board, "Lancer le convoi", "Tableau des départs", 1, 10)
+	local joinPrompt = newPrompt(board, "Rejoindre le convoi", "Convoi", 0.5, 10)
+	joinPrompt.Name = "JoinConvoyPrompt"
+	joinPrompt.Enabled = false
 
 	local quay = buildQuay(station)
 	local quays: { Model } = { quay }
@@ -210,7 +217,7 @@ local function buildStation(parent: Instance): (Model, SpawnLocation, BasePart, 
 	end
 	station:SetAttribute("QuayCount", #quays)
 	station.Parent = parent
-	return station, spawn, board, prompt, quay, quays
+	return station, spawn, board, prompt, joinPrompt, quay, quays
 end
 
 -- Hand-designed Forêt island: 160 x 160 stud voxel terrain from BiomeDefs.Foret.island.
@@ -402,7 +409,7 @@ function IslandBuilder.build(parent: Instance?): World
 	model.Name = "GrayBoxWorld"
 	model.Parent = container
 
-	local station, spawn, departPart, departPrompt, quay, quays = buildStation(model)
+	local station, spawn, departPart, departPrompt, joinPrompt, quay, quays = buildStation(model)
 	local island, returnPart, returnPrompt, nodes, chest, chests, totems, vault, moussarbre, kit = buildIsland(model)
 
 	return {
@@ -416,6 +423,8 @@ function IslandBuilder.build(parent: Instance?): World
 		departPrompt = departPrompt,
 		returnPart = returnPart,
 		returnPrompt = returnPrompt,
+		joinPart = departPart,
+		joinPrompt = joinPrompt,
 		nodes = nodes,
 		chest = chest,
 		chests = chests,

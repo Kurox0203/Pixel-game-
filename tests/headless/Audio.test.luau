@@ -137,7 +137,7 @@ return function(t)
 		t:isTrue(questSound.Played == true)
 
 		-- Travel -> train_whistle; Exploring -> looped ambience.
-		h:advanceUntilPhase("Travel", 10)
+		h:advanceUntilPhase("Travel", 35)
 		t:isTrue(findSound(h.host, "Cue_train_whistle") ~= nil, "train_whistle on departure")
 		h:advanceUntilPhase("Exploring", 20)
 		local ambience = findSound(h.host, "Cue_ambience_foret")

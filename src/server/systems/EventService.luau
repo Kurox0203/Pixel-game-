@@ -85,6 +85,14 @@ EventService.init = function(context)
 		end
 	end
 
+	local function convoyPlayers(): { Player }
+		local boarding: any = context.boarding
+		if boarding ~= nil then
+			return boarding:getMembers()
+		end
+		return Players:GetPlayers()
+	end
+
 	local function grantReward()
 		local amount = EventRules.rewardAmount(harvestCount)
 		if amount <= 0 then
@@ -92,9 +100,10 @@ EventService.init = function(context)
 			return
 		end
 		local capacity = cargoCapacity()
+		local recipients = convoyPlayers()
 		local outcome: { [Player]: { added: number, lost: number } } = {}
 		local progressions: { [Player]: any } = {}
-		for _, player in Players:GetPlayers() do
+		for _, player in recipients do
 			local result = { added = 0, lost = 0 }
 			local progression: any = nil
 			mutateProfile(player, function(profile)
@@ -108,7 +117,7 @@ EventService.init = function(context)
 		end
 		local quest: any = context.quest
 		local progressionApi: any = context.progression
-		for _, player in Players:GetPlayers() do
+		for _, player in recipients do
 			local result = outcome[player]
 			if result ~= nil and result.added > 0 then
 				guard:notify(player, {
@@ -122,7 +131,7 @@ EventService.init = function(context)
 				})
 			end
 		end
-		for _, player in Players:GetPlayers() do
+		for _, player in recipients do
 			if progressions[player] ~= nil and progressionApi ~= nil then
 				progressionApi:announce(player, progressions[player])
 			end

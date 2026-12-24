@@ -107,6 +107,11 @@ SecretService.init = function(context)
 			guard:notify(player, { text = "Le convoi n'est pas encore arrivé sur l'île.", kind = "info" })
 			return
 		end
+		local expedition: any = context.expedition
+		if expedition ~= nil and not expedition:isMember(player) then
+			guard:notify(player, { text = "Tu ne fais pas partie de ce convoi.", kind = "warn" })
+			return
+		end
 		if not Validators.isNear(player, totem.part.Position, PROTOTYPE.InteractionDistance + 4) then
 			logger.warn("Rejected totem trigger: player too far", { player = player.Name, totem = index })
 			return
@@ -176,6 +181,10 @@ SecretService.init = function(context)
 			local quest: any = context.quest
 			if quest ~= nil then
 				quest.onSecretSolved(player, SecretRules.REWARD_SECRET)
+			end
+			local boarding: any = context.boarding
+			if boarding ~= nil then
+				boarding:count("secrets")
 			end
 			logger.info("Forêt secret solved", { player = player.Name })
 			return

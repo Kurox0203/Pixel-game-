@@ -169,7 +169,7 @@ return function(t)
 		local board = h.station:FindFirstChild("DepartureBoard")
 		h:moveNear(alice, board)
 		h:trigger(h:prompt(board), alice)
-		h:advanceUntilPhase("Travel", 10)
+		h:advanceUntilPhase("Travel", 35)
 
 		clear(h, alice)
 		local craft = h.context.crafting.requestCraft(alice, "appat_sylve", "o1")

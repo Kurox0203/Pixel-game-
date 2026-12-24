@@ -23,7 +23,7 @@ local function depart(harness, players)
 end
 
 local function reachIsland(harness)
-	harness:advanceUntilPhase("Travel", 10)
+	harness:advanceUntilPhase("Travel", 35)
 	harness:advanceUntilPhase("Exploring", 20)
 end
 
@@ -118,24 +118,24 @@ return function(t)
 		waitForEventPhase(h, "Active", 110)
 		t:equal(island:GetAttribute("EventMultiplier"), 2)
 
-		-- Sporange x2: 3 hits x 20 = 60 at T0 (10 base x2).
+		-- Sporange x2 in a 2-player convoy (+5 %): 10 x 1.05 x 2 = 21 per hit, 3 hits = 63.
 		h:clearNotifications(alice)
 		mine(h, alice, "Node_Sporange", 3)
 		local aliceProfile = profileOf(h, alice)
-		t:equal(aliceProfile.resources.Sporange, 60, "Sporange yield doubled during Active")
+		t:equal(aliceProfile.resources.Sporange, 63, "Sporange yield doubled during Active (+5 % convoy)")
 		t:equal(h:stat(alice, "Éclats"), 3)
 		t:equal(island:GetAttribute("EventHarvestCount"), 3)
 		t:isTrue(hasNotification(h, alice, "Sporange : 1/3 (+1 Éclats)"))
-		t:isTrue(hasNotification(h, alice, "+20 Sporange"))
+		t:isTrue(hasNotification(h, alice, "+21 Sporange"))
 
-		-- Bob's Bois de Sylve is not doubled: 2 hits x 10 = 20; cooperative count reaches 5.
+		-- Bob's Bois de Sylve is not doubled: 2 hits x 11 = 22 (+5 % convoy); cooperative count = 5.
 		h:clearNotifications(bob)
 		mine(h, bob, "Node_BoisDeSylve", 2)
 		local bobProfile = profileOf(h, bob)
-		t:equal(bobProfile.resources.BoisDeSylve, 20, "non-Sporange resources keep the base yield")
+		t:equal(bobProfile.resources.BoisDeSylve, 22, "non-Sporange resources keep the base yield (+convoy)")
 		t:equal(h:stat(bob, "Éclats"), 2)
 		t:equal(island:GetAttribute("EventHarvestCount"), 5)
-		t:isTrue(hasNotification(h, bob, "+10 Bois de Sylve"))
+		t:isTrue(hasNotification(h, bob, "+11 Bois de Sylve"))
 
 		-- End of Active: both players receive 1 Sève Cristalline (5 cooperative harvests).
 		h:clearNotifications(alice)
@@ -166,7 +166,7 @@ return function(t)
 		t:isTrue(h:prompt(island:FindFirstChild("Node_Sporange")).Enabled == false, "Sporange node depleted")
 
 		mine(h, bob, "Node_FibreDeMousse", 1)
-		t:equal(profileOf(h, bob).resources.FibreDeMousse, 10, "yield back to normal after the event")
+		t:equal(profileOf(h, bob).resources.FibreDeMousse, 11, "yield back to normal (+convoy) after the event")
 		t:equal(island:GetAttribute("EventHarvestCount"), 5, "post-event harvests are not counted")
 	end)
 

@@ -101,6 +101,7 @@ local function newProfile(): Profile
 		progression = { rank = 1, titles = {}, decorSlots = 0 },
 		crafting = { crafted = {} },
 		daily = { lastClaimKey = 0, lastClaimAt = 0, streak = 0 },
+		social = { heartDay = "", heartTargets = {}, heartsReceived = 0 },
 		garden = newGarden(),
 		exposition = { slots = {} },
 		cosmetics = { prismes = 0, owned = {}, title = "" },

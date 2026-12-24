@@ -27,7 +27,7 @@ local function depart(harness, players)
 end
 
 local function reachIsland(harness)
-	harness:advanceUntilPhase("Travel", 10)
+	harness:advanceUntilPhase("Travel", 35)
 	return harness:advanceUntilPhase("Exploring", 20)
 end
 
@@ -37,10 +37,10 @@ end
 
 return function(t)
 	t:test("T0 harvest stores 10 units per hit in the profile and updates stats", function()
-		local h = Harness.new({ players = { "Alice", "Bob" } })
+		local h = Harness.new({ players = { "Alice" } })
 		local alice = h.players[1]
 		local key = keyOf(alice)
-		depart(h, { alice, h.players[2] })
+		depart(h, { alice })
 		local travelTime = reachIsland(h)
 		t:isTrue(travelTime > 9.5 and travelTime < 10.6, "T0 travel stays about 10 s")
 
@@ -68,7 +68,7 @@ return function(t)
 	end)
 
 	t:test("T5 chief train travels faster, yields +50 % and caps cargo at 550", function()
-		local h = Harness.new({ players = { "Alice", "Bob" } })
+		local h = Harness.new({ players = { "Alice" } })
 		local alice = h.players[1]
 		local key = keyOf(alice)
 
@@ -79,8 +79,8 @@ return function(t)
 		end)
 		t:isTrue(updated, "profile updated before departure")
 
-		depart(h, { alice, h.players[2] })
-		h:advanceUntilPhase("Travel", 10)
+		depart(h, { alice })
+		h:advanceUntilPhase("Travel", 35)
 		t:equal(h.train:GetAttribute("Tier"), 5)
 		t:equal(h.train:GetAttribute("CargoCapacity"), 550)
 		t:isTrue(near(h.train:GetAttribute("YieldBonusPercent"), 50))

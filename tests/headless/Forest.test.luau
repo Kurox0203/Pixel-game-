@@ -34,7 +34,7 @@ local function depart(harness, players)
 end
 
 local function reachIsland(harness)
-	harness:advanceUntilPhase("Travel", 10)
+	harness:advanceUntilPhase("Travel", 35)
 	return harness:advanceUntilPhase("Exploring", 20)
 end
 
@@ -152,12 +152,12 @@ return function(t)
 		reachIsland(h)
 		t:equal(h:phase(), "Exploring")
 
-		-- Sporange yields 10 units at T0.
+		-- Sporange yields 11 units at T0 in a 2-player convoy (10 base + 5 % passenger bonus).
 		local sporange = h.island:FindFirstChild("Node_Sporange")
 		h:moveNear(alice, sporange)
 		h:advance(0.3)
 		h:trigger(h:prompt(sporange), alice)
-		t:equal(profileOf(h, alice).resources.Sporange, 10)
+		t:equal(profileOf(h, alice).resources.Sporange, 11)
 		t:equal(profileOf(h, alice).stats.harvests, 1)
 
 		-- Coffre du chemin: 25-35 common resources, 1-2 baits, rare 0/1, blueprint first time.
@@ -168,7 +168,7 @@ return function(t)
 		t:equal(aliceProfile.stats.chests, 1)
 		t:isTrue(aliceProfile.items.blueprints.Stockage == true, "Plan du Wagon Stockage granted")
 		local aliceCargo = cargoTotal(aliceProfile)
-		t:isTrue(aliceCargo >= 35 and aliceCargo <= 45, "10 Sporange + 25..35 loot (got " .. aliceCargo .. ")")
+		t:isTrue(aliceCargo >= 36 and aliceCargo <= 46, "11 Sporange + 25..35 loot (got " .. aliceCargo .. ")")
 		t:isTrue(aliceProfile.items.baits.AppatDeSylve >= 1 and aliceProfile.items.baits.AppatDeSylve <= 2)
 		t:isTrue(hasNotification(h, alice, "Coffre ouvert ! +1 Coffre"))
 		t:isTrue(hasNotification(h, alice, "Plan du Wagon Stockage"))
